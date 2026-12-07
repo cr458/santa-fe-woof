@@ -280,7 +280,6 @@ def run_free_cpu_prep(
         woof_cpu_bin, "fetch", "--source", "hrrr",
         "--cycle", cyc_clean, "--hours", str(hours),
         "--transport", "s3", "--mode", "idx-subset",
-        "--p-top-pa", "5000", "--author-front-door-manifest",
         "--out", str(downloads),
     ], env=env, check=True)
 
