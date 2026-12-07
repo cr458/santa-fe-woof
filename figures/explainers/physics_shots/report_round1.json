@@ -1,0 +1,240 @@
+{
+ "physics_375_t1-bref_nws": {
+  "overflow": false,
+  "viewport": 375,
+  "scrollWidth": 375,
+  "wide": [],
+  "imgs": [
+   {
+    "src": "t2_nws_t1-bref.png",
+    "natural": [
+     960,
+     1126
+    ],
+    "shown": [
+     336,
+     394
+    ],
+    "complete": true
+   }
+  ],
+  "fonts": [
+   "IBM Plex Mono 400",
+   "IBM Plex Mono 400",
+   "IBM Plex Mono 500",
+   "IBM Plex Mono 600"
+  ],
+  "console": []
+ },
+ "physics_375_t3-bmyj_nws": {
+  "overflow": false,
+  "viewport": 375,
+  "scrollWidth": 375,
+  "wide": [],
+  "imgs": [
+   {
+    "src": "t2_nws_t3-bmyj.png",
+    "natural": [
+     960,
+     1126
+    ],
+    "shown": [
+     336,
+     394
+    ],
+    "complete": true
+   },
+   {
+    "src": "diff_t3-bmyj.png",
+    "natural": [
+     960,
+     1126
+    ],
+    "shown": [
+     336,
+     394
+    ],
+    "complete": true
+   }
+  ],
+  "fonts": [
+   "IBM Plex Mono 400",
+   "IBM Plex Mono 400",
+   "IBM Plex Mono 500",
+   "IBM Plex Mono 600"
+  ],
+  "console": []
+ },
+ "physics_375_t3-bmyj_house": {
+  "overflow": false,
+  "viewport": 375,
+  "scrollWidth": 375,
+  "wide": [],
+  "imgs": [
+   {
+    "src": "t2_house_t3-bmyj.png",
+    "natural": [
+     960,
+     1126
+    ],
+    "shown": [
+     336,
+     394
+    ],
+    "complete": true
+   },
+   {
+    "src": "diff_t3-bmyj.png",
+    "natural": [
+     960,
+     1126
+    ],
+    "shown": [
+     336,
+     394
+    ],
+    "complete": true
+   }
+  ],
+  "fonts": [
+   "IBM Plex Mono 400",
+   "IBM Plex Mono 400",
+   "IBM Plex Mono 500",
+   "IBM Plex Mono 600"
+  ],
+  "console": []
+ },
+ "physics_375_t5-crash_nws": {
+  "overflow": false,
+  "viewport": 375,
+  "scrollWidth": 375,
+  "wide": [],
+  "imgs": [],
+  "fonts": [
+   "IBM Plex Mono 400",
+   "IBM Plex Mono 400",
+   "IBM Plex Mono 500",
+   "IBM Plex Mono 600"
+  ],
+  "console": []
+ },
+ "physics_1440_t1-bref_nws": {
+  "overflow": false,
+  "viewport": 1440,
+  "scrollWidth": 1440,
+  "wide": [],
+  "imgs": [
+   {
+    "src": "t2_nws_t1-bref.png",
+    "natural": [
+     960,
+     1126
+    ],
+    "shown": [
+     538,
+     631
+    ],
+    "complete": true
+   }
+  ],
+  "fonts": [
+   "IBM Plex Mono 400",
+   "IBM Plex Mono 400",
+   "IBM Plex Mono 500",
+   "IBM Plex Mono 600"
+  ],
+  "console": []
+ },
+ "physics_1440_t3-bmyj_nws": {
+  "overflow": false,
+  "viewport": 1440,
+  "scrollWidth": 1440,
+  "wide": [],
+  "imgs": [
+   {
+    "src": "t2_nws_t3-bmyj.png",
+    "natural": [
+     960,
+     1126
+    ],
+    "shown": [
+     538,
+     631
+    ],
+    "complete": true
+   },
+   {
+    "src": "diff_t3-bmyj.png",
+    "natural": [
+     960,
+     1126
+    ],
+    "shown": [
+     538,
+     631
+    ],
+    "complete": true
+   }
+  ],
+  "fonts": [
+   "IBM Plex Mono 400",
+   "IBM Plex Mono 400",
+   "IBM Plex Mono 500",
+   "IBM Plex Mono 600"
+  ],
+  "console": []
+ },
+ "physics_1440_t3-bmyj_house": {
+  "overflow": false,
+  "viewport": 1440,
+  "scrollWidth": 1440,
+  "wide": [],
+  "imgs": [
+   {
+    "src": "t2_house_t3-bmyj.png",
+    "natural": [
+     960,
+     1126
+    ],
+    "shown": [
+     538,
+     631
+    ],
+    "complete": true
+   },
+   {
+    "src": "diff_t3-bmyj.png",
+    "natural": [
+     960,
+     1126
+    ],
+    "shown": [
+     538,
+     631
+    ],
+    "complete": true
+   }
+  ],
+  "fonts": [
+   "IBM Plex Mono 400",
+   "IBM Plex Mono 400",
+   "IBM Plex Mono 500",
+   "IBM Plex Mono 600"
+  ],
+  "console": []
+ },
+ "physics_1440_t5-crash_nws": {
+  "overflow": false,
+  "viewport": 1440,
+  "scrollWidth": 1440,
+  "wide": [],
+  "imgs": [],
+  "fonts": [
+   "IBM Plex Mono 400",
+   "IBM Plex Mono 400",
+   "IBM Plex Mono 500",
+   "IBM Plex Mono 600"
+  ],
+  "console": []
+ }
+}

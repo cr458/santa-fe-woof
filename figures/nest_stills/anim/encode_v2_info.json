@@ -1,0 +1,62 @@
+{
+ "night_sw": {
+  "file": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/night_sw.mp4",
+  "mb": 9.12,
+  "encode_s": 4.7,
+  "stream": "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 1920x1080, 4044 kb/s, 30 fps, 30 tbr, 15360 tbn (default)",
+  "frames": 481,
+  "seconds": 18.03
+ },
+ "night_sw_web": {
+  "file": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/night_sw_web.mp4",
+  "mb": 2.71,
+  "encode_s": 2.7,
+  "stream": "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 1280x720, 1201 kb/s, 30 fps, 30 tbr, 15360 tbn (default)",
+  "frames": 481,
+  "seconds": 18.03
+ },
+ "night_sw_poster": {
+  "file": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/night_sw_poster.png",
+  "clock": "7 00 am Sun"
+ },
+ "sky_heat_sw": {
+  "file": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/sky_heat_sw.mp4",
+  "mb": 5.15,
+  "encode_s": 3.8,
+  "stream": "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 1920x1080, 2317 kb/s, 30 fps, 30 tbr, 15360 tbn (default)",
+  "frames": 473,
+  "seconds": 17.77
+ },
+ "sky_heat_sw_web": {
+  "file": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/sky_heat_sw_web.mp4",
+  "mb": 1.61,
+  "encode_s": 2.3,
+  "stream": "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 1280x720, 723 kb/s, 30 fps, 30 tbr, 15360 tbn (default)",
+  "frames": 473,
+  "seconds": 17.77
+ },
+ "sky_heat_sw_poster": {
+  "file": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/sky_heat_sw_poster.png",
+  "clock": "7 00 am Sun"
+ },
+ "night_sw_nws": {
+  "file": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/night_sw_nws.mp4",
+  "mb": 10.92,
+  "encode_s": 5.0,
+  "stream": "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 1920x1080, 4839 kb/s, 30 fps, 30 tbr, 15360 tbn (default)",
+  "frames": 481,
+  "seconds": 18.03
+ },
+ "night_sw_nws_web": {
+  "file": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/night_sw_nws_web.mp4",
+  "mb": 3.31,
+  "encode_s": 3.0,
+  "stream": "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 1280x720, 1464 kb/s, 30 fps, 30 tbr, 15360 tbn (default)",
+  "frames": 481,
+  "seconds": 18.03
+ },
+ "night_sw_nws_poster": {
+  "file": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/night_sw_nws_poster.png",
+  "clock": "7 00 am Sun"
+ }
+}

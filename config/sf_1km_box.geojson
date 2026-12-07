@@ -1,0 +1,2 @@
+{"type":"Feature","properties":{"name":"santa-fe-1km","note":"1 km domain decided 5 Dec 2026: 35.31-36.39N, 107.00-105.07W"},
+ "geometry":{"type":"Polygon","coordinates":[[[-107.00,35.31],[-105.07,35.31],[-105.07,36.39],[-107.00,36.39],[-107.00,35.31]]]}}

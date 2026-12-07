@@ -1,0 +1,201 @@
+{
+ "cells": {
+  "City (inside the city limits)": 1285,
+  "Plains below 2,300 m, west half": 9780,
+  "Plains below 2,300 m, east half": 2743,
+  "Above 3,000 m": 2116,
+  "Within 2 km of Pojoaque": 111,
+  "Within 2 km of Eldorado": 113,
+  "Within 2 km of La Cienega": 113
+ },
+ "hourly_mean_f": {
+  "5 pm": {
+   "City (inside the city limits)": 29.9,
+   "Plains below 2,300 m, west half": 31.0,
+   "Plains below 2,300 m, east half": 29.0,
+   "Above 3,000 m": 15.7,
+   "Within 2 km of Pojoaque": 32.9,
+   "Within 2 km of Eldorado": 28.8,
+   "Within 2 km of La Cienega": 32.4
+  },
+  "6 pm": {
+   "City (inside the city limits)": 30.2,
+   "Plains below 2,300 m, west half": 30.4,
+   "Plains below 2,300 m, east half": 28.4,
+   "Above 3,000 m": 12.5,
+   "Within 2 km of Pojoaque": 30.8,
+   "Within 2 km of Eldorado": 30.0,
+   "Within 2 km of La Cienega": 30.5
+  },
+  "7 pm": {
+   "City (inside the city limits)": 28.7,
+   "Plains below 2,300 m, west half": 29.4,
+   "Plains below 2,300 m, east half": 27.6,
+   "Above 3,000 m": 13.8,
+   "Within 2 km of Pojoaque": 29.8,
+   "Within 2 km of Eldorado": 28.7,
+   "Within 2 km of La Cienega": 30.2
+  },
+  "8 pm": {
+   "City (inside the city limits)": 28.5,
+   "Plains below 2,300 m, west half": 29.3,
+   "Plains below 2,300 m, east half": 27.3,
+   "Above 3,000 m": 13.8,
+   "Within 2 km of Pojoaque": 28.9,
+   "Within 2 km of Eldorado": 28.7,
+   "Within 2 km of La Cienega": 29.5
+  },
+  "9 pm": {
+   "City (inside the city limits)": 28.4,
+   "Plains below 2,300 m, west half": 29.2,
+   "Plains below 2,300 m, east half": 27.1,
+   "Above 3,000 m": 14.0,
+   "Within 2 km of Pojoaque": 30.8,
+   "Within 2 km of Eldorado": 27.2,
+   "Within 2 km of La Cienega": 29.0
+  },
+  "10 pm": {
+   "City (inside the city limits)": 28.7,
+   "Plains below 2,300 m, west half": 29.2,
+   "Plains below 2,300 m, east half": 26.5,
+   "Above 3,000 m": 13.5,
+   "Within 2 km of Pojoaque": 32.6,
+   "Within 2 km of Eldorado": 26.9,
+   "Within 2 km of La Cienega": 28.6
+  },
+  "11 pm": {
+   "City (inside the city limits)": 28.6,
+   "Plains below 2,300 m, west half": 29.0,
+   "Plains below 2,300 m, east half": 25.8,
+   "Above 3,000 m": 12.7,
+   "Within 2 km of Pojoaque": 32.1,
+   "Within 2 km of Eldorado": 27.1,
+   "Within 2 km of La Cienega": 28.6
+  },
+  "12 am": {
+   "City (inside the city limits)": 28.3,
+   "Plains below 2,300 m, west half": 28.6,
+   "Plains below 2,300 m, east half": 24.9,
+   "Above 3,000 m": 12.4,
+   "Within 2 km of Pojoaque": 31.6,
+   "Within 2 km of Eldorado": 27.0,
+   "Within 2 km of La Cienega": 28.1
+  },
+  "1 am": {
+   "City (inside the city limits)": 28.1,
+   "Plains below 2,300 m, west half": 28.1,
+   "Plains below 2,300 m, east half": 24.5,
+   "Above 3,000 m": 12.1,
+   "Within 2 km of Pojoaque": 31.3,
+   "Within 2 km of Eldorado": 25.8,
+   "Within 2 km of La Cienega": 27.7
+  },
+  "2 am": {
+   "City (inside the city limits)": 28.1,
+   "Plains below 2,300 m, west half": 27.9,
+   "Plains below 2,300 m, east half": 24.4,
+   "Above 3,000 m": 12.1,
+   "Within 2 km of Pojoaque": 31.5,
+   "Within 2 km of Eldorado": 25.3,
+   "Within 2 km of La Cienega": 27.0
+  },
+  "3 am": {
+   "City (inside the city limits)": 27.9,
+   "Plains below 2,300 m, west half": 27.7,
+   "Plains below 2,300 m, east half": 24.2,
+   "Above 3,000 m": 11.4,
+   "Within 2 km of Pojoaque": 31.5,
+   "Within 2 km of Eldorado": 25.1,
+   "Within 2 km of La Cienega": 26.2
+  },
+  "4 am": {
+   "City (inside the city limits)": 27.4,
+   "Plains below 2,300 m, west half": 27.4,
+   "Plains below 2,300 m, east half": 23.5,
+   "Above 3,000 m": 9.0,
+   "Within 2 km of Pojoaque": 30.5,
+   "Within 2 km of Eldorado": 24.7,
+   "Within 2 km of La Cienega": 25.7
+  },
+  "5 am": {
+   "City (inside the city limits)": 26.9,
+   "Plains below 2,300 m, west half": 26.8,
+   "Plains below 2,300 m, east half": 22.9,
+   "Above 3,000 m": 9.4,
+   "Within 2 km of Pojoaque": 30.3,
+   "Within 2 km of Eldorado": 23.4,
+   "Within 2 km of La Cienega": 26.7
+  },
+  "6 am": {
+   "City (inside the city limits)": 26.4,
+   "Plains below 2,300 m, west half": 26.1,
+   "Plains below 2,300 m, east half": 22.9,
+   "Above 3,000 m": 9.2,
+   "Within 2 km of Pojoaque": 29.5,
+   "Within 2 km of Eldorado": 21.9,
+   "Within 2 km of La Cienega": 26.8
+  },
+  "7 am": {
+   "City (inside the city limits)": 25.6,
+   "Plains below 2,300 m, west half": 25.5,
+   "Plains below 2,300 m, east half": 22.7,
+   "Above 3,000 m": 8.8,
+   "Within 2 km of Pojoaque": 28.6,
+   "Within 2 km of Eldorado": 22.1,
+   "Within 2 km of La Cienega": 24.8
+  },
+  "8 am": {
+   "City (inside the city limits)": 27.7,
+   "Plains below 2,300 m, west half": 28.6,
+   "Plains below 2,300 m, east half": 27.5,
+   "Above 3,000 m": 12.9,
+   "Within 2 km of Pojoaque": 31.8,
+   "Within 2 km of Eldorado": 27.2,
+   "Within 2 km of La Cienega": 27.9
+  }
+ },
+ "block_sd_above_2500m_f": {
+  "5 pm": 1.35,
+  "5:30 pm": 2.59,
+  "6 pm": 2.62,
+  "6:30 pm": 1.74,
+  "7 pm": 1.71,
+  "7:30 pm": 1.49,
+  "8 pm": 1.14,
+  "8:30 pm": 1.05,
+  "9 pm": 0.88,
+  "9:30 pm": 0.71,
+  "10 pm": 0.91,
+  "10:30 pm": 1.14,
+  "11 pm": 1.3,
+  "11:30 pm": 1.23,
+  "12 am": 1.05,
+  "12:30 am": 1.07,
+  "1 am": 1.11,
+  "1:30 am": 1.04,
+  "2 am": 1.02,
+  "2:30 am": 1.19,
+  "3 am": 1.57,
+  "3:30 am": 2.69,
+  "4 am": 3.11,
+  "4:30 am": 3.16,
+  "5 am": 3.09,
+  "5:30 am": 3.08,
+  "6 am": 3.27,
+  "6:30 am": 3.39,
+  "7 am": 3.56,
+  "7:30 am": 2.36,
+  "8 am": 1.35
+ },
+ "scale": {
+  "p0_5": 4.88,
+  "p99_5": 32.69,
+  "lo": 0.0,
+  "hi": 35.0,
+  "min": -4.98,
+  "max": 35.39,
+  "cells_below": 1320,
+  "cells_above": 5,
+  "cells": 1363716
+ }
+}

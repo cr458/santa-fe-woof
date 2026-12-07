@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Santa Fe Teletext</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, playful but exact: the weather page you flicked to before going out
+   IDEA a 40 x 25 teletext page: eight colours, mosaic block graphics, three-digit pages, four coloured keys
+   PICTURE the 1 km field drawn as mosaic blocks, every page a full 40-column screen
+   COLOUR fixed black screen, teletext white/yellow/cyan/green/red/magenta/blue, a dark set housing
+   TYPE VT323 for the screen and the remote (one face, like the set)
+   LAYOUT laptop: screen left, remote column right; phone: screen full width, coloured keys and pad below */
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{background:#0c0c0e}
+body{margin:0;color:#f2f2ee;font:20px/1.25 VT323,ui-monospace,monospace;overflow-x:clip}
+.wrap{max-width:1120px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 18px) max(4vw,16px,env(safe-area-inset-right,0px)) 28px max(4vw,16px,env(safe-area-inset-left,0px))}
+.tv{display:grid;grid-template-columns:minmax(0,var(--sw)) minmax(220px,260px);gap:28px;justify-content:center;align-items:start;--sw:min(760px,calc((100svh - 70px) * 0.96))}
+.set{background:#1b1b1f;border-radius:20px;padding:14px;box-shadow:inset 0 0 0 1px #2c2c32}
+.screen{position:relative;aspect-ratio:480/500;background:#000;border-radius:8px;overflow:hidden}
+.screen canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;touch-action:manipulation}
+.screen::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(180deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px);border-radius:8px}
+.remote{display:flex;flex-direction:column;gap:12px}
+.remote h1{font-size:30px;line-height:1;margin:0;font-weight:400;color:#ffff3c}
+.remote p{margin:0;color:#b9b9c0;font-size:19px}
+.fx{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.fx button,.pad button,.nav button{font:22px VT323,monospace;border:0;border-radius:6px;min-height:46px;cursor:pointer;color:#000}
+.fx .r{background:#ff3b30}.fx .g{background:#3cff3c}.fx .y{background:#ffff3c}.fx .c{background:#3cffff}
+.pad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.pad button,.nav button{background:#2a2a30;color:#f2f2ee}
+.pad button:active,.nav button:active,.fx button:active{transform:translateY(1px)}
+button:focus-visible{outline:2px solid #ffff3c;outline-offset:2px}
+.nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:820px){.tv{grid-template-columns:minmax(0,1fr)}.set{padding:8px;border-radius:14px}.remote h1{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="tv">
+  <div class="set"><div class="screen"><canvas id="cv" role="img" aria-label="Teletext page"></canvas></div></div>
+  <div class="remote">
+    <h1>Santa Fe mountain teletext</h1>
+    <div class="fx"><button class="r" data-go="402">Points</button><button class="g" data-go="403">Peaks</button><button class="y" data-go="404">Chart</button><button class="c" data-go="400">Index</button></div>
+    <div class="nav"><button id="prev" aria-label="Earlier">◀ earlier</button><button id="next" aria-label="Later">later ▶</button></div>
+    <div class="pad" id="pad"></div>
+    <p>Key in a page: 401 map, 407 crest, 402 points, 403 peaks, 404 chart, 405 vs HRRR, 406 scores. Tap the map for a readout. Sample data, not a forecast.</p>
+  </div>
+</div>
+<div class="vh" id="sr" aria-live="polite"></div>
+</div>
+<script>
+/* sfwx common: loads the data contract (web/DATA_CONTRACT.md), samples it, colours it.
+   Inlined into every template by scripts/build_templates.py. */
+const SFWX = (() => {
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const RAMPS = {
+    temp: ['#1d4e89', '#5f97c9', '#c4dcf0', '#f6f3ee', '#f2c29e', '#e08a5a', '#b34a20'].map(hex),
+    blues: ['#deebf7', '#c6dbef', '#9ecae1', '#6baed6', '#4292c6', '#2171b5', '#08519c', '#08306b'].map(hex),
+    viridis: ['#440154', '#482878', '#3e4989', '#31688e', '#26828e', '#1f9e89', '#35b779', '#6ece58', '#b5de2b', '#fde725'].map(hex),
+  };
+  const lerp = (stops, x) => {
+    x = Math.max(0, Math.min(1, x));
+    const n = stops.length - 1, i = Math.min(n - 1, Math.floor(x * n)), f = x * n - i, a = stops[i], b = stops[i + 1];
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+  };
+  // how each field is coloured: diverging fields are centred exactly on `center` with symmetric limits
+  const SCALE = {
+    t2: { kind: 'div', center: 32, half: 36, ticks: [-4, 14, 32, 50, 68] },
+    wchill: { kind: 'div', center: 32, half: 48, ticks: [-16, 8, 32, 56, 80] },
+    dt2: { kind: 'div', center: 0, half: 8, ticks: [-8, -4, 0, 4, 8] },
+    dsnow: { kind: 'div', center: 0, half: 6, ticks: [-6, -3, 0, 3, 6] },
+    snow: { kind: 'step', ramp: 'blues', breaks: [0.1, 1, 2, 4, 6, 8, 12, 18] },
+    precip: { kind: 'step', ramp: 'blues', breaks: [0.01, 0.05, 0.1, 0.25, 0.5, 0.75, 1, 1.5] },
+    wspd: { kind: 'seq', ramp: 'viridis', lo: 0, hi: 60, ticks: [0, 20, 40, 60] },
+    gust: { kind: 'seq', ramp: 'viridis', lo: 0, hi: 60, ticks: [0, 20, 40, 60] },
+    snowlvl: { kind: 'seq', ramp: 'viridis', lo: 6000, hi: 10000, ticks: [6000, 8000, 10000] },
+    rh: { kind: 'seq', ramp: 'viridis', lo: 20, hi: 100, ticks: [20, 60, 100] },
+  };
+  function color(field, v) {
+    const s = SCALE[field];
+    if (!s || !Number.isFinite(v)) return null;
+    if (s.kind === 'div') return lerp(RAMPS.temp, (v - s.center + s.half) / (2 * s.half));
+    if (s.kind === 'seq') return lerp(RAMPS[s.ramp], (v - s.lo) / (s.hi - s.lo));
+    let i = -1;
+    for (let k = 0; k < s.breaks.length; k++) if (v >= s.breaks[k]) i = k;
+    return i < 0 ? null : RAMPS[s.ramp][i];
+  }
+  const css = c => c ? `rgb(${c.map(Math.round).join(',')})` : 'transparent';
+
+  async function decode(url, meta, nx) {
+    const blob = await (await fetch(url)).blob();
+    const bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const c = document.createElement('canvas');
+    c.width = bmp.width; c.height = bmp.height;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(bmp, 0, 0);
+    const d = ctx.getImageData(0, 0, bmp.width, bmp.height).data, nf = bmp.height / nx, frames = [];
+    let sum = 0;
+    for (let f = 0; f < nf; f++) {
+      const a = new Float32Array(nx * nx);
+      for (let i = 0; i < nx * nx; i++) {
+        const b = d[(f * nx * nx + i) * 4];
+        if (f === 0) sum += b;
+        a[i] = b === meta.missing ? NaN : meta.offset + meta.scale * b;
+      }
+      frames.push(a);
+    }
+    if (meta.frame0_sum !== undefined && sum !== meta.frame0_sum) console.warn('decode checksum mismatch', url, sum, meta.frame0_sum);
+    return frames;
+  }
+  async function decodeRGB16(url) {   // real-ground DEM: feet = R*256 + G
+    const blob = await (await fetch(url)).blob();
+    const bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const c = document.createElement('canvas');
+    c.width = bmp.width; c.height = bmp.height;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(bmp, 0, 0);
+    const d = ctx.getImageData(0, 0, bmp.width, bmp.height).data, a = new Float32Array(bmp.width * bmp.height);
+    for (let i = 0; i < a.length; i++) a[i] = d[i * 4] * 256 + d[i * 4 + 1];
+    return { w: bmp.width, h: bmp.height, arr: a };
+  }
+  async function image(url) {
+    const blob = await (await fetch(url)).blob();
+    return createImageBitmap(blob);
+  }
+  async function load(base = 'data/') {
+    const m = await (await fetch(base + 'manifest.json')).json();
+    const [pj, ver] = await Promise.all([fetch(base + m.points).then(r => r.json()), fetch(base + m.verify).then(r => r.json())]);
+    const nx = m.grid.nx, fields = {};
+    await Promise.all(Object.entries(m.fields).map(async ([k, f]) => { fields[k] = await decode(base + f.file, f, nx); }));
+    const elev = (await decode(base + m.elev.file, m.elev, nx))[0];
+    const maps = {};
+    await Promise.all(Object.entries(m.basemaps).map(async ([k, b]) => {
+      const [hill, cont] = await Promise.all([image(base + b.hillshade), image(base + b.contours)]);
+      maps[k] = { ...b, hill, cont };
+    }));
+    let places = [];
+    const dems = {};
+    try {
+      if (m.places) places = (await fetch(base + m.places).then(r => r.json())).places || [];
+      if (m.dem) await Promise.all(['region', 'crest'].map(async k => { if (m.dem[k]) dems[k] = { ...m.dem[k], ...(await decodeRGB16(base + m.dem[k].file)) }; }));
+    } catch (e) { console.warn('optional data missing', e); }
+    return { m, pts: pj.points, ver, fields, elev, maps, places, dems };
+  }
+
+  // grid sampling (cell centres, row 0 = north)
+  function toGrid(D, lat, lon) {
+    const g = D.m.grid;
+    return [(lon - g.lon0) / g.dlon - 0.5, (g.lat1 - lat) / g.dlat - 0.5];
+  }
+  function bilinear(a, nx, gx, gy) {
+    if (gx < -0.5 || gy < -0.5 || gx > nx - 0.5 || gy > nx - 0.5) return NaN;
+    gx = Math.max(0, Math.min(nx - 1.0001, gx)); gy = Math.max(0, Math.min(nx - 1.0001, gy));
+    const x = Math.floor(gx), y = Math.floor(gy), fx = gx - x, fy = gy - y, i = y * nx + x;
+    return a[i] * (1 - fx) * (1 - fy) + a[i + 1] * fx * (1 - fy) + a[i + nx] * (1 - fx) * fy + a[i + nx + 1] * fx * fy;
+  }
+  function nearest(a, nx, gx, gy) {
+    const x = Math.round(gx), y = Math.round(gy);
+    return x < 0 || y < 0 || x >= nx || y >= nx ? NaN : a[y * nx + x];
+  }
+  function sample(D, field, frame, lat, lon) {
+    const [gx, gy] = toGrid(D, lat, lon), nx = D.m.grid.nx;
+    const arr = field === 'elev' ? D.elev : D.fields[field][frame];
+    return (D.m.fields[field] && D.m.fields[field].interp === 'nearest' ? nearest : bilinear)(arr, nx, gx, gy);
+  }
+  function inGrid(D, lat, lon) {
+    const g = D.m.grid;
+    return Number.isFinite(lat) && Number.isFinite(lon) && lat >= g.lat0 && lat <= g.lat1 && lon >= g.lon0 && lon <= g.lon1;
+  }
+  function realGround(D, lat, lon) {   // finest DEM that covers the spot, feet
+    for (const k of ['crest', 'region']) {
+      const d = D.dems && D.dems[k];
+      if (!d) continue;
+      const [x0, y0, x1, y1] = d.bbox;
+      if (lon < x0 || lon > x1 || lat < y0 || lat > y1) continue;
+      return bilinear(d.arr, d.w, (lon - x0) / (x1 - x0) * d.w - 0.5, (y1 - lat) / (y1 - y0) * d.h - 0.5);
+    }
+    return NaN;
+  }
+  function readout(D, frame, lat, lon) {
+    const o = { lat, lon, elev: sample(D, 'elev', 0, lat, lon) };
+    for (const k of Object.keys(D.m.fields)) o[k] = sample(D, k, frame, lat, lon);
+    return o;
+  }
+
+  // a view is a square lat/lon box drawn on a square canvas (cells are square in km)
+  function view(D, name) {
+    const b = D.maps[name];
+    const [lon0, lat0, lon1, lat1] = b.bbox;
+    return { name, lon0, lat0, lon1, lat1, map: b, km: name === 'crest' ? 30 : 140 };
+  }
+  const px2ll = (v, x, y, W, H) => [v.lat1 - (y / H) * (v.lat1 - v.lat0), v.lon0 + (x / W) * (v.lon1 - v.lon0)];
+  const ll2px = (v, lat, lon, W, H) => [(lon - v.lon0) / (v.lon1 - v.lon0) * W, (v.lat1 - lat) / (v.lat1 - v.lat0) * H];
+
+  // field raster for a view, interpolated in value space then coloured
+  function fieldCanvas(D, field, frame, v, res = 280, alphaFn = () => 255) {
+    const c = document.createElement('canvas');
+    c.width = c.height = res;
+    const ctx = c.getContext('2d'), img = ctx.createImageData(res, res), nx = D.m.grid.nx, arr = D.fields[field][frame];
+    const g = D.m.grid;
+    for (let y = 0; y < res; y++) {
+      const lat = v.lat1 - (y + 0.5) / res * (v.lat1 - v.lat0), gy = (g.lat1 - lat) / g.dlat - 0.5;
+      for (let x = 0; x < res; x++) {
+        const lon = v.lon0 + (x + 0.5) / res * (v.lon1 - v.lon0), gx = (lon - g.lon0) / g.dlon - 0.5;
+        const val = bilinear(arr, nx, gx, gy), col = color(field, val), i = (y * res + x) * 4;
+        if (!col) { img.data[i + 3] = 0; continue; }
+        img.data[i] = col[0]; img.data[i + 1] = col[1]; img.data[i + 2] = col[2]; img.data[i + 3] = alphaFn(val);
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return c;
+  }
+  // contour alpha image tinted to one colour (cached)
+  const tintCache = new Map();
+  function tinted(bmp, rgb, key) {
+    const k = key + rgb.join(',');
+    if (tintCache.has(k)) return tintCache.get(k);
+    const c = document.createElement('canvas');
+    c.width = bmp.width; c.height = bmp.height;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(bmp, 0, 0);
+    const im = ctx.getImageData(0, 0, c.width, c.height), d = im.data;
+    for (let i = 0; i < d.length; i += 4) { const a = d[i]; d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; d[i + 3] = a; }
+    ctx.putImageData(im, 0, 0);
+    tintCache.set(k, c);
+    return c;
+  }
+  function sizeCanvas(cv) {
+    const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = Math.max(1, Math.round(r.width)), H = Math.max(1, Math.round(r.height));
+    if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, W, H };
+  }
+
+  // time and units
+  function when(D, h, style = 'short') {
+    const t = Date.parse(D.m.init) + (h + D.m.tz.offset_hours) * 3600e3, d = new Date(t);
+    const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()], hr = d.getUTCHours();
+    const h12 = hr % 12 === 0 ? 12 : hr % 12, ap = hr < 12 ? 'am' : 'pm';
+    if (style === 'hour') return `${h12}${ap[0]}`;
+    if (style === 'day') return day;
+    if (style === 'long') return `${day} ${h12}:00 ${ap} ${D.m.tz.name}`;
+    if (style === 'date') return `${day} ${d.getUTCDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]} ${h12}:00 ${ap} ${D.m.tz.name}`;
+    return `${day} ${h12}${ap}`;
+  }
+  const r0 = v => Number.isFinite(v) ? Math.round(v) : null;
+  const fmt = {
+    t: v => Number.isFinite(v) ? `${Math.round(v)}°` : '–',
+    mph: v => Number.isFinite(v) ? `${Math.round(v)}` : '–',
+    in: v => !Number.isFinite(v) ? '–' : v < 0.05 ? '0' : v < 10 ? v.toFixed(1) : `${Math.round(v)}`,
+    ft: v => Number.isFinite(v) ? Math.round(v).toLocaleString('en-US') : '–',
+    dir: d => Number.isFinite(d) ? ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][Math.round(((d % 360) + 360) % 360 / 22.5) % 16] : '–',
+    signed: (v, d = 1) => Number.isFinite(v) ? `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toFixed(d)}` : '–',
+  };
+  // per-point summaries used by the backcountry strip and boards
+  function summary(p, h0 = 0, h1 = 48) {
+    const s = p.series, rng = s.t.slice(h0, h1 + 1);
+    const sl = s.snowlvl.slice(h0, h1 + 1), g = s.gust.slice(h0, h1 + 1), wc = s.wchill.slice(h0, h1 + 1);
+    return {
+      tmin: Math.min(...rng), tmax: Math.max(...rng), gustMax: Math.max(...g), gustAt: h0 + g.indexOf(Math.max(...g)),
+      snow: s.snow_acc[h1] - s.snow_acc[h0], snowlvlMin: Math.min(...sl), chillMin: Math.min(...wc),
+      hrrrSnow: s.hrrr_snow_acc[h1] - s.hrrr_snow_acc[h0],
+    };
+  }
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const FIELDS = ['t2', 'snow', 'gust', 'wspd', 'precip', 'snowlvl', 'wchill', 'rh', 'dt2', 'dsnow'];
+  const NAMES = { plaza: 'Santa Fe Plaza', skibase: 'Ski base', deception: 'Deception Pk', lake: 'Lake Pk', baldy: 'Santa Fe Baldy',
+    tesuque: 'Tesuque Pk', snotel922: 'SNOTEL 922', truchas: 'Truchas Pk', losalamos: 'Los Alamos', vallegrande: 'Valle Grande',
+    pecos: 'Pecos', espanola: 'Española' };
+  const name = p => NAMES[p.id] || p.name;
+  // resolve a CSS colour (custom properties, light-dark()) to [r,g,b]
+  function cssColor(v) {
+    const s = document.createElement('span');
+    s.style.color = v; s.style.display = 'none';
+    document.body.appendChild(s);
+    const c = getComputedStyle(s).color; s.remove();
+    const m = (c.match(/[\d.]+/g) || [0, 0, 0]).map(Number);
+    return c.startsWith('color(') ? m.slice(0, 3).map(x => x * 255) : m.slice(0, 3);
+  }
+  const SHORT = { t2: 'Temp', snow: 'New snow', gust: 'Gust', wspd: 'Wind', precip: 'Water', snowlvl: 'Snow level', wchill: 'Wind chill', rh: 'Humidity', dt2: 'Temp vs HRRR', dsnow: 'Snow vs HRRR' };
+  function fmtField(k, v) {
+    if (!Number.isFinite(v)) return '–';
+    if (k === 't2' || k === 'wchill') return `${Math.round(v)}°F`;
+    if (k === 'wspd' || k === 'gust') return `${Math.round(v)} mph`;
+    if (k === 'snow') return `${fmt.in(v)} in`;
+    if (k === 'precip') return `${v.toFixed(2)} in`;
+    if (k === 'snowlvl') return `${fmt.ft(Math.round(v / 50) * 50)} ft`;
+    if (k === 'rh') return `${Math.round(v)}%`;
+    if (k === 'dt2') return `${fmt.signed(v)}°F`;
+    if (k === 'dsnow') return `${fmt.signed(v)} in`;
+    return String(v);
+  }
+  return { inGrid, realGround, NAMES, name, cssColor, SHORT, fmtField, RAMPS, SCALE, color, css, load, sample, readout, view, px2ll, ll2px, fieldCanvas, tinted, sizeCanvas, when, fmt, summary, esc, toGrid, FIELDS, lerp, r0 };
+})();
+
+{
+const COLS = 40, ROWS = 25, CW = 12, CH = 20, LW = COLS * CW, LH = ROWS * CH;
+const PAL = { k: '#000000', r: '#ff3b30', g: '#3cff3c', y: '#ffff3c', b: '#3355ff', m: '#ff3cff', c: '#3cffff', w: '#ffffff' };
+const $ = id => document.getElementById(id);
+const S = { page: 401, field: 't2', frame: 8, pt: 'deception', probe: null, entry: '', d: 'dsnow', shown: 401 };
+let D, buf, hot, mos;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function cls() { buf = [...Array(ROWS)].map(() => [...Array(COLS)].map(() => ({ ch: ' ', fg: 'w', bg: 'k' }))); hot = []; mos = []; }
+function put(r, c, str, fg = 'w', bg = 'k', dh = false) {
+  str = String(str);
+  for (let i = 0; i < str.length; i++) { const cc = c + i; if (cc < 0 || cc >= COLS || r < 0 || r >= ROWS) continue; buf[r][cc] = { ch: str[i], fg, bg, dh, text: str[i] !== ' ' || bg !== 'k' }; if (dh && r + 1 < ROWS) buf[r + 1][cc] = { ch: ' ', fg, bg, skip: true }; }
+}
+const link = (r, c0, c1, fn) => hot.push({ r, c0, c1, fn });
+const fit = (s, n) => String(s).slice(0, n).padEnd(n);
+const rfit = (s, n) => String(s).slice(0, n).padStart(n);
+// mosaic block: a rectangle of cells drawn as 2 x 3 sextant pixels each
+function mosaic(r0, c0, rows, cols, fn) { const px = new Array(cols * 2 * rows * 3); for (let y = 0; y < rows * 3; y++) for (let x = 0; x < cols * 2; x++) px[y * cols * 2 + x] = fn(x, y, cols * 2, rows * 3); mos.push({ r0, c0, rows, cols, px }); return px; }
+const QT = v => v < 0 ? 'm' : v < 16 ? 'b' : v < 30 ? 'c' : v <= 34 ? 'w' : v < 50 ? 'y' : 'r';
+const Q = {
+  t2: QT, wchill: QT,
+  snow: v => v < 0.1 ? null : v < 2 ? 'b' : v < 6 ? 'c' : v < 12 ? 'w' : 'm',
+  precip: v => v < 0.01 ? null : v < 0.1 ? 'b' : v < 0.5 ? 'c' : v < 1 ? 'w' : 'm',
+  wspd: v => v < 10 ? 'b' : v < 20 ? 'c' : v < 35 ? 'g' : 'y', gust: v => v < 15 ? 'b' : v < 30 ? 'c' : v < 45 ? 'g' : 'y',
+  snowlvl: v => v < 6500 ? 'b' : v < 7500 ? 'c' : v < 8500 ? 'g' : 'y', rh: v => v < 40 ? 'b' : v < 70 ? 'c' : v < 90 ? 'g' : 'y',
+  dt2: v => v < -3 ? 'b' : v < -1 ? 'c' : v <= 1 ? null : v <= 3 ? 'y' : 'r', dsnow: v => v < -3 ? 'b' : v < -1 ? 'c' : v <= 1 ? null : v <= 3 ? 'y' : 'r',
+};
+const KEY = {
+  t2: [['m', 'BELOW 0F'], ['b', '0-15F'], ['c', '16-29F'], ['w', '30-34F'], ['y', '35-49F'], ['r', '50F+']], wchill: [['m', 'BELOW 0F'], ['b', '0-15F'], ['c', '16-29F'], ['w', '30-34F'], ['y', '35-49F'], ['r', '50F+']],
+  snow: [['b', '0-2 IN'], ['c', '2-6 IN'], ['w', '6-12 IN'], ['m', '12+ IN']], precip: [['b', '<.1 IN'], ['c', '.1-.5 IN'], ['w', '.5-1 IN'], ['m', '1+ IN']],
+  wspd: [['b', '0-10 MPH'], ['c', '10-20'], ['g', '20-35'], ['y', '35+ MPH']], gust: [['b', '0-15 MPH'], ['c', '15-30'], ['g', '30-45'], ['y', '45+ MPH']],
+  snowlvl: [['b', '<6500 FT'], ['c', '6500-7500'], ['g', '7500-8500'], ['y', '8500+ FT']], rh: [['b', '<40%'], ['c', '40-70%'], ['g', '70-90%'], ['y', '90%+']],
+  dt2: [['b', '<-3F'], ['c', '-3 TO -1'], ['y', '+1 TO +3'], ['r', '>+3F']], dsnow: [['b', '<-3 IN'], ['c', '-3 TO -1'], ['y', '+1 TO +3'], ['r', '>+3 IN']],
+};
+const CODES = [['t2', 'TMP'], ['snow', 'SNO'], ['gust', 'GST'], ['wspd', 'WND'], ['precip', 'PCP'], ['snowlvl', 'SNL'], ['wchill', 'CHL'], ['rh', 'RH'], ['dt2', 'dT'], ['dsnow', 'dS']];
+const NAME = { t2: 'TEMPERATURE F', snow: 'NEW SNOW IN', gust: 'GUSTS MPH', wspd: 'WIND MPH', precip: 'WATER IN', snowlvl: 'SNOW LEVEL FT', wchill: 'WIND CHILL F', rh: 'HUMIDITY %', dt2: 'TEMP MINUS HRRR', dsnow: 'SNOW MINUS HRRR' };
+const TITLES = { 400: 'INDEX', 401: 'FORECAST MAP', 402: 'POINTS NOW+NEXT', 403: 'PEAKS AND SNOW', 404: '48 HOUR CHART', 405: 'VERSUS HRRR', 406: 'HOW GOOD IS IT', 407: 'CREST CLOSE-UP' };
+const LBL = { plaza: 'SF', losalamos: 'LA', espanola: 'ESP', pecos: 'PEC', truchas: 'TRU', vallegrande: 'VG', deception: 'SKI' };
+const CRESTLBL = { deception: 'DCP', baldy: 'BLD', skibase: 'BAS', snotel922: 'SNT', tesuque: 'TSQ' };
+const hr = () => D.m.frame_hours[S.frame];
+function clock(h) { const t = Date.parse(D.m.init) + (h + D.m.tz.offset_hours) * 3600e3, d = new Date(t); return { day: ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][d.getUTCDay()], dd: String(d.getUTCDate()).padStart(2, '0'), hh: String(d.getUTCHours()).padStart(2, '0') }; }
+function header(pageShown) {
+  const c = clock(hr());
+  put(0, 0, `P${pageShown}`, 'w'); put(0, 5, 'SF MOUNTAIN WX', 'y'); put(0, 20, String(S.page), 'w'); put(0, 24, `${c.day} ${c.dd} DEC`, 'c'); put(0, 35, `${c.hh}:00`, 'y');
+  put(1, 0, fit('', 40), 'y', 'b'); put(1, 1, TITLES[S.page] || '', 'y', 'b', true); put(2, 0, '', 'y', 'b');
+  for (let c2 = 0; c2 < 40; c2++) if (!buf[2][c2].skip) buf[2][c2] = { ch: ' ', fg: 'y', bg: 'b', text: true };
+  put(23, 0, 'SAMPLE DATA, NOT A FORECAST', 'r'); put(23, 30, 'P400 INDEX', 'c'); link(23, 30, 40, () => go(400));
+  const fx = [['r', 'Points', 402], ['g', 'Peaks', 403], ['y', 'Chart', 404], ['c', 'Index', 400]];
+  fx.forEach(([col, t, pg], i) => { put(24, i * 10, fit(t, 10), col); link(24, i * 10, i * 10 + 10, () => go(pg)); });
+}
+function timeRow(r) {
+  put(r, 0, '<<', 'y'); link(r, 0, 2, () => step(-1));
+  D.m.frame_hours.forEach((_, i) => { put(r, 3 + i, ' ', 'w', i === S.frame ? 'y' : 'b'); link(r, 3 + i, 4 + i, () => setFrame(i)); });
+  put(r, 21, '>>', 'y'); link(r, 21, 23, () => step(1));
+  const c = clock(hr()); put(r, 24, `${c.day} ${c.hh}:00 +${hr()}H`, 'w');
+}
+function fieldRow(r, list = CODES, cur = S.field, set = k => { S.field = k; draw(); }) {
+  let c = 0;
+  for (const [k, code] of list) { const sel = k === cur; put(r, c, fit(code, 3), sel ? 'k' : 'c', sel ? 'y' : 'k'); link(r, c, c + 3, () => set(k)); c += 4; }
+}
+function view(name) {
+  if (name === 'crest') { const c = 35.80, o = -105.785, km = 14, dl = km / 2 / 111.195, dn = dl / Math.cos(c * Math.PI / 180); return { name, lat0: c - dl, lat1: c + dl, lon0: o - dn, lon1: o + dn }; }
+  return SFWX.view(D, 'region');
+}
+function mapBlock(field, v, labels) {
+  const r0 = 4, c0 = 0, rows = 17, cols = 28;
+  const px = mosaic(r0, c0, rows, cols, (x, y, W, H) => { const lat = v.lat1 - (y + 0.5) / H * (v.lat1 - v.lat0), lon = v.lon0 + (x + 0.5) / W * (v.lon1 - v.lon0); return Q[field](SFWX.sample(D, field, S.frame, lat, lon)); });
+  const W = cols * 2, H = rows * 3;
+  const toPx = (lat, lon) => [Math.floor((lon - v.lon0) / (v.lon1 - v.lon0) * W), Math.floor((v.lat1 - lat) / (v.lat1 - v.lat0) * H)];
+  for (const [id, t] of Object.entries(labels)) {
+    const p = D.pts.find(q => q.id === id), [x, y] = toPx(p.lat, p.lon);
+    if (x < 0 || y < 0 || x >= W || y >= H) continue;
+    px[y * W + x] = 'w';
+    const cr = r0 + Math.floor(y / 3), cc = c0 + Math.floor(x / 2) + 1;
+    if (cc + t.length <= c0 + cols) put(cr, cc, t, id === S.pt ? 'y' : 'w');
+  }
+  if (S.probe) { const [x, y] = toPx(S.probe[0], S.probe[1]); if (x >= 0 && y >= 0 && x < W && y < H) { px[y * W + x] = 'm'; if (x + 1 < W) px[y * W + x + 1] = 'm'; if (y + 1 < H) px[(y + 1) * W + x] = 'm'; } }
+  for (let rr = r0; rr < r0 + rows; rr++) link(rr, c0, c0 + cols, null);
+  return { r0, c0, rows, cols, v };
+}
+function readoutPanel(c0, r0, field) {
+  put(r0, c0, fit(NAME[field], 12), 'c');
+  KEY[field].forEach(([col, t], i) => { put(r0 + 1 + i, c0, '  ', 'w', col); put(r0 + 1 + i, c0 + 3, fit(t, 9), 'w'); });
+  const top = r0 + 7;
+  let lat, lon, title, r;
+  const h = hr();
+  if (S.probe) { [lat, lon] = S.probe; title = 'TAPPED'; r = SFWX.readout(D, S.frame, lat, lon); }
+  else { const p = D.pts.find(q => q.id === S.pt), s = p.series; title = p.short; r = { t2: s.t[h], wspd: s.wspd[h], gust: s.gust[h], wdir: s.wdir[h], snow: s.snow_acc[h], snowlvl: s.snowlvl[h], wchill: s.wchill[h], dt2: s.t[h] - s.hrrr_t[h], dsnow: s.snow_acc[h] - s.hrrr_snow_acc[h], elev: p.elev_ft }; }
+  put(top, c0, fit(title, 12), 'y');
+  const lines = [[`T   ${Math.round(r.t2)}F`, ['b', 'm'].includes(QT(r.t2)) ? 'c' : QT(r.t2)], [`WND ${SFWX.fmt.dir(r.wdir)}${Math.round(r.wspd)}`, 'w'], [`GST ${Math.round(r.gust)}MPH`, r.gust >= 45 ? 'y' : 'w'], [`SNW ${SFWX.fmt.in(r.snow)}IN`, 'c'],
+    [`SNL ${Math.round(r.snowlvl / 100) * 100}`, 'w'], [`CHL ${Math.round(r.wchill)}F`, r.wchill < 0 ? 'c' : 'w'], [`dT ${SFWX.fmt.signed(r.dt2)}F`, 'g'], [`dS ${SFWX.fmt.signed(r.dsnow)}IN`, 'g']];
+  lines.forEach(([t, col], i) => put(top + 1 + i, c0, fit(t, 12), col));
+}
+function pageMap(crest) {
+  const v = view(crest ? 'crest' : 'region');
+  const c = clock(hr());
+  put(3, 0, fit(`${NAME[S.field]}`, 18), 'w'); put(3, 19, crest ? 'CREST 14KM' : 'AREA 140KM', 'g'); link(3, 19, 29, () => go(crest ? 401 : 407));
+  put(3, 31, `${c.day} ${c.hh}:00`, 'y');
+  mapBlock(S.field, v, crest ? CRESTLBL : LBL);
+  readoutPanel(28, 4, S.field);
+  timeRow(21); fieldRow(22);
+}
+function pagePoints() {
+  const h = hr(), j = Math.min(48, h + 12), c = clock(h), c2 = clock(j);
+  put(3, 0, `NOW ${c.day} ${c.hh}:00  NEXT +12H ${c2.day} ${c2.hh}:00`, 'w');
+  put(4, 0, 'PLACE        FT  NOW +12H SN48 GUST', 'c');
+  D.pts.forEach((p, i) => {
+    const s = p.series, a = SFWX.summary(p), r = 5 + i, sel = p.id === S.pt;
+    put(r, 0, fit(p.short, 11), sel ? 'y' : 'w'); put(r, 11, rfit(p.elev_ft, 5), 'g');
+    put(r, 17, rfit(`${Math.round(s.t[h])}`, 3), QT(s.t[h]) === 'b' ? 'c' : QT(s.t[h])); put(r, 22, rfit(`${Math.round(s.t[j])}`, 3), QT(s.t[j]) === 'b' ? 'c' : QT(s.t[j]));
+    put(r, 26, rfit(SFWX.fmt.in(a.snow), 4), a.snow >= 6 ? 'w' : 'c'); put(r, 31, rfit(Math.round(a.gustMax), 4), a.gustMax >= 45 ? 'y' : 'g');
+    link(r, 0, 40, () => { S.pt = p.id; S.probe = null; go(404); });
+  });
+  const towns = D.pts.filter(p => ['town', 'valley'].includes(p.kind)), cold = towns.reduce((a, p) => p.series.t[h] < a.series.t[h] ? p : a);
+  const snowy = D.pts.reduce((a, p) => SFWX.summary(p).snow > SFWX.summary(a).snow ? p : a), windy = D.pts.reduce((a, p) => SFWX.summary(p).gustMax > SFWX.summary(a).gustMax ? p : a);
+  put(18, 0, `COLDEST TOWN  ${fit(cold.short, 11)}${Math.round(cold.series.t[h])}F`, 'w');
+  put(19, 0, `MOST SNOW     ${fit(snowy.short, 11)}${SFWX.fmt.in(SFWX.summary(snowy).snow)} IN`, 'c');
+  put(20, 0, `TOP GUST      ${fit(windy.short, 11)}${Math.round(SFWX.summary(windy).gustMax)} MPH`, 'y');
+  put(21, 0, 'TAP A PLACE FOR ITS 48 HOUR CHART', 'g');
+  timeRow(22);
+}
+const PEAKS = ['truchas', 'baldy', 'lake', 'deception', 'tesuque', 'snotel922', 'skibase'];
+function pagePeaks() {
+  const h = hr(), P = PEAKS.map(id => D.pts.find(p => p.id === id)), sl = P.reduce((a, p) => a + p.series.snowlvl[h], 0) / P.length;
+  put(3, 0, 'PEAK        FT  SN48 GUST CHILL SNLVL', 'c');
+  P.forEach((p, i) => { const a = SFWX.summary(p), r = 4 + i;
+    put(r, 0, fit(p.short, 10), p.id === S.pt ? 'y' : 'w'); put(r, 10, rfit(p.elev_ft, 6), 'g'); put(r, 17, rfit(SFWX.fmt.in(a.snow), 4), 'w'); put(r, 22, rfit(Math.round(a.gustMax), 4), a.gustMax >= 45 ? 'y' : 'g');
+    put(r, 27, rfit(`${Math.round(a.chillMin)}F`, 5), 'c'); put(r, 33, rfit(Math.round(a.snowlvlMin / 100) * 100, 6), 'w'); link(r, 0, 40, () => { S.pt = p.id; go(404); }); });
+  // mosaic cross-section: peaks, snow above the snow level, timber below
+  const lo = Math.min(8500, sl - 800), hiE = 13400, rows = 8, cols = 40, W = cols * 2, H = rows * 3;
+  const Y = e => Math.round((hiE - e) / (hiE - lo) * (H - 1));
+  const xs = P.slice().reverse().map((p, i) => [Math.round((i + 0.5) / P.length * W), p.elev_ft]);
+  const ridge = x => { let best = lo; for (const [px, e] of xs) best = Math.max(best, e - Math.abs(x - px) * 330); return best; };
+  mosaic(12, 0, rows, cols, (x, y) => { const e = hiE - y / (H - 1) * (hiE - lo), top = ridge(x); if (e > top) return Math.abs(e - sl) < (hiE - lo) / H / 2 ? 'c' : null; return e >= sl ? 'w' : 'g'; });
+  put(20, 0, `SNOW LEVEL NEAR ${Math.round(sl / 100) * 100} FT AT ${clock(h).day} ${clock(h).hh}:00`, 'c');
+  put(21, 0, 'WIND + NEW SNOW = SLABS ON LEE SLOPES', 'y');
+  put(22, 0, 'READ THE AVALANCHE FORECAST FIRST', 'w');
+}
+function pageChart() {
+  const p = D.pts.find(q => q.id === S.pt), s = p.series, n = 48, h = hr();
+  put(3, 0, '<', 'y'); link(3, 0, 2, () => { const i = D.pts.indexOf(p); S.pt = D.pts[(i + D.pts.length - 1) % D.pts.length].id; draw(); });
+  put(3, 2, fit(`${p.short} ${p.elev_ft}FT`, 26), 'y'); put(3, 38, '>', 'y'); link(3, 37, 40, () => { const i = D.pts.indexOf(p); S.pt = D.pts[(i + 1) % D.pts.length].id; draw(); });
+  const c0 = 4, cols = 36, W = cols * 2, X = hh => Math.round(hh / n * (W - 1)), cur = X(h);
+  // temperature
+  const tmin = Math.floor(Math.min(...s.t) / 5) * 5, tmax = Math.ceil(Math.max(...s.t) / 5) * 5, Ht = 7 * 3, Yt = v => Math.round((tmax - v) / (tmax - tmin) * (Ht - 1));
+  const tpx = new Map(); for (let hh = 0; hh <= n; hh++) tpx.set(`${X(hh)},${Yt(s.t[hh])}`, QT(s.t[hh]) === 'b' ? 'c' : QT(s.t[hh]));
+  mosaic(4, c0, 7, cols, (x, y) => tpx.get(`${x},${y}`) || (x === cur ? 'm' : (tmin < 32 && tmax > 32 && y === Yt(32) && x % 3 === 0) ? 'w' : null));
+  put(4, 0, rfit(tmax, 3), 'w'); put(10, 0, rfit(tmin, 3), 'w'); if (tmin < 32 && tmax > 32) put(4 + Math.floor(Yt(32) / 3), 0, ' 32', 'w');
+  put(11, 0, 'GUST MPH', 'g'); put(11, 12, `MAX ${Math.round(Math.max(...s.gust))}`, 'y');
+  const gmax = Math.max(60, ...s.gust), Hg = 4 * 3, Yg = v => Math.round((gmax - v) / gmax * (Hg - 1));
+  mosaic(12, c0, 4, cols, (x, y) => { const hh = Math.round(x / (W - 1) * n); return x === cur ? 'm' : y >= Yg(s.gust[hh]) ? (s.gust[hh] >= 45 ? 'y' : 'g') : null; });
+  put(12, 0, rfit(gmax, 3), 'w'); put(15, 0, '  0', 'w');
+  put(16, 0, 'NEW SNOW IN', 'c'); put(16, 12, `TOTAL ${SFWX.fmt.in(s.snow_acc[n])}  HRRR ${SFWX.fmt.in(s.hrrr_snow_acc[n])}`, 'w');
+  const smax = Math.max(1, Math.ceil(s.snow_acc[n] / 4) * 4), Ys = v => Math.round((smax - v) / smax * (Hg - 1));
+  mosaic(17, c0, 4, cols, (x, y) => { const hh = Math.round(x / (W - 1) * n); return x === cur ? 'm' : y >= Ys(s.snow_acc[hh]) && s.snow_acc[hh] > 0.05 ? (s.snow_acc[hh] >= 6 ? 'w' : 'c') : null; });
+  put(17, 0, rfit(smax, 3), 'w'); put(20, 0, '  0', 'w');
+  [0, 12, 24, 36, 48].forEach(hh => { const c = clock(hh), col = c0 + Math.floor(X(hh) / 2); put(21, Math.min(36, col), `${c.day.slice(0, 2)}${c.hh}`, 'w'); });
+  timeRow(22);
+}
+function pageHrrr() {
+  const v = view('region');
+  put(3, 0, fit(S.d === 'dsnow' ? 'NEW SNOW, THIS MODEL MINUS HRRR' : 'TEMP, THIS MODEL MINUS HRRR', 40), 'w');
+  mapBlock(S.d, v, LBL);
+  const c0 = 28;
+  put(4, c0, 'KEY', 'c'); KEY[S.d].forEach(([col, t], i) => { put(5 + i, c0, '  ', 'w', col); put(5 + i, c0 + 3, fit(t, 9), 'w'); });
+  put(9, c0, 'BLACK: SAME', 'w');
+  const f = D.fields[S.d][S.frame]; let mx = -1e9, mn = 1e9; for (const x of f) { if (x > mx) mx = x; if (x < mn) mn = x; }
+  put(11, c0, fit(`MAX ${SFWX.fmt.signed(mx)}`, 12), 'y'); put(12, c0, fit(`MIN ${SFWX.fmt.signed(mn)}`, 12), 'c');
+  put(14, c0, 'SHARPER', 'g'); put(15, c0, 'TERRAIN,', 'g'); put(16, c0, S.d === 'dsnow' ? 'MORE ON TOP' : 'COLDER POOLS', 'g');
+  timeRow(21); fieldRow(22, [['dsnow', 'dS'], ['dt2', 'dT']], S.d, k => { S.d = k; draw(); });
+}
+function pageScores() {
+  const V = D.ver;
+  put(3, 0, 'TEMP ERROR F, LAST 30 DAYS. LOWER=BETTER', 'w');
+  V.rows.forEach((r, i) => {
+    const y = 4 + i * 3, bar = v => '█'.repeat(Math.max(1, Math.round(v / 6 * 24)));
+    put(y, 0, fit(r.name.toUpperCase(), 30), 'c'); put(y, 31, rfit(`${r.elev_ft}FT`, 8), 'g');
+    put(y + 1, 0, 'WOOF', 'm'); put(y + 1, 5, bar(r.woof), 'm'); put(y + 1, 31, rfit(r.woof.toFixed(1), 4), 'm');
+    put(y + 2, 0, 'HRRR', 'w'); put(y + 2, 5, bar(r.hrrr), 'w'); put(y + 2, 31, rfit(r.hrrr.toFixed(1), 4), 'w');
+  });
+  put(22, 0, 'SAMPLE NUMBERS. NOTHING SCORED YET.', 'r');
+}
+function pageIndex() {
+  put(3, 0, '1 KM WOOF-ARWEN MODEL, DRIVEN BY HRRR', 'w');
+  const c = clock(0); put(4, 0, `RUN ${c.day} ${c.dd} DEC ${c.hh}:00 MST, 48 HOURS`, 'g');
+  [[401, 'FORECAST MAP', 'TEMP SNOW WIND'], [407, 'CREST CLOSE-UP', 'SKI BASIN'], [402, 'POINTS NOW+NEXT', '12 PLACES'], [403, 'PEAKS AND SNOW', 'BACKCOUNTRY'], [404, '48 HOUR CHART', 'ANY PLACE'], [405, 'VERSUS HRRR', 'THE 3KM MODEL'], [406, 'HOW GOOD IS IT', 'SCOREBOARD']]
+    .forEach(([pg, t, note], i) => { const r = 6 + i * 2; put(r, 1, String(pg), 'y'); put(r, 6, fit(t, 17), 'w'); put(r, 24, note, 'c'); link(r, 0, 40, () => go(pg)); });
+  put(21, 0, 'TAP A LINE OR KEY IN THREE DIGITS', 'g');
+}
+function draw() {
+  cls(); header(S.shown);
+  ({ 400: pageIndex, 401: () => pageMap(false), 407: () => pageMap(true), 402: pagePoints, 403: pagePeaks, 404: pageChart, 405: pageHrrr, 406: pageScores })[S.page]();
+  if (S.entry) put(0, 0, `P${S.entry.padEnd(3, '-')}`, 'y');
+  render();
+  $('sr').textContent = buf.map(r => r.map(c => c.skip ? '' : c.ch).join('').trimEnd()).filter(Boolean).join('. ');
+}
+function render() {
+  const cv = $('cv'), { ctx, W, H } = SFWX.sizeCanvas(cv), dpr = Math.min(2, window.devicePixelRatio || 1);
+  ctx.setTransform(dpr * W / LW, 0, 0, dpr * H / LH, 0, 0);
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, LW, LH);
+  const inMos = (r, c) => mos.find(m => r >= m.r0 && r < m.r0 + m.rows && c >= m.c0 && c < m.c0 + m.cols);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const cell = buf[r][c]; if (cell.skip) continue;
+    const m = inMos(r, c);
+    if (m && !cell.text) {
+      const W2 = m.cols * 2, bx = (c - m.c0) * 2, by = (r - m.r0) * 3;
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 2; i++) { const col = m.px[(by + j) * W2 + bx + i]; if (!col) continue; ctx.fillStyle = PAL[col]; ctx.fillRect(c * CW + i * 6 + 0.35, r * CH + j * (CH / 3) + 0.35, 6 - 0.7, CH / 3 - 0.7); }
+      continue;
+    }
+    if (cell.bg !== 'k') { ctx.fillStyle = PAL[cell.bg]; ctx.fillRect(c * CW - 0.3, r * CH - 0.3, CW + 0.6, (cell.dh ? CH * 2 : CH) + 0.6); }
+    if (cell.ch === '█') { ctx.fillStyle = PAL[cell.fg]; ctx.fillRect(c * CW, r * CH + 3, CW, CH - 6); continue; }
+    if (cell.ch === ' ') continue;
+    ctx.fillStyle = PAL[cell.fg];
+    if (cell.dh) { ctx.save(); ctx.translate(c * CW + CW / 2, r * CH); ctx.scale(1, 2); ctx.font = '21px VT323, monospace'; ctx.fillText(cell.ch, 0, CH * 0.8); ctx.restore(); }
+    else { ctx.font = '21px VT323, monospace'; ctx.fillText(cell.ch, c * CW + CW / 2, r * CH + CH * 0.8); }
+  }
+}
+function setFrame(i) { S.frame = (i + D.m.frame_hours.length) % D.m.frame_hours.length; draw(); }
+const step = d => setFrame(S.frame + d);
+let searchTimer = null;
+function go(pg) {
+  if (!TITLES[pg]) { S.entry = ''; draw(); return; }
+  S.entry = ''; clearInterval(searchTimer);
+  const from = S.page; S.page = pg;
+  if (reduce || from === pg) { S.shown = pg; draw(); return; }
+  let k = 0; const seq = [from + 1, from + 3, pg - 1].filter((x, i, a) => x !== pg && a.indexOf(x) === i).concat([pg]);
+  searchTimer = setInterval(() => { S.shown = seq[k] ?? pg; draw(); if (++k >= seq.length) clearInterval(searchTimer); }, 70);
+}
+function digit(d) { S.entry += d; if (S.entry.length === 3) { const pg = +S.entry; S.entry = ''; go(pg); } else draw(); }
+async function start() {
+  try { await document.fonts.load('21px VT323'); } catch (e) { /* fall back to monospace */ }
+  try { D = await SFWX.load('data/'); } catch (e) { cls(); put(4, 0, 'NO DATA: PAGE NOT FOUND', 'r'); render(); return; }
+  S.frame = D.m.default_frame;
+  draw();
+  $('pad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => `<button data-d="${n}">${n}</button>`).join('');
+  $('pad').onclick = e => { const b = e.target.closest('button'); if (b) digit(b.dataset.d); };
+  document.querySelectorAll('.fx button').forEach(b => b.onclick = () => go(+b.dataset.go));
+  $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+  window.addEventListener('keydown', e => { if (/^[0-9]$/.test(e.key)) digit(e.key); else if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1); });
+  $('cv').addEventListener('click', e => {
+    const r = e.currentTarget.getBoundingClientRect(), cx = (e.clientX - r.left) / r.width * COLS, cy = (e.clientY - r.top) / r.height * ROWS, row = Math.floor(cy), col = Math.floor(cx);
+    const m = mos.length && (S.page === 401 || S.page === 407 || S.page === 405) ? mos[0] : null;
+    if (m && row >= m.r0 && row < m.r0 + m.rows && col >= m.c0 && col < m.c0 + m.cols) {
+      const v = view(S.page === 407 ? 'crest' : 'region'), fx = (cx - m.c0) / m.cols, fy = (cy - m.r0) / m.rows;
+      S.probe = [v.lat1 - fy * (v.lat1 - v.lat0), v.lon0 + fx * (v.lon1 - v.lon0)]; draw(); return;
+    }
+    const h = hot.find(o => o.r === row && col >= o.c0 && col < o.c1 && o.fn); if (h) h.fn();
+  });
+  new ResizeObserver(() => D && render()).observe($('cv'));
+}
+start();
+}
+</script>
+</body>
+</html>

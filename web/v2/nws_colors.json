@@ -1,0 +1,1388 @@
+{
+ "schema": "sfwx.colors/v1",
+ "retrieved": "2026-12-05T22:45Z",
+ "tables": {
+  "t2": {
+   "kind": "steps",
+   "units": "°F",
+   "source": "https://mapservices.weather.noaa.gov/raster/rest/services/NDFD/NDFD_temp/MapServer/legend?f=json",
+   "method": "5 °F bands; each takes the NDFD colour of its middle 1 °F class (lo+2..lo+3)",
+   "classes": [
+    {
+     "lo": -30,
+     "hi": -25,
+     "color": "#ffdeff"
+    },
+    {
+     "lo": -25,
+     "hi": -20,
+     "color": "#ffabff"
+    },
+    {
+     "lo": -20,
+     "hi": -15,
+     "color": "#ff75ff"
+    },
+    {
+     "lo": -15,
+     "hi": -10,
+     "color": "#ff33ff"
+    },
+    {
+     "lo": -10,
+     "hi": -5,
+     "color": "#e100ff"
+    },
+    {
+     "lo": -5,
+     "hi": 0,
+     "color": "#ae00ff"
+    },
+    {
+     "lo": 0,
+     "hi": 5,
+     "color": "#7700ff"
+    },
+    {
+     "lo": 5,
+     "hi": 10,
+     "color": "#3300ff"
+    },
+    {
+     "lo": 10,
+     "hi": 15,
+     "color": "#2638ff"
+    },
+    {
+     "lo": 15,
+     "hi": 20,
+     "color": "#3870ff"
+    },
+    {
+     "lo": 20,
+     "hi": 25,
+     "color": "#38a9ff"
+    },
+    {
+     "lo": 25,
+     "hi": 30,
+     "color": "#21e9ff"
+    },
+    {
+     "lo": 30,
+     "hi": 35,
+     "color": "#24ffda"
+    },
+    {
+     "lo": 35,
+     "hi": 40,
+     "color": "#30ff9f"
+    },
+    {
+     "lo": 40,
+     "hi": 45,
+     "color": "#2bff67"
+    },
+    {
+     "lo": 45,
+     "hi": 50,
+     "color": "#14ff24"
+    },
+    {
+     "lo": 50,
+     "hi": 55,
+     "color": "#51ff00"
+    },
+    {
+     "lo": 55,
+     "hi": 60,
+     "color": "#8cff00"
+    },
+    {
+     "lo": 60,
+     "hi": 65,
+     "color": "#bfff00"
+    },
+    {
+     "lo": 65,
+     "hi": 70,
+     "color": "#f2ff00"
+    },
+    {
+     "lo": 70,
+     "hi": 75,
+     "color": "#ffea00"
+    },
+    {
+     "lo": 75,
+     "hi": 80,
+     "color": "#ffc800"
+    },
+    {
+     "lo": 80,
+     "hi": 85,
+     "color": "#ffa600"
+    },
+    {
+     "lo": 85,
+     "hi": 90,
+     "color": "#ff8800"
+    },
+    {
+     "lo": 90,
+     "hi": 95,
+     "color": "#e66700"
+    },
+    {
+     "lo": 95,
+     "hi": 100,
+     "color": "#c44b00"
+    },
+    {
+     "lo": 100,
+     "hi": 105,
+     "color": "#a32e00"
+    }
+   ],
+   "ndfd_1F": [
+    {
+     "lo": -80.139999,
+     "hi": -30.0,
+     "color": "#ffe6ff"
+    },
+    {
+     "lo": -29.99999999,
+     "hi": -29.0,
+     "color": "#ffdeff"
+    },
+    {
+     "lo": -28.99999999,
+     "hi": -28.0,
+     "color": "#ffdeff"
+    },
+    {
+     "lo": -27.99999999,
+     "hi": -27.0,
+     "color": "#ffdeff"
+    },
+    {
+     "lo": -26.99999999,
+     "hi": -26.0,
+     "color": "#ffd4ff"
+    },
+    {
+     "lo": -25.99999999,
+     "hi": -25.0,
+     "color": "#ffc9ff"
+    },
+    {
+     "lo": -24.99999999,
+     "hi": -24.0,
+     "color": "#ffbfff"
+    },
+    {
+     "lo": -23.99999999,
+     "hi": -23.0,
+     "color": "#ffb5ff"
+    },
+    {
+     "lo": -22.99999999,
+     "hi": -22.0,
+     "color": "#ffabff"
+    },
+    {
+     "lo": -21.99999999,
+     "hi": -21.0,
+     "color": "#ff9eff"
+    },
+    {
+     "lo": -20.99999999,
+     "hi": -20.0,
+     "color": "#ff94ff"
+    },
+    {
+     "lo": -19.99999999,
+     "hi": -19.0,
+     "color": "#ff8aff"
+    },
+    {
+     "lo": -18.99999999,
+     "hi": -18.0,
+     "color": "#ff80ff"
+    },
+    {
+     "lo": -17.99999999,
+     "hi": -17.0,
+     "color": "#ff75ff"
+    },
+    {
+     "lo": -16.99999999,
+     "hi": -16.0,
+     "color": "#ff69ff"
+    },
+    {
+     "lo": -15.99999999,
+     "hi": -15.0,
+     "color": "#ff5cff"
+    },
+    {
+     "lo": -14.99999999,
+     "hi": -14.0,
+     "color": "#ff4fff"
+    },
+    {
+     "lo": -13.99999999,
+     "hi": -13.0,
+     "color": "#ff42ff"
+    },
+    {
+     "lo": -12.99999999,
+     "hi": -12.0,
+     "color": "#ff33ff"
+    },
+    {
+     "lo": -11.99999999,
+     "hi": -11.0,
+     "color": "#ff21ff"
+    },
+    {
+     "lo": -10.99999999,
+     "hi": -10.0,
+     "color": "#ff00ff"
+    },
+    {
+     "lo": -9.99999999,
+     "hi": -9.0,
+     "color": "#f700ff"
+    },
+    {
+     "lo": -8.999999999,
+     "hi": -8.0,
+     "color": "#ea00ff"
+    },
+    {
+     "lo": -7.999999999,
+     "hi": -7.0,
+     "color": "#e100ff"
+    },
+    {
+     "lo": -6.999999999,
+     "hi": -6.0,
+     "color": "#d400ff"
+    },
+    {
+     "lo": -5.999999999,
+     "hi": -5.0,
+     "color": "#cc00ff"
+    },
+    {
+     "lo": -4.999999999,
+     "hi": -4.0,
+     "color": "#c400ff"
+    },
+    {
+     "lo": -3.999999999,
+     "hi": -3.0,
+     "color": "#b700ff"
+    },
+    {
+     "lo": -2.999999999,
+     "hi": -2.0,
+     "color": "#ae00ff"
+    },
+    {
+     "lo": -1.999999999,
+     "hi": -1.0,
+     "color": "#a100ff"
+    },
+    {
+     "lo": -0.999999999,
+     "hi": 0.0,
+     "color": "#9900ff"
+    },
+    {
+     "lo": 0.0,
+     "hi": 1.0,
+     "color": "#8c00ff"
+    },
+    {
+     "lo": 1.000000001,
+     "hi": 2.0,
+     "color": "#8400ff"
+    },
+    {
+     "lo": 2.000000001,
+     "hi": 3.0,
+     "color": "#7700ff"
+    },
+    {
+     "lo": 3.000000001,
+     "hi": 4.0,
+     "color": "#6a00ff"
+    },
+    {
+     "lo": 4.000000001,
+     "hi": 5.0,
+     "color": "#5e00ff"
+    },
+    {
+     "lo": 5.000000001,
+     "hi": 6.0,
+     "color": "#5100ff"
+    },
+    {
+     "lo": 6.000000001,
+     "hi": 7.0,
+     "color": "#4400ff"
+    },
+    {
+     "lo": 7.000000001,
+     "hi": 8.0,
+     "color": "#3300ff"
+    },
+    {
+     "lo": 8.000000001,
+     "hi": 9.0,
+     "color": "#1e00ff"
+    },
+    {
+     "lo": 9.000000001,
+     "hi": 10.0,
+     "color": "#0808ff"
+    },
+    {
+     "lo": 10.00000001,
+     "hi": 11.0,
+     "color": "#171fff"
+    },
+    {
+     "lo": 11.00000001,
+     "hi": 12.0,
+     "color": "#212cff"
+    },
+    {
+     "lo": 12.00000001,
+     "hi": 13.0,
+     "color": "#2638ff"
+    },
+    {
+     "lo": 13.00000001,
+     "hi": 14.0,
+     "color": "#2b41ff"
+    },
+    {
+     "lo": 14.00000001,
+     "hi": 15.0,
+     "color": "#304fff"
+    },
+    {
+     "lo": 15.00000001,
+     "hi": 16.0,
+     "color": "#3358ff"
+    },
+    {
+     "lo": 16.00000001,
+     "hi": 17.0,
+     "color": "#3665ff"
+    },
+    {
+     "lo": 17.00000001,
+     "hi": 18.0,
+     "color": "#3870ff"
+    },
+    {
+     "lo": 18.00000001,
+     "hi": 19.0,
+     "color": "#3b7cff"
+    },
+    {
+     "lo": 19.00000001,
+     "hi": 20.0,
+     "color": "#3b86ff"
+    },
+    {
+     "lo": 20.00000001,
+     "hi": 21.0,
+     "color": "#3b93ff"
+    },
+    {
+     "lo": 21.00000001,
+     "hi": 22.0,
+     "color": "#3b9dff"
+    },
+    {
+     "lo": 22.00000001,
+     "hi": 23.0,
+     "color": "#38a9ff"
+    },
+    {
+     "lo": 23.00000001,
+     "hi": 24.0,
+     "color": "#36b5ff"
+    },
+    {
+     "lo": 24.00000001,
+     "hi": 25.0,
+     "color": "#33c2ff"
+    },
+    {
+     "lo": 25.00000001,
+     "hi": 26.0,
+     "color": "#2eceff"
+    },
+    {
+     "lo": 26.00000001,
+     "hi": 27.0,
+     "color": "#29dbff"
+    },
+    {
+     "lo": 27.00000001,
+     "hi": 28.0,
+     "color": "#21e9ff"
+    },
+    {
+     "lo": 28.00000001,
+     "hi": 29.0,
+     "color": "#14f7ff"
+    },
+    {
+     "lo": 29.00000001,
+     "hi": 30.0,
+     "color": "#08fffb"
+    },
+    {
+     "lo": 30.00000001,
+     "hi": 31.0,
+     "color": "#17fff0"
+    },
+    {
+     "lo": 31.00000001,
+     "hi": 32.0,
+     "color": "#1fffe5"
+    },
+    {
+     "lo": 32.00000001,
+     "hi": 33.0,
+     "color": "#24ffda"
+    },
+    {
+     "lo": 33.00000001,
+     "hi": 34.0,
+     "color": "#29ffcd"
+    },
+    {
+     "lo": 34.00000001,
+     "hi": 35.0,
+     "color": "#2bffc3"
+    },
+    {
+     "lo": 35.00000001,
+     "hi": 36.0,
+     "color": "#2effb6"
+    },
+    {
+     "lo": 36.00000001,
+     "hi": 37.0,
+     "color": "#2effab"
+    },
+    {
+     "lo": 37.00000001,
+     "hi": 38.0,
+     "color": "#30ff9f"
+    },
+    {
+     "lo": 38.00000001,
+     "hi": 39.0,
+     "color": "#30ff94"
+    },
+    {
+     "lo": 39.00000001,
+     "hi": 40.0,
+     "color": "#30ff87"
+    },
+    {
+     "lo": 40.00000001,
+     "hi": 41.0,
+     "color": "#2eff7b"
+    },
+    {
+     "lo": 41.00000001,
+     "hi": 42.0,
+     "color": "#2eff70"
+    },
+    {
+     "lo": 42.00000001,
+     "hi": 43.0,
+     "color": "#2bff67"
+    },
+    {
+     "lo": 43.00000001,
+     "hi": 44.0,
+     "color": "#29ff5b"
+    },
+    {
+     "lo": 44.00000001,
+     "hi": 45.0,
+     "color": "#26ff4e"
+    },
+    {
+     "lo": 45.00000001,
+     "hi": 46.0,
+     "color": "#21ff42"
+    },
+    {
+     "lo": 46.00000001,
+     "hi": 47.0,
+     "color": "#1cff37"
+    },
+    {
+     "lo": 47.00000001,
+     "hi": 48.0,
+     "color": "#14ff24"
+    },
+    {
+     "lo": 48.00000001,
+     "hi": 49.0,
+     "color": "#0aff12"
+    },
+    {
+     "lo": 49.00000001,
+     "hi": 50.0,
+     "color": "#1aff00"
+    },
+    {
+     "lo": 50.00000001,
+     "hi": 51.0,
+     "color": "#2fff00"
+    },
+    {
+     "lo": 51.00000001,
+     "hi": 52.0,
+     "color": "#40ff00"
+    },
+    {
+     "lo": 52.00000001,
+     "hi": 53.0,
+     "color": "#51ff00"
+    },
+    {
+     "lo": 53.00000001,
+     "hi": 54.0,
+     "color": "#5eff00"
+    },
+    {
+     "lo": 54.00000001,
+     "hi": 55.0,
+     "color": "#6aff00"
+    },
+    {
+     "lo": 55.00000001,
+     "hi": 56.0,
+     "color": "#77ff00"
+    },
+    {
+     "lo": 56.00000001,
+     "hi": 57.0,
+     "color": "#80ff00"
+    },
+    {
+     "lo": 57.00000001,
+     "hi": 58.0,
+     "color": "#8cff00"
+    },
+    {
+     "lo": 58.00000001,
+     "hi": 59.0,
+     "color": "#95ff00"
+    },
+    {
+     "lo": 59.00000001,
+     "hi": 60.0,
+     "color": "#a1ff00"
+    },
+    {
+     "lo": 60.00000001,
+     "hi": 61.0,
+     "color": "#aaff00"
+    },
+    {
+     "lo": 61.00000001,
+     "hi": 62.0,
+     "color": "#b7ff00"
+    },
+    {
+     "lo": 62.00000001,
+     "hi": 63.0,
+     "color": "#bfff00"
+    },
+    {
+     "lo": 63.00000001,
+     "hi": 64.0,
+     "color": "#c8ff00"
+    },
+    {
+     "lo": 64.00000001,
+     "hi": 65.0,
+     "color": "#d4ff00"
+    },
+    {
+     "lo": 65.00000001,
+     "hi": 66.0,
+     "color": "#ddff00"
+    },
+    {
+     "lo": 66.00000001,
+     "hi": 67.0,
+     "color": "#e6ff00"
+    },
+    {
+     "lo": 67.00000001,
+     "hi": 68.0,
+     "color": "#f2ff00"
+    },
+    {
+     "lo": 68.00000001,
+     "hi": 69.0,
+     "color": "#fbff00"
+    },
+    {
+     "lo": 69.00000001,
+     "hi": 70.0,
+     "color": "#fffb00"
+    },
+    {
+     "lo": 70.00000001,
+     "hi": 71.0,
+     "color": "#fff700"
+    },
+    {
+     "lo": 71.00000001,
+     "hi": 72.0,
+     "color": "#ffee00"
+    },
+    {
+     "lo": 72.00000001,
+     "hi": 73.0,
+     "color": "#ffea00"
+    },
+    {
+     "lo": 73.00000001,
+     "hi": 74.0,
+     "color": "#ffe100"
+    },
+    {
+     "lo": 74.00000001,
+     "hi": 75.0,
+     "color": "#ffd900"
+    },
+    {
+     "lo": 75.00000001,
+     "hi": 76.0,
+     "color": "#ffd400"
+    },
+    {
+     "lo": 76.00000001,
+     "hi": 77.0,
+     "color": "#ffcc00"
+    },
+    {
+     "lo": 77.00000001,
+     "hi": 78.0,
+     "color": "#ffc800"
+    },
+    {
+     "lo": 78.00000001,
+     "hi": 79.0,
+     "color": "#ffbf00"
+    },
+    {
+     "lo": 79.00000001,
+     "hi": 80.0,
+     "color": "#ffbb00"
+    },
+    {
+     "lo": 80.00000001,
+     "hi": 81.0,
+     "color": "#ffb300"
+    },
+    {
+     "lo": 81.00000001,
+     "hi": 82.0,
+     "color": "#ffae00"
+    },
+    {
+     "lo": 82.00000001,
+     "hi": 83.0,
+     "color": "#ffa600"
+    },
+    {
+     "lo": 83.00000001,
+     "hi": 84.0,
+     "color": "#ffa100"
+    },
+    {
+     "lo": 84.00000001,
+     "hi": 85.0,
+     "color": "#ff9900"
+    },
+    {
+     "lo": 85.00000001,
+     "hi": 86.0,
+     "color": "#ff9500"
+    },
+    {
+     "lo": 86.00000001,
+     "hi": 87.0,
+     "color": "#ff8c00"
+    },
+    {
+     "lo": 87.00000001,
+     "hi": 88.0,
+     "color": "#ff8800"
+    },
+    {
+     "lo": 88.00000001,
+     "hi": 89.0,
+     "color": "#ff8000"
+    },
+    {
+     "lo": 89.00000001,
+     "hi": 90.0,
+     "color": "#fa7d00"
+    },
+    {
+     "lo": 90.00000001,
+     "hi": 91.0,
+     "color": "#f57600"
+    },
+    {
+     "lo": 91.00000001,
+     "hi": 92.0,
+     "color": "#ed6f00"
+    },
+    {
+     "lo": 92.00000001,
+     "hi": 93.0,
+     "color": "#e66700"
+    },
+    {
+     "lo": 93.00000001,
+     "hi": 94.0,
+     "color": "#de6000"
+    },
+    {
+     "lo": 94.00000001,
+     "hi": 95.0,
+     "color": "#d95e00"
+    },
+    {
+     "lo": 95.00000001,
+     "hi": 96.0,
+     "color": "#d15700"
+    },
+    {
+     "lo": 96.00000001,
+     "hi": 97.0,
+     "color": "#cc5200"
+    },
+    {
+     "lo": 97.00000001,
+     "hi": 98.0,
+     "color": "#c44b00"
+    },
+    {
+     "lo": 98.00000001,
+     "hi": 99.0,
+     "color": "#bd4500"
+    },
+    {
+     "lo": 99.00000001,
+     "hi": 100.0,
+     "color": "#b84000"
+    },
+    {
+     "lo": 100.0000001,
+     "hi": 101.0,
+     "color": "#b03800"
+    },
+    {
+     "lo": 101.0000001,
+     "hi": 102.0,
+     "color": "#ab3300"
+    },
+    {
+     "lo": 102.0000001,
+     "hi": 103.0,
+     "color": "#a32e00"
+    },
+    {
+     "lo": 103.0000001,
+     "hi": 104.0,
+     "color": "#9e2800"
+    },
+    {
+     "lo": 104.0000001,
+     "hi": 105.0,
+     "color": "#992400"
+    },
+    {
+     "lo": 105.0000001,
+     "hi": 106.0,
+     "color": "#911d00"
+    },
+    {
+     "lo": 106.0000001,
+     "hi": 107.0,
+     "color": "#8c1700"
+    },
+    {
+     "lo": 107.0000001,
+     "hi": 108.0,
+     "color": "#871000"
+    },
+    {
+     "lo": 108.0000001,
+     "hi": 140.0,
+     "color": "#800000"
+    }
+   ]
+  },
+  "snow": {
+   "kind": "steps",
+   "units": "in",
+   "source": "https://www.nohrsc.noaa.gov/snowfall/data/202612/sfav2_CONUS_6h_2026120518.png",
+   "page": "https://www.nohrsc.noaa.gov/snowfall/",
+   "method": "swatches read from the legend of the published National Snowfall Analysis map; 0-0.1 is NOHRSC's trace class",
+   "classes": [
+    {
+     "lo": 0,
+     "hi": 0.1,
+     "color": "#e3edf4"
+    },
+    {
+     "lo": 0.1,
+     "hi": 1,
+     "color": "#bcd6e6"
+    },
+    {
+     "lo": 1,
+     "hi": 2,
+     "color": "#6badd5"
+    },
+    {
+     "lo": 2,
+     "hi": 3,
+     "color": "#3182bd"
+    },
+    {
+     "lo": 3,
+     "hi": 4,
+     "color": "#08519c"
+    },
+    {
+     "lo": 4,
+     "hi": 6,
+     "color": "#082694"
+    },
+    {
+     "lo": 6,
+     "hi": 8,
+     "color": "#fefe95"
+    },
+    {
+     "lo": 8,
+     "hi": 12,
+     "color": "#ffc400"
+    },
+    {
+     "lo": 12,
+     "hi": 18,
+     "color": "#ff8700"
+    },
+    {
+     "lo": 18,
+     "hi": 24,
+     "color": "#db1400"
+    },
+    {
+     "lo": 24,
+     "hi": 30,
+     "color": "#9e0000"
+    },
+    {
+     "lo": 30,
+     "hi": 36,
+     "color": "#690000"
+    },
+    {
+     "lo": 36,
+     "hi": 48,
+     "color": "#360000"
+    },
+    {
+     "lo": 48,
+     "hi": 60,
+     "color": "#ccccff"
+    },
+    {
+     "lo": 60,
+     "hi": 72,
+     "color": "#9f8cd8"
+    },
+    {
+     "lo": 72,
+     "hi": 96,
+     "color": "#7c52a5"
+    },
+    {
+     "lo": 96,
+     "hi": 120,
+     "color": "#561c72"
+    },
+    {
+     "lo": 120,
+     "hi": null,
+     "color": "#2d0033"
+    }
+   ]
+  },
+  "precip": {
+   "kind": "steps",
+   "units": "in",
+   "source": "https://mapservices.weather.noaa.gov/vector/rest/services/precip/wpc_qpf/MapServer/legend?f=json",
+   "method": "WPC QPF legend (layer: QPF 24 Hour Day 1); each class takes the WPC colour of its lower bound, so 0.50-1.00 uses WPC's 0.50 colour",
+   "classes": [
+    {
+     "lo": 0.01,
+     "hi": 0.1,
+     "color": "#7fff00"
+    },
+    {
+     "lo": 0.1,
+     "hi": 0.25,
+     "color": "#00ff00"
+    },
+    {
+     "lo": 0.25,
+     "hi": 0.5,
+     "color": "#088b00"
+    },
+    {
+     "lo": 0.5,
+     "hi": 1.0,
+     "color": "#104e8b"
+    },
+    {
+     "lo": 1.0,
+     "hi": 1.5,
+     "color": "#00b2ee"
+    },
+    {
+     "lo": 1.5,
+     "hi": 2.0,
+     "color": "#8968cd"
+    },
+    {
+     "lo": 2.0,
+     "hi": 3.0,
+     "color": "#8b008b"
+    },
+    {
+     "lo": 3.0,
+     "hi": null,
+     "color": "#ff0000"
+    }
+   ],
+   "wpc_classes": [
+    {
+     "lo": 0.01,
+     "color": "#7fff00"
+    },
+    {
+     "lo": 0.1,
+     "color": "#00ff00"
+    },
+    {
+     "lo": 0.25,
+     "color": "#088b00"
+    },
+    {
+     "lo": 0.5,
+     "color": "#104e8b"
+    },
+    {
+     "lo": 0.75,
+     "color": "#1e90ff"
+    },
+    {
+     "lo": 1.0,
+     "color": "#00b2ee"
+    },
+    {
+     "lo": 1.25,
+     "color": "#00eeee"
+    },
+    {
+     "lo": 1.5,
+     "color": "#8968cd"
+    },
+    {
+     "lo": 1.75,
+     "color": "#912cee"
+    },
+    {
+     "lo": 2.0,
+     "color": "#8b008b"
+    },
+    {
+     "lo": 2.5,
+     "color": "#8b0000"
+    },
+    {
+     "lo": 3.0,
+     "color": "#ff0000"
+    },
+    {
+     "lo": 4.0,
+     "color": "#ee4000"
+    },
+    {
+     "lo": 5.0,
+     "color": "#ff7f00"
+    },
+    {
+     "lo": 7.0,
+     "color": "#ce8500"
+    },
+    {
+     "lo": 10.0,
+     "color": "#ffd700"
+    },
+    {
+     "lo": 15.0,
+     "color": "#ffff00"
+    },
+    {
+     "lo": 20.0,
+     "color": "#ffc0b7"
+    }
+   ]
+  },
+  "wspd": {
+   "kind": "steps",
+   "units": "mph",
+   "source": "https://graphical.weather.gov/images/conus/WindSpd1_conus.png",
+   "method": "colour of the NDFD graphical wind-speed legend bar at each class midpoint (5 mph tick marks located on the bar)",
+   "classes": [
+    {
+     "lo": 0,
+     "hi": 5,
+     "color": "#c5adbb"
+    },
+    {
+     "lo": 5,
+     "hi": 10,
+     "color": "#f198ee"
+    },
+    {
+     "lo": 10,
+     "hi": 15,
+     "color": "#be5ecf"
+    },
+    {
+     "lo": 15,
+     "hi": 20,
+     "color": "#6e1aaf"
+    },
+    {
+     "lo": 20,
+     "hi": 25,
+     "color": "#1c6cc1"
+    },
+    {
+     "lo": 25,
+     "hi": 30,
+     "color": "#01e0e8"
+    },
+    {
+     "lo": 30,
+     "hi": 35,
+     "color": "#01cf3e"
+    },
+    {
+     "lo": 35,
+     "hi": 40,
+     "color": "#9fd804"
+    },
+    {
+     "lo": 40,
+     "hi": 45,
+     "color": "#ffa900"
+    },
+    {
+     "lo": 45,
+     "hi": 50,
+     "color": "#ff4606"
+    },
+    {
+     "lo": 50,
+     "hi": 55,
+     "color": "#d01018"
+    },
+    {
+     "lo": 55,
+     "hi": null,
+     "color": "#940211"
+    }
+   ]
+  },
+  "gust": {
+   "kind": "steps",
+   "units": "mph",
+   "source": "https://graphical.weather.gov/images/conus/WindGust1_conus.png",
+   "method": "colour of the NDFD graphical wind-gust legend bar at each class midpoint (5 mph tick marks located on the bar)",
+   "classes": [
+    {
+     "lo": 0,
+     "hi": 10,
+     "color": "#d196ca"
+    },
+    {
+     "lo": 10,
+     "hi": 15,
+     "color": "#be5ecf"
+    },
+    {
+     "lo": 15,
+     "hi": 20,
+     "color": "#5f0ea9"
+    },
+    {
+     "lo": 20,
+     "hi": 25,
+     "color": "#1978c6"
+    },
+    {
+     "lo": 25,
+     "hi": 30,
+     "color": "#01dcc0"
+    },
+    {
+     "lo": 30,
+     "hi": 35,
+     "color": "#01cd2a"
+    },
+    {
+     "lo": 35,
+     "hi": 40,
+     "color": "#bbda04"
+    },
+    {
+     "lo": 40,
+     "hi": 45,
+     "color": "#ff9400"
+    },
+    {
+     "lo": 45,
+     "hi": 50,
+     "color": "#ff3408"
+    },
+    {
+     "lo": 50,
+     "hi": 60,
+     "color": "#a20517"
+    },
+    {
+     "lo": 60,
+     "hi": 70,
+     "color": "#85aaf2"
+    },
+    {
+     "lo": 70,
+     "hi": 80,
+     "color": "#3ef22d"
+    },
+    {
+     "lo": 80,
+     "hi": null,
+     "color": "#9af26a"
+    }
+   ]
+  },
+  "wchill": {
+   "kind": "steps",
+   "units": "°F",
+   "source": "https://mapservices.weather.noaa.gov/raster/rest/services/NDFD/NDFD_temp/MapServer/legend?f=json",
+   "method": "5 °F bands; each takes the NDFD colour of its middle 1 °F class (lo+2..lo+3); wind chill uses the temperature bands",
+   "classes": [
+    {
+     "lo": -30,
+     "hi": -25,
+     "color": "#ffdeff"
+    },
+    {
+     "lo": -25,
+     "hi": -20,
+     "color": "#ffabff"
+    },
+    {
+     "lo": -20,
+     "hi": -15,
+     "color": "#ff75ff"
+    },
+    {
+     "lo": -15,
+     "hi": -10,
+     "color": "#ff33ff"
+    },
+    {
+     "lo": -10,
+     "hi": -5,
+     "color": "#e100ff"
+    },
+    {
+     "lo": -5,
+     "hi": 0,
+     "color": "#ae00ff"
+    },
+    {
+     "lo": 0,
+     "hi": 5,
+     "color": "#7700ff"
+    },
+    {
+     "lo": 5,
+     "hi": 10,
+     "color": "#3300ff"
+    },
+    {
+     "lo": 10,
+     "hi": 15,
+     "color": "#2638ff"
+    },
+    {
+     "lo": 15,
+     "hi": 20,
+     "color": "#3870ff"
+    },
+    {
+     "lo": 20,
+     "hi": 25,
+     "color": "#38a9ff"
+    },
+    {
+     "lo": 25,
+     "hi": 30,
+     "color": "#21e9ff"
+    },
+    {
+     "lo": 30,
+     "hi": 35,
+     "color": "#24ffda"
+    },
+    {
+     "lo": 35,
+     "hi": 40,
+     "color": "#30ff9f"
+    },
+    {
+     "lo": 40,
+     "hi": 45,
+     "color": "#2bff67"
+    },
+    {
+     "lo": 45,
+     "hi": 50,
+     "color": "#14ff24"
+    },
+    {
+     "lo": 50,
+     "hi": 55,
+     "color": "#51ff00"
+    },
+    {
+     "lo": 55,
+     "hi": 60,
+     "color": "#8cff00"
+    },
+    {
+     "lo": 60,
+     "hi": 65,
+     "color": "#bfff00"
+    },
+    {
+     "lo": 65,
+     "hi": 70,
+     "color": "#f2ff00"
+    },
+    {
+     "lo": 70,
+     "hi": 75,
+     "color": "#ffea00"
+    },
+    {
+     "lo": 75,
+     "hi": 80,
+     "color": "#ffc800"
+    },
+    {
+     "lo": 80,
+     "hi": 85,
+     "color": "#ffa600"
+    },
+    {
+     "lo": 85,
+     "hi": 90,
+     "color": "#ff8800"
+    },
+    {
+     "lo": 90,
+     "hi": 95,
+     "color": "#e66700"
+    },
+    {
+     "lo": 95,
+     "hi": 100,
+     "color": "#c44b00"
+    },
+    {
+     "lo": 100,
+     "hi": 105,
+     "color": "#a32e00"
+    }
+   ]
+  },
+  "dt2": {
+   "kind": "diverging",
+   "units": "°F",
+   "center": 0,
+   "half": 8,
+   "ramp": [
+    "#1d4e89",
+    "#5f97c9",
+    "#c4dcf0",
+    "#f6f3ee",
+    "#f2c29e",
+    "#e08a5a",
+    "#b34a20"
+   ],
+   "source": "house diverging ramp (no NWS convention)"
+  },
+  "dsnow": {
+   "kind": "diverging",
+   "units": "in",
+   "center": 0,
+   "half": 6,
+   "ramp": [
+    "#1d4e89",
+    "#5f97c9",
+    "#c4dcf0",
+    "#f6f3ee",
+    "#f2c29e",
+    "#e08a5a",
+    "#b34a20"
+   ],
+   "source": "house diverging ramp (no NWS convention)"
+  }
+ }
+}

@@ -1,0 +1,1001 @@
+{
+ "dem_z14_vs_z13": {
+  "rms_z14_minus_z13_m": 0.22,
+  "p99_abs_diff_m": 0.87,
+  "rms_fine_relief_z13_m": 2.05
+ },
+ "osm": {
+  "buildings": 55018,
+  "with_levels": 5426,
+  "with_height": 185,
+  "streets": 7757,
+  "major_roads": 1203,
+  "waterways": 2179
+ },
+ "a_sw": {
+  "view": {
+   "look_az": 40.0,
+   "dist": 110.0,
+   "pitch": 13.3,
+   "ve": 2.0,
+   "floor_m": 1550.0,
+   "region": [
+    -22.999999046453592,
+    23.000000953546405,
+    -27.00000032438199,
+    26.999999675618007
+   ]
+  },
+  "frames": [
+   "7 am MST, Sun 6 Dec"
+  ],
+  "panels": [
+   {
+    "shown": [
+     "Santa Fe",
+     "Santa Fe Baldy",
+     "Lake Peak",
+     "Ski Santa Fe",
+     "Tesuque",
+     "Eldorado",
+     "La Cienega",
+     "Pojoaque"
+    ],
+    "hidden": [],
+    "missed": [],
+    "vectors": {
+     "main_runs": 172,
+     "other_runs": 235,
+     "city_runs": 6
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "proj_km": 4.9122,
+     "edge_screen_angle_deg": 17.2
+    },
+    "depth_steps": 4198
+   }
+  ],
+  "north_screen_vector": [
+   -0.963,
+   -0.271
+  ],
+  "qa": {
+   "canvas_px": [
+    2400,
+    1082
+   ],
+   "text_artists": 20,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    1040
+   ]
+  }
+ },
+ "b_west": {
+  "view": {
+   "look_az": 90.0,
+   "dist": 110.0,
+   "pitch": 13.0,
+   "ve": 2.5,
+   "floor_m": 1550.0,
+   "region": [
+    -22.999999046453592,
+    23.000000953546405,
+    -27.00000032438199,
+    26.999999675618007
+   ]
+  },
+  "frames": [
+   "7 am MST, Sun 6 Dec"
+  ],
+  "panels": [
+   {
+    "shown": [
+     "Santa Fe",
+     "Santa Fe Baldy",
+     "Lake Peak",
+     "Ski Santa Fe",
+     "Tesuque",
+     "Eldorado",
+     "La Cienega",
+     "Pojoaque"
+    ],
+    "hidden": [],
+    "missed": [],
+    "vectors": {
+     "main_runs": 203,
+     "other_runs": 251,
+     "city_runs": 5
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "proj_km": 4.9341,
+     "edge_screen_angle_deg": 0.0
+    },
+    "depth_steps": 2386
+   }
+  ],
+  "north_screen_vector": [
+   -1.0,
+   0.0
+  ],
+  "qa": {
+   "canvas_px": [
+    2400,
+    882
+   ],
+   "text_artists": 20,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    881
+   ]
+  }
+ },
+ "b_west_ve15": {
+  "view": {
+   "look_az": 90.0,
+   "dist": 110.0,
+   "pitch": 13.0,
+   "ve": 1.5,
+   "floor_m": 1550.0,
+   "region": [
+    -22.999999046453592,
+    23.000000953546405,
+    -27.00000032438199,
+    26.999999675618007
+   ]
+  },
+  "frames": [
+   "7 am MST, Sun 6 Dec"
+  ],
+  "panels": [
+   {
+    "shown": [
+     "Santa Fe",
+     "Santa Fe Baldy",
+     "Lake Peak",
+     "Ski Santa Fe",
+     "Tesuque",
+     "Eldorado",
+     "La Cienega",
+     "Pojoaque"
+    ],
+    "hidden": [],
+    "missed": [],
+    "vectors": {
+     "main_runs": 207,
+     "other_runs": 252,
+     "city_runs": 5
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "proj_km": 4.9341,
+     "edge_screen_angle_deg": 0.0
+    },
+    "depth_steps": 2316
+   }
+  ],
+  "north_screen_vector": [
+   -1.0,
+   0.0
+  ],
+  "qa": {
+   "canvas_px": [
+    2400,
+    804
+   ],
+   "text_artists": 20,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    803
+   ]
+  }
+ },
+ "b_west_ve25": {
+  "view": {
+   "look_az": 90.0,
+   "dist": 110.0,
+   "pitch": 13.0,
+   "ve": 2.5,
+   "region": [
+    -22.999999046453592,
+    23.000000953546405,
+    -27.00000032438199,
+    26.999999675618007
+   ]
+  },
+  "frames": [
+   "7 am MST, Sun 6 Dec"
+  ],
+  "panels": [
+   {
+    "shown": [
+     "Santa Fe",
+     "Santa Fe Baldy",
+     "Lake Peak",
+     "Ski Santa Fe",
+     "Tesuque",
+     "Eldorado",
+     "La Cienega",
+     "Pojoaque"
+    ],
+    "hidden": [],
+    "missed": [],
+    "vectors": {
+     "main_runs": 202,
+     "other_runs": 252,
+     "city_runs": 5
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "proj_km": 4.9341,
+     "edge_screen_angle_deg": 0.0
+    },
+    "depth_steps": 2440
+   }
+  ],
+  "north_screen_vector": [
+   -1.0,
+   0.0
+  ],
+  "qa": {
+   "canvas_px": [
+    2400,
+    908
+   ],
+   "text_artists": 20,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    907
+   ]
+  }
+ },
+ "c_south": {
+  "view": {
+   "look_az": 0.0,
+   "dist": 115.0,
+   "pitch": 13.0,
+   "ve": 2.0,
+   "floor_m": 1550.0,
+   "region": [
+    -22.999999046453592,
+    23.000000953546405,
+    -27.00000032438199,
+    26.999999675618007
+   ]
+  },
+  "frames": [
+   "7 am MST, Sun 6 Dec"
+  ],
+  "panels": [
+   {
+    "shown": [
+     "Santa Fe",
+     "Santa Fe Baldy",
+     "Lake Peak",
+     "Tesuque",
+     "Eldorado",
+     "La Cienega",
+     "Pojoaque"
+    ],
+    "hidden": [
+     "Ski Santa Fe"
+    ],
+    "missed": [],
+    "vectors": {
+     "main_runs": 169,
+     "other_runs": 249,
+     "city_runs": 7
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "proj_km": 4.9122,
+     "edge_screen_angle_deg": 0.0
+    },
+    "depth_steps": 3220
+   }
+  ],
+  "north_screen_vector": [
+   -0.0,
+   -1.0
+  ],
+  "qa": {
+   "canvas_px": [
+    2400,
+    1000
+   ],
+   "text_artists": 19,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    1000
+   ]
+  }
+ },
+ "d_nw": {
+  "view": {
+   "look_az": 135.0,
+   "dist": 110.0,
+   "pitch": 13.0,
+   "ve": 2.0,
+   "floor_m": 1550.0,
+   "region": [
+    -22.999999046453592,
+    23.000000953546405,
+    -27.00000032438199,
+    26.999999675618007
+   ]
+  },
+  "frames": [
+   "7 am MST, Sun 6 Dec"
+  ],
+  "panels": [
+   {
+    "shown": [
+     "Santa Fe",
+     "Santa Fe Baldy",
+     "Lake Peak",
+     "Tesuque",
+     "Eldorado",
+     "La Cienega",
+     "Pojoaque"
+    ],
+    "hidden": [
+     "Ski Santa Fe"
+    ],
+    "missed": [],
+    "vectors": {
+     "main_runs": 176,
+     "other_runs": 235,
+     "city_runs": 5
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "proj_km": 4.9337,
+     "edge_screen_angle_deg": 19.2
+    },
+    "depth_steps": 4051
+   }
+  ],
+  "north_screen_vector": [
+   -0.974,
+   0.225
+  ],
+  "qa": {
+   "canvas_px": [
+    2400,
+    972
+   ],
+   "text_artists": 19,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    927
+   ]
+  }
+ },
+ "e_basin": {
+  "view": {
+   "look_az": 35.0,
+   "dist": 30.0,
+   "pitch": 30.0,
+   "ve": 1.6,
+   "region": [
+    4.0,
+    16.5,
+    1.5,
+    15.0
+   ],
+   "floor_m": 2560.0,
+   "haze": 0.08,
+   "local_scale": true,
+   "iso": 5.0
+  },
+  "frames": [
+   "7 am MST, Sun 6 Dec"
+  ],
+  "local_scale_f": [
+   -5.0,
+   23.0
+  ],
+  "panels": [
+   {
+    "shown": [
+     "Ski Santa Fe",
+     "Lake Peak",
+     "Santa Fe Baldy"
+    ],
+    "hidden": [],
+    "missed": [],
+    "vectors": {
+     "main_runs": 0,
+     "other_runs": 7,
+     "city_runs": 0,
+     "iso_runs": 19
+    },
+    "scale_bar": {
+     "km": 2.0,
+     "ground_km": 2.0,
+     "proj_km": 1.9648,
+     "edge_screen_angle_deg": 31.4
+    },
+    "depth_steps": 10246
+   }
+  ],
+  "north_screen_vector": [
+   -0.772,
+   -0.635
+  ],
+  "qa": {
+   "canvas_px": [
+    2400,
+    1995
+   ],
+   "text_artists": 13,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    1951
+   ]
+  }
+ },
+ "f_height": {
+  "view": {
+   "look_az": 40.0,
+   "dist": 110.0,
+   "pitch": 13.3,
+   "ve": 2.0,
+   "floor_m": 1550.0,
+   "region": [
+    -22.999999046453592,
+    23.000000953546405,
+    -27.00000032438199,
+    26.999999675618007
+   ]
+  },
+  "frames": [
+   "7 am MST, Sun 6 Dec"
+  ],
+  "fit": {
+   "band_m": 100,
+   "centres_m": [
+    1650.0,
+    1750.0,
+    1850.0,
+    1950.0,
+    2050.0,
+    2150.0,
+    2250.0,
+    2350.0,
+    2450.0,
+    2550.0,
+    2650.0,
+    2750.0,
+    2850.0,
+    2950.0,
+    3050.0,
+    3150.0,
+    3250.0,
+    3350.0,
+    3450.0,
+    3550.0,
+    3650.0
+   ],
+   "median_f": [
+    28.29,
+    27.67,
+    26.35,
+    25.21,
+    25.22,
+    24.06,
+    22.86,
+    21.52,
+    21.3,
+    20.79,
+    19.72,
+    17.91,
+    16.14,
+    13.97,
+    13.33,
+    11.86,
+    11.09,
+    10.39,
+    8.99,
+    7.83,
+    6.42
+   ],
+   "cells": [
+    158,
+    827,
+    2138,
+    3741,
+    2876,
+    2303,
+    1705,
+    1218,
+    901,
+    1032,
+    1091,
+    998,
+    717,
+    535,
+    453,
+    453,
+    370,
+    306,
+    287,
+    173,
+    68
+   ]
+  },
+  "limit_f": 9.0,
+  "residual_range_f": [
+   -12.8,
+   5.4
+  ],
+  "residual_sd_f": 2.51,
+  "panels": [
+   {
+    "shown": [
+     "Santa Fe",
+     "Santa Fe Baldy",
+     "Lake Peak",
+     "Ski Santa Fe",
+     "Tesuque",
+     "Eldorado",
+     "La Cienega",
+     "Pojoaque"
+    ],
+    "hidden": [],
+    "missed": [],
+    "vectors": {
+     "main_runs": 172,
+     "other_runs": 235,
+     "city_runs": 6
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "proj_km": 4.9122,
+     "edge_screen_angle_deg": 17.2
+    },
+    "depth_steps": 4198
+   }
+  ],
+  "north_screen_vector": [
+   -0.963,
+   -0.271
+  ],
+  "qa": {
+   "canvas_px": [
+    2400,
+    1142
+   ],
+   "text_artists": 22,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    1101
+   ]
+  }
+ },
+ "g_night": {
+  "view": {
+   "look_az": 40.0,
+   "dist": 110.0,
+   "pitch": 13.3,
+   "ve": 2.0,
+   "floor_m": 1550.0,
+   "region": [
+    -22.999999046453592,
+    23.000000953546405,
+    -27.00000032438199,
+    26.999999675618007
+   ]
+  },
+  "frames": [
+   "8 pm MST, Sat 5 Dec",
+   "1 am MST, Sun 6 Dec",
+   "7 am MST, Sun 6 Dec"
+  ],
+  "panels": [
+   {
+    "shown": [
+     "Santa Fe",
+     "Santa Fe Baldy",
+     "Eldorado"
+    ],
+    "hidden": [],
+    "missed": [],
+    "vectors": {
+     "main_runs": 172,
+     "other_runs": 235,
+     "city_runs": 6
+    },
+    "scale_bar": null,
+    "depth_steps": 4198
+   },
+   {
+    "shown": [
+     "Santa Fe",
+     "Santa Fe Baldy",
+     "Eldorado"
+    ],
+    "hidden": [],
+    "missed": [],
+    "vectors": {
+     "main_runs": 172,
+     "other_runs": 235,
+     "city_runs": 6
+    },
+    "scale_bar": null,
+    "depth_steps": 4198
+   },
+   {
+    "shown": [
+     "Santa Fe",
+     "Santa Fe Baldy",
+     "Eldorado"
+    ],
+    "hidden": [],
+    "missed": [],
+    "vectors": {
+     "main_runs": 172,
+     "other_runs": 235,
+     "city_runs": 6
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "proj_km": 4.9122,
+     "edge_screen_angle_deg": 17.2
+    },
+    "depth_steps": 4198
+   }
+  ],
+  "north_screen_vector": [
+   -0.963,
+   -0.271
+  ],
+  "qa": {
+   "canvas_px": [
+    2400,
+    3090
+   ],
+   "text_artists": 25,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    3049
+   ]
+  }
+ },
+ "h_wind": {
+  "view": {
+   "look_az": 60.0,
+   "dist": 62.0,
+   "pitch": 20.0,
+   "ve": 2.0,
+   "region": [
+    -9.0,
+    14.0,
+    -8.0,
+    14.0
+   ],
+   "floor_m": 1800.0,
+   "haze": 0.12
+  },
+  "frames": [
+   "7 am MST, Sun 6 Dec"
+  ],
+  "max_mph": 27.9,
+  "scale_mph": [
+   0,
+   25.0
+  ],
+  "panels": [
+   {
+    "shown": [
+     "Santa Fe",
+     "Santa Fe Baldy",
+     "Lake Peak",
+     "Ski Santa Fe",
+     "Tesuque"
+    ],
+    "hidden": [],
+    "missed": [],
+    "vectors": {
+     "main_runs": 130,
+     "other_runs": 133,
+     "city_runs": 4
+    },
+    "scale_bar": {
+     "km": 2.0,
+     "ground_km": 2.0,
+     "proj_km": 1.9736,
+     "edge_screen_angle_deg": 15.9
+    },
+    "streaks": 829,
+    "depth_steps": 5835
+   }
+  ],
+  "north_screen_vector": [
+   -0.979,
+   -0.206
+  ],
+  "qa": {
+   "canvas_px": [
+    2400,
+    1488
+   ],
+   "text_artists": 15,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    1447
+   ]
+  }
+ },
+ "city_w": {
+  "view": {
+   "look_az": 80.0,
+   "dist": 34.0,
+   "pitch": 17.0,
+   "ve": 2.0,
+   "haze": 0.08,
+   "floor_m": 1880.0,
+   "local_scale": true,
+   "region": [
+    -10.5,
+    2.5,
+    -9.0,
+    3.0
+   ]
+  },
+  "frames": [
+   "7 am MST, Sun 6 Dec"
+  ],
+  "local_scale_f": [
+   16.0,
+   29.0
+  ],
+  "panels": [
+   {
+    "shown": [
+     "Plaza",
+     "Sun Mountain",
+     "Atalaya Mountain"
+    ],
+    "hidden": [],
+    "missed": [],
+    "vectors": {
+     "main_runs": 161,
+     "other_runs": 219,
+     "city_runs": 9
+    },
+    "scale_bar": {
+     "km": 1.0,
+     "ground_km": 1.0,
+     "proj_km": 0.9868,
+     "edge_screen_angle_deg": 4.0
+    },
+    "roads": [
+     "Cerrillos Rd",
+     "St Michael's Dr",
+     "Paseo de Peralta"
+    ],
+    "river_label": true,
+    "depth_steps": 4742
+   }
+  ],
+  "north_screen_vector": [
+   -0.999,
+   -0.054
+  ],
+  "qa": {
+   "canvas_px": [
+    2400,
+    1313
+   ],
+   "text_artists": 18,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    1305
+   ]
+  }
+ },
+ "city_nw": {
+  "view": {
+   "look_az": 135.0,
+   "dist": 34.0,
+   "pitch": 17.0,
+   "ve": 2.0,
+   "haze": 0.08,
+   "floor_m": 1880.0,
+   "local_scale": true,
+   "region": [
+    -10.5,
+    2.5,
+    -9.0,
+    3.0
+   ]
+  },
+  "frames": [
+   "7 am MST, Sun 6 Dec"
+  ],
+  "local_scale_f": [
+   16.0,
+   29.0
+  ],
+  "panels": [
+   {
+    "shown": [
+     "Plaza",
+     "Sun Mountain",
+     "Atalaya Mountain"
+    ],
+    "hidden": [],
+    "missed": [],
+    "vectors": {
+     "main_runs": 160,
+     "other_runs": 189,
+     "city_runs": 8
+    },
+    "scale_bar": {
+     "km": 1.0,
+     "ground_km": 1.0,
+     "proj_km": 0.9824,
+     "edge_screen_angle_deg": 23.2
+    },
+    "roads": [
+     "I-25",
+     "Cerrillos Rd",
+     "St Michael's Dr",
+     "Paseo de Peralta"
+    ],
+    "river_label": true,
+    "depth_steps": 4849
+   }
+  ],
+  "north_screen_vector": [
+   -0.956,
+   0.292
+  ],
+  "qa": {
+   "canvas_px": [
+    2400,
+    1255
+   ],
+   "text_artists": 19,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    1210
+   ]
+  }
+ },
+ "overview": {
+  "canvas_px": [
+   2400,
+   2852
+  ],
+  "text_artists": 12,
+  "text_gate": "pass",
+  "saved_px": [
+   2400,
+   2829
+  ]
+ },
+ "b_west_ve20": {
+  "view": {
+   "look_az": 90.0,
+   "dist": 110.0,
+   "pitch": 13.0,
+   "ve": 2.0,
+   "floor_m": 1550.0,
+   "region": [
+    -22.999999046453592,
+    23.000000953546405,
+    -27.00000032438199,
+    26.999999675618007
+   ]
+  },
+  "frames": [
+   "7 am MST, Sun 6 Dec"
+  ],
+  "panels": [
+   {
+    "shown": [
+     "Santa Fe",
+     "Santa Fe Baldy",
+     "Lake Peak",
+     "Ski Santa Fe",
+     "Tesuque",
+     "Eldorado",
+     "La Cienega",
+     "Pojoaque"
+    ],
+    "hidden": [],
+    "missed": [],
+    "vectors": {
+     "main_runs": 204,
+     "other_runs": 250,
+     "city_runs": 5
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "proj_km": 4.9341,
+     "edge_screen_angle_deg": 0.0
+    },
+    "depth_steps": 2351
+   }
+  ],
+  "north_screen_vector": [
+   -1.0,
+   0.0
+  ],
+  "qa": {
+   "canvas_px": [
+    2400,
+    843
+   ],
+   "text_artists": 20,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    842
+   ]
+  }
+ },
+ "notes": {
+  "resid_mean_in_city_limits_f": 1.12,
+  "n_city": 1285,
+  "resid_mean_urban_lu13_f": 2.37,
+  "n_urban": 487,
+  "resid_mean_rest_below_2300m_f": -0.27,
+  "resid_vs_wind_corr_above_2300m": 0.54,
+  "resid_at_Eldorado": -1.7,
+  "resid_at_La Cienega": -1.7,
+  "resid_at_Ski Santa Fe": -9.0,
+  "resid_at_Santa Fe": 1.9,
+  "night": {
+   "8 pm MST, Sat 5 Dec": {
+    "mean": 25.57,
+    "min": 4.7,
+    "max": 34.0,
+    "plains_below_2300m_mean": 28.83,
+    "above_3000m_mean": 13.77,
+    "city_mean": 28.52
+   },
+   "1 am MST, Sun 6 Dec": {
+    "mean": 24.01,
+    "min": 4.5,
+    "max": 32.8,
+    "plains_below_2300m_mean": 27.36,
+    "above_3000m_mean": 12.12,
+    "city_mean": 28.07
+   },
+   "7 am MST, Sun 6 Dec": {
+    "mean": 21.63,
+    "min": -4.5,
+    "max": 30.8,
+    "plains_below_2300m_mean": 24.93,
+    "above_3000m_mean": 8.8,
+    "city_mean": 25.56
+   }
+  }
+ }
+}

@@ -1,0 +1,89 @@
+# Santa Fe WOOF operational forecast runner (off-VM scheduler template).
+# Uses native Source Cooperative GitHub OIDC (ZERO static Source Coop API keys!).
+#
+# Before activating:
+#   1. In Source Coop (`geovibes` -> Service Accounts -> `geovibes--sf-woof`),
+#      add a GitHub workflow sign-in linked to `cr458/santa-fe-woof` branch `main`.
+#   2. Add Colab CLI OAuth/ADC secret OR RunPod fallback API key in repo Secrets.
+#   3. Uncomment the `schedule:` cron lines below when ready to go live.
+
+name: Live Santa Fe WOOF Forecast
+
+on:
+  workflow_dispatch:
+    inputs:
+      cycle:
+        description: "HRRR cycle (YYYY-MM-DDTHH in UTC, or 'latest')"
+        required: true
+        default: "latest"
+      hours:
+        description: "Forecast length in hours (18, 24, or 48)"
+        required: true
+        default: "48"
+      gpu:
+        description: "Colab GPU variant (L4 or T4)"
+        required: true
+        default: "L4"
+      flip_latest:
+        description: "Update live/latest.json after QA passes"
+        type: boolean
+        default: false
+  # Uncomment to run 4x/day at ~T+55 min after 00/06/12/18Z (5:55/11:55 am & pm MST):
+  # schedule:
+  #   - cron: "55 0,6,12,18 * * *"
+
+permissions:
+  id-token: write   # Native OIDC token for Source Cooperative STS
+  contents: read
+
+concurrency:
+  group: sf-woof-live-${{ inputs.cycle || 'scheduled' }}
+  cancel-in-progress: false
+
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 210
+    env:
+      AWS_ENDPOINT_URL_S3: https://data.source.coop
+      AWS_ENDPOINT_URL_STS: https://data.source.coop/.sts
+      AWS_REGION: us-west-2
+      SF_WOOF_S3_BUCKET: geovibes
+      SF_WOOF_S3_PREFIX: aeromancy/forecasts/santa-fe-woof
+      SF_WOOF_PUBLIC_BASE: https://data.source.coop/geovibes/aeromancy/forecasts/santa-fe-woof
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure short-lived Source Cooperative STS via GitHub OIDC
+        env:
+          SOURCE_COOP_ROLE_ARN: ${{ vars.SOURCE_COOP_ROLE_ARN || 'arn:aws:iam::geovibes--sf-woof:role/FullAccess' }}
+        run: |
+          OIDC_TOKEN=$(curl -fsSL -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=https://data.source.coop" | jq -r .value)
+          CREDS=$(aws sts assume-role-with-web-identity \
+            --role-arn "$SOURCE_COOP_ROLE_ARN" \
+            --role-session-name "gha-sf-woof-${GITHUB_RUN_ID}" \
+            --web-identity-token "$OIDC_TOKEN" \
+            --endpoint-url "$AWS_ENDPOINT_URL_STS" \
+            --region "$AWS_REGION" --output json)
+          echo "::add-mask::$(echo "$CREDS" | jq -r .Credentials.SecretAccessKey)"
+          echo "::add-mask::$(echo "$CREDS" | jq -r .Credentials.SessionToken)"
+          {
+            echo "AWS_ACCESS_KEY_ID=$(echo "$CREDS" | jq -r .Credentials.AccessKeyId)"
+            echo "AWS_SECRET_ACCESS_KEY=$(echo "$CREDS" | jq -r .Credentials.SecretAccessKey)"
+            echo "AWS_SESSION_TOKEN=$(echo "$CREDS" | jq -r .Credentials.SessionToken)"
+          } >> "$GITHUB_ENV"
+
+      - name: Install Colab CLI (via uv)
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/uv" tool install google-colab-cli
+
+      - name: Run ephemeral Colab GPU forecast (with fallback notice)
+        env:
+          SF_WOOF_HEALTHCHECK_URL: ${{ secrets.SF_WOOF_HEALTHCHECK_URL }}
+        run: |
+          echo "Note: configure Colab ADC/OAuth secret before enabling automated schedule."
+          echo "Command: colab run --gpu ${{ inputs.gpu || 'L4' }} ops/live_job.py --cycle ${{ inputs.cycle || 'latest' }} --hours ${{ inputs.hours || '48' }} --upload"

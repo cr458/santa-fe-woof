@@ -1,0 +1,199 @@
+{
+ "hero.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/hero.png",
+  "px": [
+   1600,
+   1463
+  ],
+  "bytes": 398413
+ },
+ "hero_nws.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/hero_nws.png",
+  "px": [
+   1600,
+   1463
+  ],
+  "bytes": 392393
+ },
+ "hero_phone.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/hero_phone.png",
+  "px": [
+   1080,
+   1535
+  ],
+  "bytes": 321608
+ },
+ "hero_phone_nws.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/hero_nws_phone.png",
+  "px": [
+   1080,
+   1535
+  ],
+  "bytes": 319717
+ },
+ "b_west.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/oblique/b_west.png",
+  "px": [
+   1600,
+   587
+  ],
+  "bytes": 141309
+ },
+ "city_w.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/oblique/city_w.png",
+  "px": [
+   1600,
+   870
+  ],
+  "bytes": 226682
+ },
+ "downtown_lidar.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/oblique/downtown_lidar.png",
+  "px": [
+   1600,
+   1235
+  ],
+  "bytes": 449100
+ },
+ "downtown_lidar_nws.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/oblique/downtown_lidar_nws.png",
+  "px": [
+   1600,
+   1235
+  ],
+  "bytes": 521941
+ },
+ "night_sw.mp4": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/night_sw_web.mp4",
+  "bytes": 2714431
+ },
+ "night_sw_poster.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/night_sw_poster_web.jpg",
+  "bytes": 134281,
+  "px": [
+   1280,
+   720
+  ]
+ },
+ "night_sw_nws.mp4": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/night_sw_nws_web.mp4",
+  "bytes": 3307122
+ },
+ "night_sw_nws_poster.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/night_sw_nws_poster_web.jpg",
+  "bytes": 149963,
+  "px": [
+   1280,
+   720
+  ]
+ },
+ "sky_heat_sw.mp4": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/sky_heat_sw_web.mp4",
+  "bytes": 1614674
+ },
+ "sky_heat_sw_poster.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/sky_heat_sw_poster_web.jpg",
+  "bytes": 105517,
+  "px": [
+   1280,
+   720
+  ]
+ },
+ "peak_wind.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/peak_wind.png",
+  "px": [
+   1600,
+   1463
+  ],
+  "bytes": 347515
+ },
+ "peak_wind_nws.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/peak_wind_nws.png",
+  "px": [
+   1600,
+   1463
+  ],
+  "bytes": 464069
+ },
+ "snow_3d_depth.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/snow/snow_3d_depth.png",
+  "px": [
+   1600,
+   1301
+  ],
+  "bytes": 201836
+ },
+ "snow_3d_nws.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/snow/snow_3d_nws.png",
+  "px": [
+   1600,
+   1301
+  ],
+  "bytes": 212917
+ },
+ "city_buildings.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/oblique/city_buildings.png",
+  "px": [
+   1600,
+   1200
+  ],
+  "bytes": 443001
+ },
+ "tornado_buildings.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/oblique/tornado_buildings.png",
+  "px": [
+   1600,
+   849
+  ],
+  "bytes": 273989
+ },
+ "tornado_buildings_nws.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/oblique/tornado_buildings_nws.png",
+  "px": [
+   1600,
+   849
+  ],
+  "bytes": 314779
+ },
+ "city_buildings_storm.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/oblique/city_buildings_storm.png",
+  "px": [
+   1600,
+   1200
+  ],
+  "bytes": 456671
+ },
+ "city_buildings_storm_nws.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/oblique/city_buildings_storm_nws.png",
+  "px": [
+   1600,
+   1200
+  ],
+  "bytes": 510713
+ },
+ "wind_foothills.mp4": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/wind_foothills_web.mp4",
+  "bytes": 6160178
+ },
+ "wind_foothills_poster.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/wind_foothills_poster_web.jpg",
+  "bytes": 215353,
+  "px": [
+   1280,
+   882
+  ]
+ },
+ "wind_foothills_nws.mp4": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/wind_foothills_nws_web.mp4",
+  "bytes": 6351805
+ },
+ "wind_foothills_nws_poster.jpg": {
+  "src": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/wind_foothills_nws_poster_web.jpg",
+  "bytes": 221879,
+  "px": [
+   1280,
+   882
+  ]
+ },
+ "_missing_optional": []
+}

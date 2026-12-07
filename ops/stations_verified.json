@@ -1,0 +1,136 @@
+{
+  "schema": "sfwx.stations/v1",
+  "stations": [
+    {
+      "id": "KSAF",
+      "name": "Santa Fe Regional Airport",
+      "network": "ASOS",
+      "lat": 35.6171,
+      "lon": -106.0894,
+      "elev_m": 1934.0,
+      "in_d02": true,
+      "headline": true
+    },
+    {
+      "id": "KLAM",
+      "name": "Los Alamos Airport",
+      "network": "ASOS",
+      "lat": 35.8798,
+      "lon": -106.2694,
+      "elev_m": 2186.0,
+      "in_d02": false,
+      "headline": true
+    },
+    {
+      "id": "KLVS",
+      "name": "Las Vegas Municipal",
+      "network": "ASOS",
+      "lat": 35.6542,
+      "lon": -105.1424,
+      "elev_m": 2096.0,
+      "in_d02": false,
+      "headline": true
+    },
+    {
+      "id": "KAXX",
+      "name": "Angel Fire Airport",
+      "network": "ASOS",
+      "lat": 36.422,
+      "lon": -105.29,
+      "elev_m": 2554.0,
+      "in_d02": false,
+      "headline": true
+    },
+    {
+      "id": "SNTL:922",
+      "name": "Santa Fe SNOTEL",
+      "network": "SNOTEL",
+      "lat": 35.772,
+      "lon": -105.785,
+      "elev_m": 3499.0,
+      "in_d02": true,
+      "headline": true
+    },
+    {
+      "id": "SNTL:921",
+      "name": "Elk Cabin SNOTEL",
+      "network": "SNOTEL",
+      "lat": 35.702,
+      "lon": -105.812,
+      "elev_m": 2505.0,
+      "in_d02": true,
+      "headline": true
+    },
+    {
+      "id": "SNTL:854",
+      "name": "Quemazon SNOTEL",
+      "network": "SNOTEL",
+      "lat": 35.92,
+      "lon": -106.39,
+      "elev_m": 2896.0,
+      "in_d02": false,
+      "headline": true
+    },
+    {
+      "id": "SNTL:708",
+      "name": "Rio Santa Barbara",
+      "network": "SNOTEL",
+      "lat": 36.02,
+      "lon": -105.61,
+      "elev_m": 3249.0,
+      "in_d02": false,
+      "headline": true
+    },
+    {
+      "id": "SNTL:1254",
+      "name": "Tres Ritos SNOTEL",
+      "network": "SNOTEL",
+      "lat": 36.13,
+      "lon": -105.53,
+      "elev_m": 2621.0,
+      "in_d02": false,
+      "headline": true
+    },
+    {
+      "id": "SNTL:1083",
+      "name": "Vacas Locas SNOTEL",
+      "network": "SNOTEL",
+      "lat": 36.03,
+      "lon": -106.8,
+      "elev_m": 2838.0,
+      "in_d02": false,
+      "headline": true
+    },
+    {
+      "id": "SNTL:1173",
+      "name": "Senorita Divide #2",
+      "network": "SNOTEL",
+      "lat": 36.0,
+      "lon": -106.83,
+      "elev_m": 2621.0,
+      "in_d02": false,
+      "headline": true
+    },
+    {
+      "id": "SNTL:491",
+      "name": "Gallegos Peak SNOTEL",
+      "network": "SNOTEL",
+      "lat": 36.19,
+      "lon": -105.55,
+      "elev_m": 2987.0,
+      "in_d02": false,
+      "headline": true
+    },
+    {
+      "id": "SFWN5",
+      "name": "Santa Fe Watershed RAWS",
+      "network": "RAWS",
+      "lat": 35.68686,
+      "lon": -105.86031,
+      "elev_m": 2361.9,
+      "in_d02": true,
+      "headline": true,
+      "coord_source": "https://api.weather.gov/stations/SFWN5 (matches MADIS 2362 m & 30m DEM 2358 m)"
+    }
+  ]
+}

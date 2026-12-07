@@ -1,0 +1,334 @@
+{
+ "frames": {
+  "coldest": {
+   "index": 56,
+   "utc": "2026-12-06T14:00:00",
+   "mst": "7 am MST, Sun 6 Dec",
+   "domain_mean_f": 21.63,
+   "next_coldest": [
+    {
+     "index": 55,
+     "mst": "6:45 am MST, Sun 6 Dec",
+     "mean_f": 21.75
+    },
+    {
+     "index": 54,
+     "mst": "6:30 am MST, Sun 6 Dec",
+     "mean_f": 21.87
+    }
+   ]
+  },
+  "windiest": {
+   "index": 5,
+   "utc": "2026-12-06T01:15:00",
+   "mst": "6:15 pm MST, Sat 5 Dec",
+   "p95_mph": 25.1,
+   "next": [
+    {
+     "index": 6,
+     "mst": "6:30 pm MST, Sat 5 Dec",
+     "p95_mph": 25.08
+    },
+    {
+     "index": 4,
+     "mst": "6 pm MST, Sat 5 Dec",
+     "p95_mph": 24.77
+    }
+   ]
+  },
+  "resolution_hour_utc": "2026-12-06T14:00:00"
+ },
+ "coldest_frame": {
+  "min_f": -4.5,
+  "min_at": {
+   "lat": 35.7987,
+   "lon": -105.7755,
+   "hgt_m": 3579,
+   "where": "0.4 km NW of Lake Peak"
+  },
+  "max_f": 30.8,
+  "max_at": {
+   "lat": 35.89,
+   "lon": -106.0384,
+   "hgt_m": 1766,
+   "where": "2.6 km WSW of Pojoaque"
+  },
+  "cells_at_or_above_32f": 0
+ },
+ "terrain": {
+  "lapse_f_per_1000ft_above_2300m": -4.43,
+  "floors_minus_ridges_same_elevation_f": -1.41,
+  "n_floor": 1665,
+  "n_ridge": 1923
+ },
+ "strongest_local_inversion": {
+  "warm_f": 15.3,
+  "warm": {
+   "lat": 35.7591,
+   "lon": -105.7568,
+   "hgt_m": 3289,
+   "where": "4.3 km SSE of Lake Peak"
+  },
+  "cold_f": 0.8,
+  "cold": {
+   "lat": 35.7651,
+   "lon": -105.7455,
+   "hgt_m": 3175,
+   "where": "4.1 km SE of Lake Peak"
+  },
+  "diff_f": 14.5,
+  "rise_m": 114,
+  "dist_km": 1.2
+ },
+ "coldest_canyon_floor_below_3000m": {
+  "t_f": 4.7,
+  "at": {
+   "lat": 35.9234,
+   "lon": -105.6964,
+   "hgt_m": 2986,
+   "where": "11.4 km NNE of Santa Fe Baldy"
+  }
+ },
+ "warmest_slope_for_its_height_above_2300m": {
+  "t_f": 15.3,
+  "above_fit_f": 6.5,
+  "at": {
+   "lat": 35.7591,
+   "lon": -105.7568,
+   "hgt_m": 3289,
+   "where": "4.3 km SSE of Lake Peak"
+  }
+ },
+ "wind": {
+  "windy": {
+   "frame": 5,
+   "mst": "6:15 pm MST, Sat 5 Dec",
+   "max_mph": 51.0,
+   "max_at": {
+    "lat": 35.7652,
+    "lon": -105.753,
+    "hgt_m": 3373,
+    "where": "3.8 km SSE of Lake Peak"
+   },
+   "p95_mph": 25.1,
+   "median_mph": 9.5,
+   "wspd10max_max_mph": 51.4,
+   "wspd10max_at": {
+    "lat": 35.7499,
+    "lon": -105.7606,
+    "hgt_m": 3272,
+    "where": "5.2 km S of Lake Peak"
+   },
+   "steep_cells_downslope_frac": 0.425,
+   "steep_mean_upslope_ms": 0.03,
+   "domain_mean_wind_from_deg": 306,
+   "map_frame_vs_grid_relative_max_diff_ms": 0.0
+  },
+  "cold": {
+   "frame": 56,
+   "mst": "7 am MST, Sun 6 Dec",
+   "max_mph": 27.9,
+   "max_at": {
+    "lat": 35.8899,
+    "lon": -105.6664,
+    "hgt_m": 3254,
+    "where": "10.3 km NE of Santa Fe Baldy"
+   },
+   "p95_mph": 15.8,
+   "median_mph": 7.9,
+   "wspd10max_max_mph": 28.8,
+   "wspd10max_at": {
+    "lat": 35.8899,
+    "lon": -105.6664,
+    "hgt_m": 3254,
+    "where": "10.3 km NE of Santa Fe Baldy"
+   },
+   "steep_cells_downslope_frac": 0.664,
+   "steep_mean_upslope_ms": -1.23,
+   "domain_mean_wind_from_deg": 354,
+   "map_frame_vs_grid_relative_max_diff_ms": 0.0
+  }
+ },
+ "north_edge_fringe_f": 1.76,
+ "checks": {
+  "nan_free": true,
+  "t2_k_range": [
+   252.6,
+   275.0
+  ],
+  "map_factor_centre": 0.98241,
+  "map_factor_range": [
+   0.98239,
+   0.98245
+  ],
+  "d02_cell_ground_m": 339.3,
+  "grid_fit_err_m": {
+   "WOOF 333 m": 0.34,
+   "WOOF 1 km": 0.34,
+   "HRRR 3 km": 0.37
+  },
+  "hrrr_terrain_max_m": 3644,
+  "d01_terrain_max_m": 3667,
+  "d02_terrain_max_m": 3744,
+  "dem30_max_m": 3987
+ },
+ "frame_dem_high_point": {
+  "elev_m": 3949,
+  "x_km": 21.66,
+  "y_km": 26.98,
+  "north_edge_y_km": 27.0,
+  "osm_truchas_peak_xy_km": [
+   21.71,
+   27.12
+  ],
+  "truchas_inside_frame": false,
+  "dist_to_truchas_km": 0.15
+ },
+ "place_t2_f": {
+  "Santa Fe": {
+   "t_f": 26.1,
+   "model_hgt_m": 2138
+  },
+  "Pecos": {
+   "t_f": 22.6,
+   "model_hgt_m": 2118
+  },
+  "Agua Fria": {
+   "t_f": 26.9,
+   "model_hgt_m": 2018
+  },
+  "Eldorado": {
+   "t_f": 23.5,
+   "model_hgt_m": 2043
+  },
+  "Glorieta": {
+   "t_f": 19.9,
+   "model_hgt_m": 2249
+  },
+  "La Cienega": {
+   "t_f": 24.5,
+   "model_hgt_m": 1869
+  },
+  "Lamy": {
+   "t_f": 25.0,
+   "model_hgt_m": 2014
+  },
+  "Nambe": {
+   "t_f": 27.8,
+   "model_hgt_m": 1866
+  },
+  "Pojoaque": {
+   "t_f": 28.4,
+   "model_hgt_m": 1797
+  },
+  "Tesuque": {
+   "t_f": 23.0,
+   "model_hgt_m": 2117
+  },
+  "Ski Santa Fe": {
+   "t_f": 2.7,
+   "model_hgt_m": 3169
+  },
+  "Santa Fe Baldy": {
+   "t_f": 5.8,
+   "model_hgt_m": 3727
+  },
+  "Lake Peak": {
+   "t_f": 5.1,
+   "model_hgt_m": 3655
+  }
+ },
+ "places": {
+  "Santa Fe": {
+   "xy_km": [
+    -4.32,
+    -3.02
+   ],
+   "src": "OSM The Santa Fe Plaza"
+  },
+  "Pecos": {
+   "xy_km": [
+    18.84,
+    -15.23
+   ],
+   "src": "TIGER 2024 Pecos interior point"
+  },
+  "Agua Fria": {
+   "xy_km": [
+    -11.1,
+    -5.84
+   ],
+   "src": "TIGER 2024 Agua Fria interior point"
+  },
+  "Eldorado": {
+   "xy_km": [
+    -3.92,
+    -20.56
+   ],
+   "src": "TIGER 2024 Eldorado at Santa Fe interior point"
+  },
+  "Glorieta": {
+   "xy_km": [
+    11.32,
+    -14.34
+   ],
+   "src": "TIGER 2024 Glorieta interior point"
+  },
+  "La Cienega": {
+   "xy_km": [
+    -19.86,
+    -14.82
+   ],
+   "src": "TIGER 2024 La Cienega interior point"
+  },
+  "Lamy": {
+   "xy_km": [
+    0.33,
+    -25.13
+   ],
+   "src": "TIGER 2024 Lamy interior point"
+  },
+  "Nambe": {
+   "xy_km": [
+    -6.8,
+    20.08
+   ],
+   "src": "TIGER 2024 Nambe interior point"
+  },
+  "Pojoaque": {
+   "xy_km": [
+    -10.68,
+    19.85
+   ],
+   "src": "TIGER 2024 Pojoaque interior point"
+  },
+  "Tesuque": {
+   "xy_km": [
+    -2.75,
+    3.68
+   ],
+   "src": "TIGER 2024 Tesuque interior point"
+  },
+  "Ski Santa Fe": {
+   "xy_km": [
+    7.87,
+    8.87
+   ],
+   "src": "OSM Ski Santa Fe (sports centre, base area)"
+  },
+  "Santa Fe Baldy": {
+   "xy_km": [
+    11.7,
+    12.85
+   ],
+   "src": "OSM Santa Fe Baldy, snapped to the 30 m DEM high point"
+  },
+  "Lake Peak": {
+   "xy_km": [
+    10.53,
+    8.89
+   ],
+   "src": "OSM Lake Peak, snapped to the 30 m DEM high point"
+  }
+ }
+}

@@ -1,0 +1,10 @@
+[Unit]
+Description=Run Santa Fe WOOF 4x/day at T+55 min after HRRR 00/06/12/18Z (5:55/11:55 MST)
+
+[Timer]
+OnCalendar=*-*-* 00,06,12,18:55:00 UTC
+RandomizedDelaySec=60
+Persistent=true
+
+[Install]
+WantedBy=timers.target

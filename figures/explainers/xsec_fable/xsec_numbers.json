@@ -1,0 +1,524 @@
+{
+ "t1": {
+  "house": {
+   "shown": [
+    "Santa Fe",
+    "Lake Peak",
+    "Eldorado",
+    "Glorieta"
+   ],
+   "hidden": [
+    "Santa Fe Baldy",
+    "Ski Santa Fe",
+    "Tesuque",
+    "Pojoaque"
+   ],
+   "missed": [],
+   "scale_bar": {
+    "km": 5.0,
+    "ground_km": 5.0,
+    "proj_km": 4.9122,
+    "edge_screen_angle_deg": 7.9
+   },
+   "qa": {
+    "canvas_px": [
+     2400,
+     1461
+    ],
+    "text_artists": 22,
+    "text_gate": "pass",
+    "saved_px": [
+     2400,
+     1437
+    ]
+   },
+   "line_bearing_deg": 51.2,
+   "line_km": 58.0,
+   "ski_base_off_line_km": 1.64,
+   "temp_f": [
+    -16.8,
+    30.5
+   ],
+   "key_f": [
+    -20.0,
+    35.0
+   ],
+   "cloud_max_gkg": 0.0,
+   "model_minus_dem_m": [
+    -298,
+    231
+   ]
+  },
+  "nws": {
+   "shown": [
+    "Santa Fe",
+    "Lake Peak",
+    "Eldorado",
+    "Glorieta"
+   ],
+   "hidden": [
+    "Santa Fe Baldy",
+    "Ski Santa Fe",
+    "Tesuque",
+    "Pojoaque"
+   ],
+   "missed": [],
+   "scale_bar": {
+    "km": 5.0,
+    "ground_km": 5.0,
+    "proj_km": 4.9122,
+    "edge_screen_angle_deg": 7.9
+   },
+   "qa": {
+    "canvas_px": [
+     2400,
+     1461
+    ],
+    "text_artists": 22,
+    "text_gate": "pass",
+    "saved_px": [
+     2400,
+     1437
+    ]
+   },
+   "line_bearing_deg": 51.2,
+   "line_km": 58.0,
+   "ski_base_off_line_km": 1.64,
+   "temp_f": [
+    -16.8,
+    30.5
+   ],
+   "key_f": [
+    -20.0,
+    35.0
+   ],
+   "cloud_max_gkg": 0.0,
+   "model_minus_dem_m": [
+    -298,
+    231
+   ]
+  }
+ },
+ "t1_round": 3,
+ "t2": {
+  "woof": {
+   "shown": [
+    "Santa Fe",
+    "Ski Santa Fe",
+    "Eldorado",
+    "Glorieta"
+   ],
+   "hidden": [],
+   "missed": [],
+   "scale_bar": {
+    "km": 5.0,
+    "ground_km": 5.0,
+    "proj_km": 4.9122,
+    "edge_screen_angle_deg": 3.0
+   },
+   "qa": {
+    "canvas_px": [
+     2400,
+     2012
+    ],
+    "text_artists": 18,
+    "text_gate": "pass",
+    "saved_px": [
+     2400,
+     2008
+    ]
+   },
+   "levels": 50,
+   "top_m": 20500,
+   "lowest_surface_m_agl": 16.1,
+   "rebuild_check": {
+    "saved_level_height_m": [
+     8.1,
+     25.7,
+     46.5,
+     70.9,
+     99.7
+    ],
+    "rebuilt_level_height_m": [
+     8.0,
+     25.6,
+     46.3,
+     70.7,
+     99.4
+    ],
+    "max_abs_error_m": 0.44,
+    "pressure_max_abs_error_pa": 75.2,
+    "top_m": 20500
+   }
+  },
+  "hrrr": {
+   "shown": [
+    "Santa Fe",
+    "Ski Santa Fe",
+    "Eldorado",
+    "Glorieta"
+   ],
+   "hidden": [],
+   "missed": [],
+   "scale_bar": {
+    "km": 5.0,
+    "ground_km": 5.0,
+    "proj_km": 4.9122,
+    "edge_screen_angle_deg": 3.0
+   },
+   "qa": {
+    "canvas_px": [
+     2400,
+     1985
+    ],
+    "text_artists": 17,
+    "text_gate": "pass",
+    "saved_px": [
+     2400,
+     1980
+    ]
+   },
+   "levels": 50,
+   "top_m": 27128,
+   "lowest_surface_m_agl": 9.6
+  }
+ },
+ "t2_round": 3,
+ "t3": {
+  "house": {
+   "shown": [
+    "Santa Fe",
+    "Santa Fe Baldy",
+    "Eldorado",
+    "Pojoaque",
+    "Glorieta"
+   ],
+   "hidden": [
+    "Lake Peak",
+    "Ski Santa Fe",
+    "Tesuque"
+   ],
+   "missed": [],
+   "scale_bar": {
+    "km": 5.0,
+    "ground_km": 5.0,
+    "proj_km": 4.9122,
+    "edge_screen_angle_deg": 21.7
+   },
+   "qa": {
+    "canvas_px": [
+     2400,
+     1570
+    ],
+    "text_artists": 21,
+    "text_gate": "pass",
+    "saved_px": [
+     2400,
+     1527
+    ]
+   },
+   "key_f": [
+    -20.0,
+    30.0
+   ],
+   "we_km": 45.2,
+   "sn_km": 53.2
+  },
+  "nws": {
+   "shown": [
+    "Santa Fe",
+    "Santa Fe Baldy",
+    "Eldorado",
+    "Pojoaque",
+    "Glorieta"
+   ],
+   "hidden": [
+    "Lake Peak",
+    "Ski Santa Fe",
+    "Tesuque"
+   ],
+   "missed": [],
+   "scale_bar": {
+    "km": 5.0,
+    "ground_km": 5.0,
+    "proj_km": 4.9122,
+    "edge_screen_angle_deg": 21.7
+   },
+   "qa": {
+    "canvas_px": [
+     2400,
+     1570
+    ],
+    "text_artists": 21,
+    "text_gate": "pass",
+    "saved_px": [
+     2400,
+     1527
+    ]
+   },
+   "key_f": [
+    -20.0,
+    30.0
+   ],
+   "we_km": 45.2,
+   "sn_km": 53.2
+  }
+ },
+ "t3_round": 3,
+ "t4": {
+  "house": {
+   "qa": {
+    "canvas_px": [
+     2400,
+     2100
+    ],
+    "text_artists": 40,
+    "text_gate": "pass",
+    "saved_px": [
+     2400,
+     2069
+    ]
+   },
+   "levels_below_1km": 15,
+   "top_m_agl": 18366,
+   "first_level_m": 8.13,
+   "temp_f": [
+    -85.4,
+    26.0
+   ],
+   "soil_f": [
+    30.0,
+    36.4
+   ],
+   "rebuild_check": {
+    "saved_level_height_m": [
+     8.2,
+     26.0,
+     47.0,
+     71.8,
+     100.9
+    ],
+    "rebuilt_level_height_m": [
+     8.1,
+     25.9,
+     46.8,
+     71.5,
+     100.5
+    ],
+    "max_abs_error_m": 0.42,
+    "pressure_max_abs_error_pa": 18.9,
+    "top_m": 20500
+   },
+   "plaza_terrain_m": 2134
+  },
+  "nws": {
+   "qa": {
+    "canvas_px": [
+     2400,
+     2100
+    ],
+    "text_artists": 41,
+    "text_gate": "pass",
+    "saved_px": [
+     2400,
+     2069
+    ]
+   },
+   "levels_below_1km": 15,
+   "top_m_agl": 18366,
+   "first_level_m": 8.13,
+   "temp_f": [
+    -85.4,
+    26.0
+   ],
+   "soil_f": [
+    30.0,
+    36.4
+   ],
+   "rebuild_check": {
+    "saved_level_height_m": [
+     8.2,
+     26.0,
+     47.0,
+     71.8,
+     100.9
+    ],
+    "rebuilt_level_height_m": [
+     8.1,
+     25.9,
+     46.8,
+     71.5,
+     100.5
+    ],
+    "max_abs_error_m": 0.42,
+    "pressure_max_abs_error_pa": 18.9,
+    "top_m": 20500
+   },
+   "plaza_terrain_m": 2134
+  }
+ },
+ "t4_round": 3,
+ "t6": {
+  "qa": {
+   "canvas_px": [
+    2400,
+    1515
+   ],
+   "text_artists": 21,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    1439
+   ]
+  },
+  "w_limit_ms": 2.5,
+  "w_max_abs_ms": 2.49,
+  "line_km": 102.6,
+  "cloud_max_gkg": 0.599,
+  "precip_max_gkg": 0.156
+ },
+ "t6_round": 3,
+ "t5": {
+  "qa": {
+   "canvas_px": [
+    2400,
+    2686
+   ],
+   "text_artists": 11,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    2624
+   ]
+  },
+  "regions_km": {
+   "HRRR 3 km": [
+    -77.0,
+    77.0,
+    -81.0,
+    81.0
+   ],
+   "WOOF 1 km": [
+    -73.0,
+    73.0,
+    -77.0,
+    77.0
+   ],
+   "WOOF 333 m": [
+    -23.0,
+    23.0,
+    -27.0,
+    27.0
+   ]
+  },
+  "px_per_km": 10.72,
+  "lifts_km": [
+   0.0,
+   78.0,
+   142.0
+  ],
+  "scale_bar_km_per_proj_km": 1.01773
+ },
+ "t5_round": 3,
+ "t1pm": {
+  "house": {
+   "shown": [
+    "Santa Fe",
+    "Lake Peak",
+    "Eldorado",
+    "Glorieta"
+   ],
+   "hidden": [
+    "Santa Fe Baldy",
+    "Ski Santa Fe",
+    "Tesuque",
+    "Pojoaque"
+   ],
+   "missed": [],
+   "scale_bar": {
+    "km": 5.0,
+    "ground_km": 5.0,
+    "proj_km": 4.9122,
+    "edge_screen_angle_deg": 7.9
+   },
+   "qa": {
+    "canvas_px": [
+     2400,
+     1461
+    ],
+    "text_artists": 22,
+    "text_gate": "pass",
+    "saved_px": [
+     2400,
+     1437
+    ]
+   },
+   "line_bearing_deg": 51.2,
+   "line_km": 58.0,
+   "ski_base_off_line_km": 1.64,
+   "temp_f": [
+    -16.9,
+    33.2
+   ],
+   "key_f": [
+    -20.0,
+    35.0
+   ],
+   "cloud_max_gkg": 0.5913,
+   "model_minus_dem_m": [
+    -298,
+    231
+   ]
+  },
+  "nws": {
+   "shown": [
+    "Santa Fe",
+    "Lake Peak",
+    "Eldorado",
+    "Glorieta"
+   ],
+   "hidden": [
+    "Santa Fe Baldy",
+    "Ski Santa Fe",
+    "Tesuque",
+    "Pojoaque"
+   ],
+   "missed": [],
+   "scale_bar": {
+    "km": 5.0,
+    "ground_km": 5.0,
+    "proj_km": 4.9122,
+    "edge_screen_angle_deg": 7.9
+   },
+   "qa": {
+    "canvas_px": [
+     2400,
+     1461
+    ],
+    "text_artists": 22,
+    "text_gate": "pass",
+    "saved_px": [
+     2400,
+     1437
+    ]
+   },
+   "line_bearing_deg": 51.2,
+   "line_km": 58.0,
+   "ski_base_off_line_km": 1.64,
+   "temp_f": [
+    -16.9,
+    33.2
+   ],
+   "key_f": [
+    -20.0,
+    35.0
+   ],
+   "cloud_max_gkg": 0.5913,
+   "model_minus_dem_m": [
+    -298,
+    231
+   ]
+  }
+ },
+ "t1pm_round": 3
+}

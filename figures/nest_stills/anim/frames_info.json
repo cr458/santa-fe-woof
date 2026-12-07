@@ -1,0 +1,76 @@
+{
+ "sub": 8,
+ "frames": 481,
+ "fps": 30,
+ "workers": 16,
+ "width": 1920,
+ "crop_rows": [
+  14,
+  896
+ ],
+ "frame_px": [
+  1920,
+  882
+ ],
+ "setup_s": 5.8,
+ "clocks_s": 1.5,
+ "clock_labels": 61,
+ "single_frame_s": 0.53,
+ "worker_frame_s_mean": 0.69,
+ "parallel_wall_s": 21.5,
+ "geometry": {
+  "K": 3359,
+  "Hp": 1406,
+  "Wp": 3840,
+  "texels_used": 1946327,
+  "terrain_px": 1997754,
+  "seconds": 2.3
+ },
+ "layout": {
+  "shown": [
+   "Santa Fe",
+   "Santa Fe Baldy",
+   "Lake Peak",
+   "Ski Santa Fe",
+   "Tesuque",
+   "Eldorado",
+   "La Cienega",
+   "Pojoaque"
+  ],
+  "hidden": [],
+  "missed": [],
+  "vectors": {
+   "main_runs": 143,
+   "other_runs": 196,
+   "city_runs": 6
+  },
+  "scale_bar": {
+   "km": 5.0,
+   "ground_km": 5.0,
+   "proj_km": 4.9122,
+   "edge_screen_angle_deg": 17.2
+  },
+  "text_gate": {
+   "canvas_px": [
+    1920,
+    922
+   ],
+   "text_artists": 27
+  },
+  "north_screen_vector": [
+   -0.963,
+   -0.271
+  ]
+ },
+ "scale": {
+  "p0_5": 4.88,
+  "p99_5": 32.69,
+  "lo": 0.0,
+  "hi": 35.0,
+  "min": -4.98,
+  "max": 35.39,
+  "cells_below": 1320,
+  "cells_above": 5,
+  "cells": 1363716
+ }
+}

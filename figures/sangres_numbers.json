@@ -1,0 +1,106 @@
+{
+ "sangres_domain": {
+  "lon": [
+   -106.15,
+   -104.95
+  ],
+  "lat": [
+   35.45,
+   37.05
+  ],
+  "size_km": [
+   107.9,
+   177.5
+  ],
+  "cells_1km": 19224
+ },
+ "santa_fe_domain": {
+  "size_km": [
+   150.0,
+   120.0
+  ],
+  "cells_1km": 18000
+ },
+ "santa_fe_nest_500m": {
+  "size_km": [
+   45.2,
+   52.1
+  ],
+  "cells": 9360,
+  "distance_inside_sangres_domain_km": {
+   "west": 0.4,
+   "east": 62.0,
+   "south": 3.3,
+   "north": 121.9
+  }
+ },
+ "taos_nest_500m": {
+  "centre_lon_lat": [
+   -105.43,
+   36.572
+  ],
+  "size_km": [
+   30.0,
+   30.0
+  ],
+  "cells": 3600,
+  "distance_inside_sangres_domain_km": {
+   "west": 49.7,
+   "east": 28.2,
+   "south": 109.5,
+   "north": 38.0
+  }
+ },
+ "santa_fe_domain_vs_sangres_domain_km": {
+  "west": -52.9,
+  "east": 10.3,
+  "south": -15.8,
+  "north": 72.8
+ },
+ "edges_within_10km_either_side": {
+  "north": {
+   "max_elev_m": 4259,
+   "at_lat_lon": [
+    37.122,
+    -105.186
+   ],
+   "km2_above_3000m": 313.0,
+   "max_slope_deg_1km": 27.3
+  },
+  "south": {
+   "max_elev_m": 2566,
+   "at_lat_lon": [
+    35.539,
+    -105.509
+   ],
+   "km2_above_3000m": 0.0,
+   "max_slope_deg_1km": 17.9
+  },
+  "east": {
+   "max_elev_m": 2981,
+   "at_lat_lon": [
+    36.379,
+    -105.057
+   ],
+   "km2_above_3000m": 0.0,
+   "max_slope_deg_1km": 25.1
+  },
+  "west": {
+   "max_elev_m": 3270,
+   "at_lat_lon": [
+    36.752,
+    -106.265
+   ],
+   "km2_above_3000m": 85.8,
+   "max_slope_deg_1km": 21.6
+  }
+ },
+ "peaks_inside_km": {
+  "Santa Fe Baldy": 35.1,
+  "Truchas Peak": 45.4,
+  "Jicarita Peak": 52.7,
+  "Wheeler Peak": 42.0,
+  "Culebra Peak": -8.1
+ },
+ "dem": "Terrarium z11, 210 tiles, sampled at 81 m"
+}

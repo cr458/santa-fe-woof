@@ -1,0 +1,173 @@
+{
+ "geometry": {
+  "K": 4198,
+  "Hp": 1757,
+  "Wp": 4800,
+  "texels_used": 2012105,
+  "terrain_px": 3121880,
+  "seconds": 3.2
+ },
+ "layout": {
+  "shown": [
+   "Santa Fe",
+   "Santa Fe Baldy",
+   "Lake Peak",
+   "Ski Santa Fe",
+   "Tesuque",
+   "Eldorado",
+   "La Cienega",
+   "Pojoaque"
+  ],
+  "hidden": [],
+  "missed": [],
+  "vectors": {
+   "main_runs": 172,
+   "other_runs": 235,
+   "city_runs": 6
+  },
+  "scale_bar": {
+   "km": 5.0,
+   "ground_km": 5.0,
+   "proj_km": 4.9122,
+   "edge_screen_angle_deg": 17.2
+  },
+  "text_gate": {
+   "canvas_px": [
+    2400,
+    1152
+   ],
+   "text_artists": 27
+  },
+  "north_screen_vector": [
+   -0.963,
+   -0.271
+  ]
+ },
+ "setup_s": 6.9,
+ "scale": {
+  "p0_5": 4.88,
+  "p99_5": 32.69,
+  "lo": 0.0,
+  "hi": 35.0,
+  "min": -4.98,
+  "max": 35.39,
+  "cells_below": 1320,
+  "cells_above": 5,
+  "cells": 1363716
+ },
+ "key_6pm_sat": {
+  "frame": 4,
+  "mst": "6 pm MST, Sat 5 Dec",
+  "clock": "6 00 pm Sat",
+  "px": [
+   2400,
+   1350
+  ],
+  "band_text_gate": {
+   "canvas_px": [
+    2400,
+    256
+   ],
+   "text_artists": 22
+  },
+  "sun_el": -13.93,
+  "sun_az": 252.1,
+  "frame_s": 1.11,
+  "field_min": -1.5,
+  "field_max": 34.0,
+  "below_lo": 1,
+  "above_hi": 0
+ },
+ "key_1am_sun": {
+  "frame": 32,
+  "mst": "1 am MST, Sun 6 Dec",
+  "clock": "1 00 am Sun",
+  "px": [
+   2400,
+   1350
+  ],
+  "band_text_gate": {
+   "canvas_px": [
+    2400,
+    256
+   ],
+   "text_artists": 22
+  },
+  "sun_el": -70.63,
+  "sun_az": 51.5,
+  "frame_s": 0.85,
+  "field_min": 4.5,
+  "field_max": 32.8,
+  "below_lo": 0,
+  "above_hi": 0
+ },
+ "key_4am_sun": {
+  "frame": 44,
+  "mst": "4 am MST, Sun 6 Dec",
+  "clock": "4 00 am Sun",
+  "px": [
+   2400,
+   1350
+  ],
+  "band_text_gate": {
+   "canvas_px": [
+    2400,
+    256
+   ],
+   "text_artists": 22
+  },
+  "sun_el": -35.71,
+  "sun_az": 93.7,
+  "frame_s": 0.86,
+  "field_min": -4.1,
+  "field_max": 32.6,
+  "below_lo": 79,
+  "above_hi": 0
+ },
+ "key_7am_sun": {
+  "frame": 56,
+  "mst": "7 am MST, Sun 6 Dec",
+  "clock": "7 00 am Sun",
+  "px": [
+   2400,
+   1350
+  ],
+  "band_text_gate": {
+   "canvas_px": [
+    2400,
+    256
+   ],
+   "text_artists": 22
+  },
+  "sun_el": -0.75,
+  "sun_az": 117.5,
+  "frame_s": 0.83,
+  "field_min": -4.5,
+  "field_max": 30.8,
+  "below_lo": 110,
+  "above_hi": 0
+ },
+ "key_730am_sun": {
+  "frame": 58,
+  "mst": "7:30 am MST, Sun 6 Dec",
+  "clock": "7 30 am Sun",
+  "px": [
+   2400,
+   1350
+  ],
+  "band_text_gate": {
+   "canvas_px": [
+    2400,
+    256
+   ],
+   "text_artists": 22
+  },
+  "sun_el": 4.54,
+  "sun_az": 122.0,
+  "frame_s": 0.81,
+  "field_min": -1.2,
+  "field_max": 31.2,
+  "below_lo": 5,
+  "above_hi": 0
+ }
+}

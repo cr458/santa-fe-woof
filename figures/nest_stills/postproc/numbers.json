@@ -1,0 +1,864 @@
+{
+ "frame": {
+  "index": 56,
+  "file": "wrfout_d02_2026-12-06_14_00_00",
+  "utc": "2026-12-06T14:00:00",
+  "mst": "7 am MST, Sun 6 Dec",
+  "domain_mean_f": 21.63
+ },
+ "parameters": {
+  "window_cells": 15,
+  "window_km": 5.0,
+  "sigma_cells": 3.0,
+  "sigma_km": 1.0,
+  "tpi_radius_km": 2.0,
+  "tpi_cell_scale_m": 329.99999999999994,
+  "mountain_m": 2500.0,
+  "flat_dz_m": 50.0,
+  "n_mountain_cells": 6489
+ },
+ "tpi_radius_choice_median_r2": {
+  "1 km": 0.364,
+  "1.5 km": 0.369,
+  "2 km": 0.374
+ },
+ "resid_acf_by_lag_km": {
+  "0.33": 0.745,
+  "0.67": 0.581,
+  "1.00": 0.481,
+  "1.33": 0.39,
+  "1.67": 0.304,
+  "2.00": 0.236,
+  "2.67": 0.136,
+  "3.33": 0.06,
+  "4.00": 0.021,
+  "5.00": 0.015
+ },
+ "window_height_sd_mountain": {
+  "3.0 km": {
+   "median_m": 108,
+   "p5_m": 55,
+   "domain_min_m": 6.3
+  },
+  "5.0 km": {
+   "median_m": 147,
+   "p5_m": 85,
+   "domain_min_m": 11.9
+  },
+  "7.0 km": {
+   "median_m": 179,
+   "p5_m": 120,
+   "domain_min_m": 16.7
+  },
+  "10.3 km": {
+   "median_m": 225,
+   "p5_m": 156,
+   "domain_min_m": 22.7
+  }
+ },
+ "raw": {
+  "resid_sd_f": 3.558148311420846,
+  "lapse_f_per_km": -15.57856733181347,
+  "resid_wind_r": 0.6810725608454195,
+  "jumps": {
+   "max": 14.579159545898449,
+   "p99": 9.891450439453143,
+   "mean": 1.1890524472129442,
+   "n_pairs": 8657
+  },
+  "floors_minus_ridges_f": -1.4079845666675412,
+  "basin5_minus_lake_f": 5.629394531249966,
+  "ski_base_f": 2.7214245605468363,
+  "lake_peak_f": 5.092109375000007,
+  "base_minus_lake_f": -2.3706848144531705,
+  "domain_mean_change_f": 0.0,
+  "mtn_mean_change_f": 0.0,
+  "change_sd_f": 0.0,
+  "change_min_f": 0.0,
+  "change_max_f": 0.0,
+  "change_p1_p99_f": [
+   0.0,
+   0.0
+  ],
+  "domain_min_f": -4.506315917968777,
+  "domain_max_f": 30.767322998046836,
+  "edge_phase_mean_jump_f": {
+   "west-east": [
+    1.15,
+    1.3,
+    1.26
+   ],
+   "south-north": [
+    1.17,
+    1.17,
+    1.1
+   ]
+  }
+ },
+ "m1": {
+  "resid_sd_f": 2.3604146477698476,
+  "lapse_f_per_km": -15.546182378565902,
+  "resid_wind_r": 0.5535531328671435,
+  "jumps": {
+   "max": 2.3151169656342745,
+   "p99": 1.5118174974321146,
+   "mean": 0.3923250680747916,
+   "n_pairs": 8657
+  },
+  "floors_minus_ridges_f": -1.0449053911814083,
+  "basin5_minus_lake_f": 4.897493151812956,
+  "ski_base_f": 11.256897692573274,
+  "lake_peak_f": 6.0685588454628085,
+  "base_minus_lake_f": 5.188338847110465,
+  "domain_mean_change_f": 0.00266048793064146,
+  "mtn_mean_change_f": -0.013825161640067637,
+  "change_sd_f": 1.4282768362516338,
+  "change_min_f": -9.412788971121387,
+  "change_max_f": 9.697796297952307,
+  "change_p1_p99_f": [
+   -3.7930240335093153,
+   5.2731618381652705
+  ],
+  "domain_min_f": 2.17626820012911,
+  "domain_max_f": 29.15048245633177,
+  "lapse_f_per_100m_p25_p50_p75": {
+   "mountain": [
+    -1.47,
+    -1.12,
+    -0.74
+   ],
+   "domain": [
+    -1.31,
+    -0.8,
+    -0.03
+   ]
+  },
+  "window_r2_median": {
+   "mountain": 0.337,
+   "domain": 0.222
+  },
+  "share_of_raw_resid_variance_removed_mtn": 0.899,
+  "largest_cooling": {
+   "change_f": -9.4,
+   "raw_f": 13.2,
+   "wind_ms": 5.2,
+   "cell": [
+    151,
+    127
+   ],
+   "lat": 35.9294,
+   "lon": -105.67,
+   "hgt_m": 3106,
+   "lu_index": 1,
+   "where": "13.2 km NE of Santa Fe Baldy"
+  },
+  "largest_warming": {
+   "change_f": 9.7,
+   "raw_f": -1.4,
+   "wind_ms": 4.4,
+   "cell": [
+    123,
+    104
+   ],
+   "lat": 35.8443,
+   "lon": -105.7567,
+   "hgt_m": 3543,
+   "lu_index": 1,
+   "where": "1.3 km N of Santa Fe Baldy"
+  },
+  "below_2500m": {
+   "mean_change_f": 0.009,
+   "change_sd_f": 0.84
+  },
+  "urban_cells": {
+   "n": 487,
+   "mean_change_f": -0.43
+  }
+ },
+ "m2": {
+  "resid_sd_f": 1.9646993174179916,
+  "lapse_f_per_km": -15.25003905622513,
+  "resid_wind_r": 0.47421700163677205,
+  "jumps": {
+   "max": 3.228683600415218,
+   "p99": 1.7948321305326942,
+   "mean": 0.4254346095583345,
+   "n_pairs": 8657
+  },
+  "floors_minus_ridges_f": -1.3630696747504982,
+  "basin5_minus_lake_f": 0.5590656725883001,
+  "ski_base_f": 8.537566658134775,
+  "lake_peak_f": 8.28591157774447,
+  "base_minus_lake_f": 0.2516550803903055,
+  "domain_mean_change_f": 0.003325539575854375,
+  "mtn_mean_change_f": 0.07025760776336218,
+  "change_sd_f": 1.6735838628063051,
+  "change_min_f": -9.39564567099047,
+  "change_max_f": 11.382393146482569,
+  "change_p1_p99_f": [
+   -3.9875012251695816,
+   6.360768026261633
+  ],
+  "domain_min_f": 1.6739292566337616,
+  "domain_max_f": 29.023965325197693,
+  "coefficients": {
+   "height_f_per_100m_p25_p50_p75": {
+    "mountain": [
+     -1.73,
+     -1.27,
+     -0.66
+    ],
+    "domain": [
+     -1.55,
+     -0.89,
+     0.02
+    ]
+   },
+   "tpi_f_per_100m_p25_p50_p75": {
+    "mountain": [
+     -0.3,
+     0.31,
+     0.9
+    ],
+    "domain": [
+     -0.54,
+     0.38,
+     1.2
+    ]
+   },
+   "tpi_positive_share": {
+    "mountain": 0.654,
+    "domain": 0.626
+   },
+   "within_window_corr_height_tpi_median": {
+    "mountain": 0.668,
+    "domain": 0.546
+   }
+  },
+  "variance_explained": {
+   "window_r2_median": {
+    "mountain": 0.374,
+    "domain": 0.281
+   },
+   "window_r2_median_height_only": {
+    "mountain": 0.337,
+    "domain": 0.222
+   },
+   "of_t2_variance": {
+    "mountain": 0.7926,
+    "domain": 0.9179
+   },
+   "dropped_residual_sd_f": {
+    "mountain": 2.65,
+    "domain": 1.67
+   },
+   "height_only_fit_residual_sd_f": {
+    "mountain": 2.73,
+    "domain": 1.72
+   }
+  },
+  "tpi_wind_corr_mountain": 0.351,
+  "largest_cooling": {
+   "change_f": -9.4,
+   "raw_f": 11.9,
+   "wind_ms": 6.9,
+   "cell": [
+    161,
+    116
+   ],
+   "lat": 35.96,
+   "lon": -105.7113,
+   "hgt_m": 3195,
+   "lu_index": 1,
+   "where": "14.6 km NNE of Santa Fe Baldy"
+  },
+  "largest_warming": {
+   "change_f": 11.4,
+   "raw_f": -3.6,
+   "wind_ms": 2.8,
+   "cell": [
+    109,
+    99
+   ],
+   "lat": 35.8017,
+   "lon": -105.7755,
+   "hgt_m": 3558,
+   "lu_index": 1,
+   "where": "0.7 km NNW of Lake Peak"
+  },
+  "below_2500m": {
+   "mean_change_f": -0.024,
+   "change_sd_f": 1.03
+  },
+  "urban_cells": {
+   "n": 487,
+   "mean_change_f": -0.65
+  }
+ },
+ "places": {
+  "Ski Santa Fe": {
+   "cell": [
+    107,
+    92
+   ],
+   "model_hgt_m": 3169,
+   "tpi_m": -72.4,
+   "xy_km": [
+    7.87,
+    8.87
+   ],
+   "m2_coeffs": {
+    "height_f_per_100m": -1.74,
+    "tpi_f_per_100m": 2.35
+   }
+  },
+  "Lake Peak": {
+   "cell": [
+    107,
+    100
+   ],
+   "model_hgt_m": 3655,
+   "tpi_m": 223.3,
+   "xy_km": [
+    10.53,
+    8.89
+   ]
+  },
+  "Santa Fe Baldy": {
+   "cell": [
+    119,
+    104
+   ],
+   "model_hgt_m": 3727,
+   "tpi_m": 285.9,
+   "xy_km": [
+    11.7,
+    12.85
+   ]
+  }
+ },
+ "ski_base_cell": {
+  "lu_index": 8,
+  "neighbours_lu_index": [
+   1,
+   1,
+   1,
+   1
+  ],
+  "snowc": 0.98,
+  "neighbours_snowc": 0.8,
+  "tsk_k": 249.9,
+  "neighbours_tsk_k": 259.3,
+  "wind_ms": 5.3,
+  "neighbours_wind_ms": 6.2,
+  "t2_f": 2.7,
+  "neighbours_t2_f": 12.7,
+  "hgt_m": 3169,
+  "neighbours_hgt_m": 3196,
+  "tpi_m": -72
+ },
+ "open_snow_cells_mountain": {
+  "n": 391,
+  "mean_resid_f": -0.48,
+  "note": "non-forest (LU_INDEX != 1) cells with SNOWC >= 0.95, above 2,500 m"
+ },
+ "calm_cells_mountain": {
+  "n": 370,
+  "mean_resid_f": -3.89,
+  "windy_mean_resid_f": 1.11
+ },
+ "variant_m2_plus_open_land": {
+  "resid_sd_f": 2.0,
+  "jump_max_f": 5.24,
+  "jump_p99_f": 2.54,
+  "base_minus_lake_f": 0.58,
+  "floors_minus_ridges_f": -1.35,
+  "domain_mean_change_f": 0.001,
+  "resid_wind_r": 0.48
+ },
+ "pecos_valley_south": {
+  "box_km": [
+   14.8,
+   22.8,
+   -27.0,
+   -17.2
+  ],
+  "raw_max_f": 29.0,
+  "m1_min_change_f": -3.9,
+  "m2_min_change_f": -5.9
+ },
+ "m2_30m": {
+  "domain_mean_f": 21.667,
+  "domain_mean_change_vs_raw_333m_f": 0.036,
+  "min_f": -0.44,
+  "max_f": 29.32,
+  "ski_base_f": 8.83,
+  "lake_peak_f": 7.17,
+  "base_minus_lake_f": 1.66,
+  "ski_base_dem_m": 3152,
+  "lake_peak_dem_m": 3783,
+  "dem_minus_cell_height_sd_m": 25.1
+ },
+ "sensitivity": {
+  "window 9 cells (3.0 km)": {
+   "m1": {
+    "resid_sd_f": 2.59,
+    "jump_max_f": 2.78,
+    "jump_p99_f": 1.76,
+    "base_minus_lake_f": 5.74,
+    "floors_minus_ridges_f": -1.08,
+    "domain_mean_change_f": 0.002,
+    "resid_wind_r": 0.59
+   },
+   "m2": {
+    "resid_sd_f": 2.39,
+    "jump_max_f": 5.53,
+    "jump_p99_f": 2.52,
+    "base_minus_lake_f": 4.28,
+    "floors_minus_ridges_f": -1.33,
+    "domain_mean_change_f": -0.004,
+    "resid_wind_r": 0.58
+   }
+  },
+  "window 15 cells (5.0 km)": {
+   "m1": {
+    "resid_sd_f": 2.36,
+    "jump_max_f": 2.32,
+    "jump_p99_f": 1.51,
+    "base_minus_lake_f": 5.19,
+    "floors_minus_ridges_f": -1.04,
+    "domain_mean_change_f": 0.003,
+    "resid_wind_r": 0.55
+   },
+   "m2": {
+    "resid_sd_f": 1.96,
+    "jump_max_f": 3.23,
+    "jump_p99_f": 1.79,
+    "base_minus_lake_f": 0.25,
+    "floors_minus_ridges_f": -1.36,
+    "domain_mean_change_f": 0.003,
+    "resid_wind_r": 0.47
+   }
+  },
+  "window 21 cells (7.0 km)": {
+   "m1": {
+    "resid_sd_f": 2.22,
+    "jump_max_f": 2.01,
+    "jump_p99_f": 1.37,
+    "base_minus_lake_f": 5.83,
+    "floors_minus_ridges_f": -0.93,
+    "domain_mean_change_f": 0.003,
+    "resid_wind_r": 0.54
+   },
+   "m2": {
+    "resid_sd_f": 1.67,
+    "jump_max_f": 2.81,
+    "jump_p99_f": 1.36,
+    "base_minus_lake_f": 1.17,
+    "floors_minus_ridges_f": -1.32,
+    "domain_mean_change_f": 0.005,
+    "resid_wind_r": 0.37
+   }
+  },
+  "window 31 cells (10.3 km)": {
+   "m1": {
+    "resid_sd_f": 2.13,
+    "jump_max_f": 1.71,
+    "jump_p99_f": 1.26,
+    "base_minus_lake_f": 6.53,
+    "floors_minus_ridges_f": -0.78,
+    "domain_mean_change_f": 0.004,
+    "resid_wind_r": 0.54
+   },
+   "m2": {
+    "resid_sd_f": 1.4,
+    "jump_max_f": 1.42,
+    "jump_p99_f": 0.96,
+    "base_minus_lake_f": 2.99,
+    "floors_minus_ridges_f": -1.27,
+    "domain_mean_change_f": 0.002,
+    "resid_wind_r": 0.27
+   }
+  },
+  "M1 sigma 1.5 cells (0.5 km)": {
+   "m1": {
+    "resid_sd_f": 2.72,
+    "jump_max_f": 3.27,
+    "jump_p99_f": 2.1,
+    "base_minus_lake_f": 6.35,
+    "floors_minus_ridges_f": -1.15,
+    "domain_mean_change_f": 0.001,
+    "resid_wind_r": 0.64
+   }
+  },
+  "M1 sigma 3 cells (1.0 km)": {
+   "m1": {
+    "resid_sd_f": 2.36,
+    "jump_max_f": 2.32,
+    "jump_p99_f": 1.51,
+    "base_minus_lake_f": 5.19,
+    "floors_minus_ridges_f": -1.04,
+    "domain_mean_change_f": 0.003,
+    "resid_wind_r": 0.55
+   }
+  },
+  "M1 sigma 4.5 cells (1.5 km)": {
+   "m1": {
+    "resid_sd_f": 2.17,
+    "jump_max_f": 2.25,
+    "jump_p99_f": 1.4,
+    "base_minus_lake_f": 3.81,
+    "floors_minus_ridges_f": -0.99,
+    "domain_mean_change_f": 0.006,
+    "resid_wind_r": 0.49
+   }
+  },
+  "M2 TPI radius 1 km": {
+   "m2": {
+    "resid_sd_f": 1.93,
+    "jump_max_f": 3.62,
+    "jump_p99_f": 1.87,
+    "base_minus_lake_f": 0.9,
+    "floors_minus_ridges_f": -1.25,
+    "domain_mean_change_f": 0.001,
+    "resid_wind_r": 0.46
+   }
+  },
+  "M2 TPI radius 1.5 km": {
+   "m2": {
+    "resid_sd_f": 1.94,
+    "jump_max_f": 3.31,
+    "jump_p99_f": 1.79,
+    "base_minus_lake_f": 0.41,
+    "floors_minus_ridges_f": -1.31,
+    "domain_mean_change_f": 0.002,
+    "resid_wind_r": 0.47
+   }
+  },
+  "M2 TPI radius 2 km": {
+   "m2": {
+    "resid_sd_f": 1.96,
+    "jump_max_f": 3.23,
+    "jump_p99_f": 1.79,
+    "base_minus_lake_f": 0.25,
+    "floors_minus_ridges_f": -1.36,
+    "domain_mean_change_f": 0.003,
+    "resid_wind_r": 0.47
+   }
+  }
+ },
+ "other_frames": {
+  "7 pm MST, Sat 5 Dec": {
+   "raw": {
+    "resid_sd_f": 1.71,
+    "jump_max_f": 11.67,
+    "jump_p99_f": 5.91,
+    "base_minus_lake_f": 6.47,
+    "floors_minus_ridges_f": -0.27,
+    "domain_mean_change_f": 0.0,
+    "resid_wind_r": 0.32
+   },
+   "m1": {
+    "resid_sd_f": 1.05,
+    "jump_max_f": 1.61,
+    "jump_p99_f": 1.03,
+    "base_minus_lake_f": 6.94,
+    "floors_minus_ridges_f": 0.12,
+    "domain_mean_change_f": -0.001,
+    "resid_wind_r": 0.23
+   },
+   "m2": {
+    "resid_sd_f": 0.88,
+    "jump_max_f": 2.02,
+    "jump_p99_f": 1.0,
+    "base_minus_lake_f": 6.75,
+    "floors_minus_ridges_f": -0.19,
+    "domain_mean_change_f": -0.013,
+    "resid_wind_r": 0.24
+   },
+   "tpi_radius_km": 2.0
+  },
+  "1 am MST, Sun 6 Dec": {
+   "raw": {
+    "resid_sd_f": 1.11,
+    "jump_max_f": 8.39,
+    "jump_p99_f": 4.34,
+    "base_minus_lake_f": 6.27,
+    "floors_minus_ridges_f": 0.1,
+    "domain_mean_change_f": 0.0,
+    "resid_wind_r": 0.18
+   },
+   "m1": {
+    "resid_sd_f": 0.74,
+    "jump_max_f": 1.49,
+    "jump_p99_f": 0.92,
+    "base_minus_lake_f": 6.27,
+    "floors_minus_ridges_f": 0.25,
+    "domain_mean_change_f": -0.001,
+    "resid_wind_r": 0.0
+   },
+   "m2": {
+    "resid_sd_f": 0.65,
+    "jump_max_f": 1.56,
+    "jump_p99_f": 0.87,
+    "base_minus_lake_f": 6.38,
+    "floors_minus_ridges_f": 0.15,
+    "domain_mean_change_f": -0.021,
+    "resid_wind_r": -0.04
+   },
+   "tpi_radius_km": 2.0
+  }
+ },
+ "zoom": {
+  "extent_km": [
+   4.03,
+   16.03,
+   4.21,
+   16.21
+  ],
+  "share_of_domain_area": 0.058,
+  "share_of_big_residual_cells": 0.137,
+  "resid_sd_inside_f": 3.65,
+  "resid_sd_outside_f": 3.49
+ },
+ "stations": {
+  "2026-12-06T14Z": {
+   "mst": "7 am MST, Sun 6 Dec",
+   "rows": [
+    {
+     "id": "KSAF",
+     "name": "Santa Fe airport",
+     "kind": "ASOS",
+     "lat": 35.61711,
+     "lon": -106.08942,
+     "elev_m": 1934,
+     "meta_src": "IEM NM_ASOS station table",
+     "cell": [
+      48,
+      15
+     ],
+     "model_hgt_m": 1920,
+     "dem30_m": 1922,
+     "obs": {
+      "t_f": 22.0,
+      "offset_min": -7.0,
+      "src": "IEM ASOS METAR",
+      "time_utc": "2026-12-06T13:53Z"
+     },
+     "raw_f": 23.7,
+     "m1_f": 24.3,
+     "m2_f": 24.4,
+     "m2_30m_f": 24.4,
+     "raw_resid_f": -6.2,
+     "wind_ms": 3.4,
+     "in_zoom": false
+    },
+    {
+     "id": "922",
+     "name": "Santa Fe SNOTEL",
+     "kind": "SNOTEL",
+     "lat": 35.77154,
+     "lon": -105.78487,
+     "elev_m": 3499,
+     "meta_src": "NRCS (docs/nm_sntl.json)",
+     "cell": [
+      99,
+      97
+     ],
+     "model_hgt_m": 3409,
+     "dem30_m": 3502,
+     "obs": {
+      "t_f": 8.4,
+      "offset_min": 0.0,
+      "src": "NRCS AWDB TOBS",
+      "time_utc": "2026-12-06T14:00Z"
+     },
+     "raw_f": 10.9,
+     "m1_f": 11.4,
+     "m2_f": 10.3,
+     "m2_30m_f": 9.5,
+     "raw_resid_f": 4.2,
+     "wind_ms": 7.9,
+     "in_zoom": true
+    },
+    {
+     "id": "921",
+     "name": "Elk Cabin SNOTEL",
+     "kind": "SNOTEL",
+     "lat": 35.7073,
+     "lon": -105.80584,
+     "elev_m": 2505,
+     "meta_src": "NRCS (docs/nm_sntl.json)",
+     "cell": [
+      78,
+      91
+     ],
+     "model_hgt_m": 2555,
+     "dem30_m": 2501,
+     "obs": {
+      "t_f": 12.9,
+      "offset_min": 0.0,
+      "src": "NRCS AWDB TOBS",
+      "time_utc": "2026-12-06T14:00Z"
+     },
+     "raw_f": 17.5,
+     "m1_f": 18.0,
+     "m2_f": 18.2,
+     "m2_30m_f": 19.4,
+     "raw_resid_f": -2.6,
+     "wind_ms": 0.8,
+     "in_zoom": false
+    },
+    {
+     "id": "SFWN5",
+     "name": "Santa Fe Watershed RAWS",
+     "kind": "RAWS",
+     "lat": 35.6739,
+     "lon": -105.8664,
+     "elev_m": 2600,
+     "meta_src": "IEM NM_DCP station table",
+     "cell": [
+      67,
+      75
+     ],
+     "model_hgt_m": 2640,
+     "dem30_m": 2650,
+     "obs": {
+      "t_f": 15.0,
+      "offset_min": -7.0,
+      "src": "IEM SHEF TAIRGZZ",
+      "time_utc": "2026-12-06T13:53Z"
+     },
+     "raw_f": 20.4,
+     "m1_f": 19.6,
+     "m2_f": 18.9,
+     "m2_30m_f": 18.7,
+     "raw_resid_f": 1.7,
+     "wind_ms": 6.1,
+     "in_zoom": false
+    }
+   ],
+   "n_obs": 4,
+   "resid_sd_f": 3.56
+  },
+  "2026-12-06T06Z": {
+   "mst": "11 pm MST, Sat 5 Dec",
+   "rows": [
+    {
+     "id": "KSAF",
+     "name": "Santa Fe airport",
+     "kind": "ASOS",
+     "lat": 35.61711,
+     "lon": -106.08942,
+     "elev_m": 1934,
+     "meta_src": "IEM NM_ASOS station table",
+     "cell": [
+      48,
+      15
+     ],
+     "model_hgt_m": 1920,
+     "dem30_m": 1922,
+     "obs": {
+      "t_f": 23.0,
+      "offset_min": -7.0,
+      "src": "IEM ASOS METAR",
+      "time_utc": "2026-12-06T05:53Z"
+     },
+     "raw_f": 26.7,
+     "m1_f": 27.1,
+     "m2_f": 27.6,
+     "m2_30m_f": 27.6,
+     "raw_resid_f": -3.6,
+     "wind_ms": 0.4,
+     "in_zoom": false
+    },
+    {
+     "id": "922",
+     "name": "Santa Fe SNOTEL",
+     "kind": "SNOTEL",
+     "lat": 35.77154,
+     "lon": -105.78487,
+     "elev_m": 3499,
+     "meta_src": "NRCS (docs/nm_sntl.json)",
+     "cell": [
+      99,
+      97
+     ],
+     "model_hgt_m": 3409,
+     "dem30_m": 3502,
+     "obs": {
+      "t_f": 10.2,
+      "offset_min": 0.0,
+      "src": "NRCS AWDB TOBS",
+      "time_utc": "2026-12-06T06:00Z"
+     },
+     "raw_f": 10.3,
+     "m1_f": 10.3,
+     "m2_f": 10.3,
+     "m2_30m_f": 9.0,
+     "raw_resid_f": -0.4,
+     "wind_ms": 8.3,
+     "in_zoom": true
+    },
+    {
+     "id": "921",
+     "name": "Elk Cabin SNOTEL",
+     "kind": "SNOTEL",
+     "lat": 35.7073,
+     "lon": -105.80584,
+     "elev_m": 2505,
+     "meta_src": "NRCS (docs/nm_sntl.json)",
+     "cell": [
+      78,
+      91
+     ],
+     "model_hgt_m": 2555,
+     "dem30_m": 2501,
+     "obs": {
+      "t_f": 24.4,
+      "offset_min": 0.0,
+      "src": "NRCS AWDB TOBS",
+      "time_utc": "2026-12-06T06:00Z"
+     },
+     "raw_f": 21.9,
+     "m1_f": 20.5,
+     "m2_f": 20.3,
+     "m2_30m_f": 21.0,
+     "raw_resid_f": -0.0,
+     "wind_ms": 3.8,
+     "in_zoom": false
+    },
+    {
+     "id": "SFWN5",
+     "name": "Santa Fe Watershed RAWS",
+     "kind": "RAWS",
+     "lat": 35.6739,
+     "lon": -105.8664,
+     "elev_m": 2600,
+     "meta_src": "IEM NM_DCP station table",
+     "cell": [
+      67,
+      75
+     ],
+     "model_hgt_m": 2640,
+     "dem30_m": 2650,
+     "obs": {
+      "t_f": 25.0,
+      "offset_min": -7.0,
+      "src": "IEM SHEF TAIRGZZ",
+      "time_utc": "2026-12-06T05:53Z"
+     },
+     "raw_f": 21.3,
+     "m1_f": 21.4,
+     "m2_f": 21.0,
+     "m2_30m_f": 21.0,
+     "raw_resid_f": 0.4,
+     "wind_ms": 7.8,
+     "in_zoom": false
+    }
+   ],
+   "n_obs": 4,
+   "resid_sd_f": 1.3
+  }
+ }
+}

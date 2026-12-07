@@ -1,0 +1,490 @@
+{
+ "phone_375": {
+  "viewport": 375,
+  "scrollWidth": 375,
+  "bodyScroll": 375,
+  "wide": [],
+  "imgs": [
+   {
+    "src": "hero_phone_nws.jpg",
+    "natural": [
+     1080,
+     1535
+    ],
+    "shown": [
+     338,
+     480
+    ],
+    "complete": true
+   },
+   {
+    "src": "b_west.jpg",
+    "natural": [
+     1600,
+     587
+    ],
+    "shown": [
+     338,
+     124
+    ],
+    "complete": true
+   },
+   {
+    "src": "city_w.jpg",
+    "natural": [
+     1600,
+     870
+    ],
+    "shown": [
+     338,
+     184
+    ],
+    "complete": true
+   },
+   {
+    "src": "downtown_lidar_nws.jpg",
+    "natural": [
+     1600,
+     1235
+    ],
+    "shown": [
+     338,
+     261
+    ],
+    "complete": true
+   },
+   {
+    "src": "peak_wind_nws.jpg",
+    "natural": [
+     1600,
+     1463
+    ],
+    "shown": [
+     338,
+     309
+    ],
+    "complete": true
+   },
+   {
+    "src": "snow_3d_nws.jpg",
+    "natural": [
+     1600,
+     1301
+    ],
+    "shown": [
+     338,
+     274
+    ],
+    "complete": true
+   }
+  ],
+  "videos": [
+   {
+    "src": "night_sw_nws.mp4",
+    "paused": false,
+    "readyState": 4,
+    "shown": [
+     338,
+     190
+    ]
+   },
+   {
+    "src": "sky_heat_sw.mp4",
+    "paused": true,
+    "readyState": 4,
+    "shown": [
+     338,
+     190
+    ]
+   },
+   {
+    "src": "wind_foothills_nws.mp4",
+    "paused": true,
+    "readyState": 4,
+    "shown": [
+     338,
+     233
+    ]
+   }
+  ],
+  "pressed": [
+   "NWS"
+  ],
+  "fonts": [
+   "IBM Plex Mono 400",
+   "IBM Plex Mono 500",
+   "IBM Plex Mono 600"
+  ],
+  "after_house": {
+   "viewport": 375,
+   "scrollWidth": 375,
+   "bodyScroll": 375,
+   "wide": [],
+   "imgs": [
+    {
+     "src": "hero_phone.jpg",
+     "natural": [
+      1080,
+      1535
+     ],
+     "shown": [
+      338,
+      480
+     ],
+     "complete": true
+    },
+    {
+     "src": "b_west.jpg",
+     "natural": [
+      1600,
+      587
+     ],
+     "shown": [
+      338,
+      124
+     ],
+     "complete": true
+    },
+    {
+     "src": "city_w.jpg",
+     "natural": [
+      1600,
+      870
+     ],
+     "shown": [
+      338,
+      184
+     ],
+     "complete": true
+    },
+    {
+     "src": "downtown_lidar.jpg",
+     "natural": [
+      1600,
+      1235
+     ],
+     "shown": [
+      338,
+      261
+     ],
+     "complete": true
+    },
+    {
+     "src": "peak_wind.jpg",
+     "natural": [
+      1600,
+      1463
+     ],
+     "shown": [
+      338,
+      309
+     ],
+     "complete": true
+    },
+    {
+     "src": "snow_3d_depth.jpg",
+     "natural": [
+      1600,
+      1301
+     ],
+     "shown": [
+      338,
+      274
+     ],
+     "complete": true
+    }
+   ],
+   "videos": [
+    {
+     "src": "night_sw.mp4",
+     "paused": false,
+     "readyState": 4,
+     "shown": [
+      338,
+      190
+     ]
+    },
+    {
+     "src": "sky_heat_sw.mp4",
+     "paused": true,
+     "readyState": 4,
+     "shown": [
+      338,
+      190
+     ]
+    },
+    {
+     "src": "wind_foothills.mp4",
+     "paused": false,
+     "readyState": 4,
+     "shown": [
+      338,
+      233
+     ]
+    }
+   ],
+   "pressed": [
+    "house"
+   ],
+   "fonts": [
+    "IBM Plex Mono 400",
+    "IBM Plex Mono 500",
+    "IBM Plex Mono 600"
+   ]
+  },
+  "back_to_nws": [
+   "hero_phone_nws.jpg",
+   "b_west.jpg",
+   "city_w.jpg",
+   "downtown_lidar_nws.jpg",
+   "peak_wind_nws.jpg",
+   "snow_3d_nws.jpg"
+  ],
+  "screenshot": "/home/christopherren/santa_fe_woof/figures/nest_stills/web_check/nest_phone_375.png",
+  "screenshot_top": "/home/christopherren/santa_fe_woof/figures/nest_stills/web_check/nest_phone_375_top.png"
+ },
+ "laptop_1440": {
+  "viewport": 1440,
+  "scrollWidth": 1440,
+  "bodyScroll": 1440,
+  "wide": [],
+  "imgs": [
+   {
+    "src": "hero_nws.jpg",
+    "natural": [
+     1600,
+     1463
+    ],
+    "shown": [
+     920,
+     841
+    ],
+    "complete": true
+   },
+   {
+    "src": "b_west.jpg",
+    "natural": [
+     1600,
+     587
+    ],
+    "shown": [
+     1120,
+     411
+    ],
+    "complete": true
+   },
+   {
+    "src": "city_w.jpg",
+    "natural": [
+     1600,
+     870
+    ],
+    "shown": [
+     1120,
+     609
+    ],
+    "complete": true
+   },
+   {
+    "src": "downtown_lidar_nws.jpg",
+    "natural": [
+     1600,
+     1235
+    ],
+    "shown": [
+     1120,
+     865
+    ],
+    "complete": true
+   },
+   {
+    "src": "peak_wind_nws.jpg",
+    "natural": [
+     1600,
+     1463
+    ],
+    "shown": [
+     920,
+     841
+    ],
+    "complete": true
+   },
+   {
+    "src": "snow_3d_nws.jpg",
+    "natural": [
+     1600,
+     1301
+    ],
+    "shown": [
+     1120,
+     911
+    ],
+    "complete": true
+   }
+  ],
+  "videos": [
+   {
+    "src": "night_sw_nws.mp4",
+    "paused": false,
+    "readyState": 4,
+    "shown": [
+     1120,
+     630
+    ]
+   },
+   {
+    "src": "sky_heat_sw.mp4",
+    "paused": true,
+    "readyState": 4,
+    "shown": [
+     1120,
+     630
+    ]
+   },
+   {
+    "src": "wind_foothills_nws.mp4",
+    "paused": true,
+    "readyState": 4,
+    "shown": [
+     1120,
+     772
+    ]
+   }
+  ],
+  "pressed": [
+   "NWS"
+  ],
+  "fonts": [
+   "IBM Plex Mono 400",
+   "IBM Plex Mono 500",
+   "IBM Plex Mono 600"
+  ],
+  "after_house": {
+   "viewport": 1440,
+   "scrollWidth": 1440,
+   "bodyScroll": 1440,
+   "wide": [],
+   "imgs": [
+    {
+     "src": "hero.jpg",
+     "natural": [
+      1600,
+      1463
+     ],
+     "shown": [
+      920,
+      841
+     ],
+     "complete": true
+    },
+    {
+     "src": "b_west.jpg",
+     "natural": [
+      1600,
+      587
+     ],
+     "shown": [
+      1120,
+      411
+     ],
+     "complete": true
+    },
+    {
+     "src": "city_w.jpg",
+     "natural": [
+      1600,
+      870
+     ],
+     "shown": [
+      1120,
+      609
+     ],
+     "complete": true
+    },
+    {
+     "src": "downtown_lidar.jpg",
+     "natural": [
+      1600,
+      1235
+     ],
+     "shown": [
+      1120,
+      865
+     ],
+     "complete": true
+    },
+    {
+     "src": "peak_wind.jpg",
+     "natural": [
+      1600,
+      1463
+     ],
+     "shown": [
+      920,
+      841
+     ],
+     "complete": true
+    },
+    {
+     "src": "snow_3d_depth.jpg",
+     "natural": [
+      1600,
+      1301
+     ],
+     "shown": [
+      1120,
+      911
+     ],
+     "complete": true
+    }
+   ],
+   "videos": [
+    {
+     "src": "night_sw.mp4",
+     "paused": false,
+     "readyState": 4,
+     "shown": [
+      1120,
+      630
+     ]
+    },
+    {
+     "src": "sky_heat_sw.mp4",
+     "paused": true,
+     "readyState": 4,
+     "shown": [
+      1120,
+      630
+     ]
+    },
+    {
+     "src": "wind_foothills.mp4",
+     "paused": false,
+     "readyState": 4,
+     "shown": [
+      1120,
+      772
+     ]
+    }
+   ],
+   "pressed": [
+    "house"
+   ],
+   "fonts": [
+    "IBM Plex Mono 400",
+    "IBM Plex Mono 500",
+    "IBM Plex Mono 600"
+   ]
+  },
+  "back_to_nws": [
+   "hero_nws.jpg",
+   "b_west.jpg",
+   "city_w.jpg",
+   "downtown_lidar_nws.jpg",
+   "peak_wind_nws.jpg",
+   "snow_3d_nws.jpg"
+  ],
+  "screenshot": "/home/christopherren/santa_fe_woof/figures/nest_stills/web_check/nest_laptop_1440.png",
+  "screenshot_top": "/home/christopherren/santa_fe_woof/figures/nest_stills/web_check/nest_laptop_1440_top.png"
+ }
+}

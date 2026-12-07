@@ -1,0 +1,509 @@
+{
+ "osm_relations_city": 130,
+ "tornado": {
+  "lidar_seconds": 117.1,
+  "tornado_buildings_nws": {
+   "stem": "tornado_buildings_nws",
+   "view": {
+    "look_az": 70.0,
+    "dist": 6.0,
+    "pitch": 30.0,
+    "ve": 1.0,
+    "haze": 0.04,
+    "region": [
+     -8.201669083369985,
+     -6.780949759662867,
+     -9.138252726743836,
+     -5.854878147262599
+    ],
+    "floor_m": 2019.3779037744694
+   },
+   "field": {
+    "file": "full__run-20261206-184659Z_i202610242300Z__chain__run__wrfout__wrfout_d02_2026-10-25_01_00_00.nc",
+    "valid": "7 pm MDT Sat 24 Oct 2026 (01 UTC 25 Oct)",
+    "start": "2026-10-24_23:00:00",
+    "lowest_level_refl_dbz": [
+     -35.0,
+     53.5
+    ]
+   },
+   "scale": [
+    5.0,
+    60.0
+   ],
+   "field_in_box": [
+    13.5,
+    51.9
+   ],
+   "cells": {
+    "edges_x": 4,
+    "edges_y": 10,
+    "cells_across": 4.26,
+    "cells_touched": [
+     4,
+     10
+    ]
+   },
+   "labels": {
+    "shown": [
+     "Greer Garson Theatre"
+    ],
+    "hidden": [],
+    "missed": []
+   },
+   "scale_bar": {
+    "km": 0.5,
+    "ground_km": 0.5,
+    "proj_km": 0.4934,
+    "edge_screen_angle_deg": 13.7
+   },
+   "qa": {
+    "canvas_px": [
+     2400,
+     1370
+    ],
+    "text_artists": 16,
+    "text_gate": "pass",
+    "saved_px": [
+     2400,
+     1273
+    ]
+   },
+   "buildings_raised": 2406,
+   "buildings_flat_not_in_2014": 94,
+   "seconds": {
+    "heightfield": 31.5,
+    "render": 10.1,
+    "total": 45.1
+   },
+   "depth_steps": 5687,
+   "path_runs": 10,
+   "path_label": true,
+   "streets": [
+    "Rancho Siringo Rd",
+    "Camino Chueco",
+    "Siringo Rd",
+    "Rodeo Rd"
+   ]
+  },
+  "tornado_buildings": {
+   "stem": "tornado_buildings",
+   "view": {
+    "look_az": 70.0,
+    "dist": 6.0,
+    "pitch": 30.0,
+    "ve": 1.0,
+    "haze": 0.04,
+    "region": [
+     -8.201669083369985,
+     -6.780949759662867,
+     -9.138252726743836,
+     -5.854878147262599
+    ],
+    "floor_m": 2019.3779037744694
+   },
+   "field": {
+    "file": "full__run-20261206-184659Z_i202610242300Z__chain__run__wrfout__wrfout_d02_2026-10-25_01_00_00.nc",
+    "valid": "7 pm MDT Sat 24 Oct 2026 (01 UTC 25 Oct)",
+    "start": "2026-10-24_23:00:00",
+    "lowest_level_refl_dbz": [
+     -35.0,
+     53.5
+    ]
+   },
+   "scale": [
+    5.0,
+    60.0
+   ],
+   "field_in_box": [
+    13.5,
+    51.9
+   ],
+   "cells": {
+    "edges_x": 4,
+    "edges_y": 10,
+    "cells_across": 4.26,
+    "cells_touched": [
+     4,
+     10
+    ]
+   },
+   "labels": {
+    "shown": [
+     "Greer Garson Theatre"
+    ],
+    "hidden": [],
+    "missed": []
+   },
+   "scale_bar": {
+    "km": 0.5,
+    "ground_km": 0.5,
+    "proj_km": 0.4934,
+    "edge_screen_angle_deg": 13.7
+   },
+   "qa": {
+    "canvas_px": [
+     2400,
+     1370
+    ],
+    "text_artists": 16,
+    "text_gate": "pass",
+    "saved_px": [
+     2400,
+     1273
+    ]
+   },
+   "buildings_raised": 2406,
+   "buildings_flat_not_in_2014": 94,
+   "seconds": {
+    "heightfield": 32.5,
+    "render": 7.9,
+    "total": 43.9
+   },
+   "depth_steps": 5687,
+   "path_runs": 10,
+   "path_label": true,
+   "streets": [
+    "Rancho Siringo Rd",
+    "Camino Chueco",
+    "Siringo Rd",
+    "Rodeo Rd"
+   ]
+  }
+ },
+ "city": {
+  "lidar_seconds": 231.9,
+  "city_buildings_nws": {
+   "stem": "city_buildings_nws",
+   "view": {
+    "look_az": 38.0,
+    "dist": 10.0,
+    "pitch": 28.0,
+    "ve": 1.0,
+    "haze": 0.05,
+    "region": [
+     -9.602679593527661,
+     -3.73687225055897,
+     -7.603996117247127,
+     -1.8057202015808316
+    ],
+    "floor_m": 1979.4303914224047
+   },
+   "field": {
+    "frame": "7 am MST, Sun 6 Dec"
+   },
+   "scale": [
+    15,
+    30
+   ],
+   "field_in_box": [
+    24.7,
+    28.4
+   ],
+   "cells": {
+    "edges_x": 17,
+    "edges_y": 17,
+    "cells_across": 17.6,
+    "cells_touched": [
+     17,
+     17
+    ]
+   },
+   "labels": {
+    "shown": [
+     "Plaza",
+     "State Capitol",
+     "Santa Fe Depot"
+    ],
+    "hidden": [],
+    "missed": []
+   },
+   "scale_bar": {
+    "km": 1.0,
+    "ground_km": 1.0,
+    "proj_km": 0.9824,
+    "edge_screen_angle_deg": 33.9
+   },
+   "qa": {
+    "canvas_px": [
+     2400,
+     1892
+    ],
+    "text_artists": 14,
+    "text_gate": "pass",
+    "saved_px": [
+     2400,
+     1800
+    ]
+   },
+   "buildings_raised": 19207,
+   "buildings_flat_not_in_2014": 519,
+   "seconds": {
+    "heightfield": 152.2,
+    "render": 15.5,
+    "total": 172.4
+   },
+   "depth_steps": 10407,
+   "roads": [
+    "Cerrillos Rd",
+    "St Michael's Dr"
+   ],
+   "streets": [
+    "Siringo Rd"
+   ]
+  },
+  "city_buildings": {
+   "stem": "city_buildings",
+   "view": {
+    "look_az": 38.0,
+    "dist": 10.0,
+    "pitch": 28.0,
+    "ve": 1.0,
+    "haze": 0.05,
+    "region": [
+     -9.602679593527661,
+     -3.73687225055897,
+     -7.603996117247127,
+     -1.8057202015808316
+    ],
+    "floor_m": 1979.4303914224047
+   },
+   "field": {
+    "frame": "7 am MST, Sun 6 Dec"
+   },
+   "scale": [
+    16.0,
+    29.0
+   ],
+   "field_in_box": [
+    24.7,
+    28.4
+   ],
+   "cells": {
+    "edges_x": 17,
+    "edges_y": 17,
+    "cells_across": 17.6,
+    "cells_touched": [
+     17,
+     17
+    ]
+   },
+   "labels": {
+    "shown": [
+     "Plaza",
+     "State Capitol",
+     "Santa Fe Depot"
+    ],
+    "hidden": [],
+    "missed": []
+   },
+   "scale_bar": {
+    "km": 1.0,
+    "ground_km": 1.0,
+    "proj_km": 0.9824,
+    "edge_screen_angle_deg": 33.9
+   },
+   "qa": {
+    "canvas_px": [
+     2400,
+     1892
+    ],
+    "text_artists": 17,
+    "text_gate": "pass",
+    "saved_px": [
+     2400,
+     1800
+    ]
+   },
+   "buildings_raised": 19207,
+   "buildings_flat_not_in_2014": 519,
+   "seconds": {
+    "heightfield": 152.0,
+    "render": 13.1,
+    "total": 169.5
+   },
+   "depth_steps": 10407,
+   "roads": [
+    "Cerrillos Rd",
+    "St Michael's Dr"
+   ],
+   "streets": [
+    "Siringo Rd"
+   ]
+  },
+  "city_buildings_storm_nws": {
+   "stem": "city_buildings_storm_nws",
+   "view": {
+    "look_az": 38.0,
+    "dist": 10.0,
+    "pitch": 28.0,
+    "ve": 1.0,
+    "haze": 0.05,
+    "region": [
+     -9.602679593527661,
+     -3.73687225055897,
+     -7.603996117247127,
+     -1.8057202015808316
+    ],
+    "floor_m": 1979.4303914224047
+   },
+   "field": {
+    "file": "full__run-20261206-184659Z_i202610242300Z__chain__run__wrfout__wrfout_d02_2026-10-25_01_00_00.nc",
+    "valid": "7 pm MDT Sat 24 Oct 2026 (01 UTC 25 Oct)",
+    "start": "2026-10-24_23:00:00",
+    "lowest_level_refl_dbz": [
+     -35.0,
+     53.5
+    ]
+   },
+   "scale": [
+    5.0,
+    60.0
+   ],
+   "field_in_box": [
+    1.6,
+    51.9
+   ],
+   "cells": {
+    "edges_x": 17,
+    "edges_y": 17,
+    "cells_across": 17.6,
+    "cells_touched": [
+     17,
+     17
+    ]
+   },
+   "labels": {
+    "shown": [
+     "Plaza",
+     "State Capitol",
+     "Santa Fe Depot"
+    ],
+    "hidden": [],
+    "missed": []
+   },
+   "scale_bar": {
+    "km": 1.0,
+    "ground_km": 1.0,
+    "proj_km": 0.9824,
+    "edge_screen_angle_deg": 33.9
+   },
+   "qa": {
+    "canvas_px": [
+     2400,
+     1892
+    ],
+    "text_artists": 17,
+    "text_gate": "pass",
+    "saved_px": [
+     2400,
+     1800
+    ]
+   },
+   "buildings_raised": 19207,
+   "buildings_flat_not_in_2014": 519,
+   "seconds": {
+    "heightfield": 152.8,
+    "render": 16.4,
+    "total": 174.4
+   },
+   "depth_steps": 10407,
+   "path_runs": 4,
+   "roads": [
+    "Cerrillos Rd",
+    "St Michael's Dr"
+   ],
+   "streets": [
+    "Siringo Rd"
+   ],
+   "path_label": true
+  },
+  "city_buildings_storm": {
+   "stem": "city_buildings_storm",
+   "view": {
+    "look_az": 38.0,
+    "dist": 10.0,
+    "pitch": 28.0,
+    "ve": 1.0,
+    "haze": 0.05,
+    "region": [
+     -9.602679593527661,
+     -3.73687225055897,
+     -7.603996117247127,
+     -1.8057202015808316
+    ],
+    "floor_m": 1979.4303914224047
+   },
+   "field": {
+    "file": "full__run-20261206-184659Z_i202610242300Z__chain__run__wrfout__wrfout_d02_2026-10-25_01_00_00.nc",
+    "valid": "7 pm MDT Sat 24 Oct 2026 (01 UTC 25 Oct)",
+    "start": "2026-10-24_23:00:00",
+    "lowest_level_refl_dbz": [
+     -35.0,
+     53.5
+    ]
+   },
+   "scale": [
+    5.0,
+    60.0
+   ],
+   "field_in_box": [
+    1.6,
+    51.9
+   ],
+   "cells": {
+    "edges_x": 17,
+    "edges_y": 17,
+    "cells_across": 17.6,
+    "cells_touched": [
+     17,
+     17
+    ]
+   },
+   "labels": {
+    "shown": [
+     "Plaza",
+     "State Capitol",
+     "Santa Fe Depot"
+    ],
+    "hidden": [],
+    "missed": []
+   },
+   "scale_bar": {
+    "km": 1.0,
+    "ground_km": 1.0,
+    "proj_km": 0.9824,
+    "edge_screen_angle_deg": 33.9
+   },
+   "qa": {
+    "canvas_px": [
+     2400,
+     1892
+    ],
+    "text_artists": 17,
+    "text_gate": "pass",
+    "saved_px": [
+     2400,
+     1800
+    ]
+   },
+   "buildings_raised": 19207,
+   "buildings_flat_not_in_2014": 519,
+   "seconds": {
+    "heightfield": 153.3,
+    "render": 14.3,
+    "total": 172.5
+   },
+   "depth_steps": 10407,
+   "path_runs": 4,
+   "roads": [
+    "Cerrillos Rd",
+    "St Michael's Dr"
+   ],
+   "streets": [
+    "Siringo Rd"
+   ],
+   "path_label": true
+  }
+ }
+}

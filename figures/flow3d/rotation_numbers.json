@@ -1,0 +1,128 @@
+{
+ "time_mdt": "7:25 pm",
+ "colors": "house",
+ "view": {
+  "look_az": 320.0,
+  "dist": 64.0,
+  "pitch": 26.0,
+  "ve": 1.0,
+  "floor_m": 1500.0,
+  "region": [
+   -21.38417266621981,
+   4.6158273337801905,
+   -26.87578085681284,
+   2.62421914318716
+  ],
+  "haze": 0.1
+ },
+ "vort_iso": 0.01,
+ "low_layer_m_agl": [
+  300.0,
+  2000.0
+ ],
+ "patch_threshold": 0.012,
+ "track": [
+  {
+   "time": "6:55 pm",
+   "cells": 83,
+   "vort_max": 0.03003809042274952,
+   "w_above": 15.67322063446045,
+   "east_of_path_start_km": -2.559601480635388,
+   "north_of_path_start_km": -13.648315853111315
+  },
+  {
+   "time": "7:00 pm",
+   "cells": 79,
+   "vort_max": 0.026672830805182457,
+   "w_above": 17.614463806152344,
+   "east_of_path_start_km": 0.055059695715585555,
+   "north_of_path_start_km": -12.366835501324426
+  },
+  {
+   "time": "7:05 pm",
+   "cells": 65,
+   "vort_max": 0.019821498543024063,
+   "w_above": 17.07393455505371,
+   "east_of_path_start_km": 1.1893018248944225,
+   "north_of_path_start_km": -12.229347672697353
+  },
+  {
+   "time": "7:10 pm",
+   "cells": 62,
+   "vort_max": 0.022016365081071854,
+   "w_above": 18.351959228515625,
+   "east_of_path_start_km": 1.8841736197662184,
+   "north_of_path_start_km": -9.640348499827214
+  },
+  {
+   "time": "7:15 pm",
+   "cells": 78,
+   "vort_max": 0.022543951869010925,
+   "w_above": 15.648775100708008,
+   "east_of_path_start_km": 2.0380197736123717,
+   "north_of_path_start_km": -7.350715194064874
+  },
+  {
+   "time": "7:20 pm",
+   "cells": 60,
+   "vort_max": 0.022990267723798752,
+   "w_above": 14.932132720947266,
+   "east_of_path_start_km": 2.6119513975439936,
+   "north_of_path_start_km": -3.8242194675691508
+  },
+  {
+   "time": "7:25 pm",
+   "cells": 87,
+   "vort_max": 0.020341068506240845,
+   "w_above": 12.657470703125,
+   "east_of_path_start_km": 2.5910701714903555,
+   "north_of_path_start_km": -0.6625336438143634
+  },
+  {
+   "time": "7:30 pm",
+   "cells": 30,
+   "vort_max": 0.018777815625071526,
+   "w_above": 12.792997360229492,
+   "east_of_path_start_km": 3.0841736197662186,
+   "north_of_path_start_km": 0.9202249768752946
+  }
+ ],
+ "track_speed_kmh_mean": 29.86666358765152,
+ "motion_used_ms": [
+  1.1623931623931631,
+  9.189933523266854
+ ],
+ "closest": {
+  "time": "7:25 pm",
+  "km": 2.6744336714102666
+ },
+ "n_streamlines": 16,
+ "places": {
+  "shown": [
+   "Santa Fe",
+   "Eldorado",
+   "Agua Fria"
+  ],
+  "hidden": [],
+  "missed": []
+ },
+ "scale_bar": {
+  "km": 5.0,
+  "ground_km": 5.0,
+  "proj_km": 4.9122,
+  "edge_screen_angle_deg": 30.8
+ },
+ "qa": {
+  "canvas_px": [
+   2400,
+   1687
+  ],
+  "text_artists": 35,
+  "text_gate": "pass",
+  "saved_px": [
+   2400,
+   1644
+  ]
+ },
+ "seconds": 27.9
+}

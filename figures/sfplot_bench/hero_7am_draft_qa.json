@@ -1,0 +1,37 @@
+{
+  "text_gate": "pass",
+  "canvas_px": [
+    1080,
+    987
+  ],
+  "text_artists": 26,
+  "auto_fix_iters": 0,
+  "fixes": [],
+  "overflow": [],
+  "legend_overflow": [],
+  "overlaps": [],
+  "saved_px": [
+    1080,
+    987
+  ],
+  "preset": "draft",
+  "figure": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/hero_7am_draft.png",
+  "meta": {
+    "scale": [
+      -5.0,
+      31.0
+    ],
+    "scale_kind": "viridis",
+    "units": "°F",
+    "when": "7 am MST, Sun 6 Dec",
+    "scale_bar_km": 5.0,
+    "has_32F": false,
+    "isolines": [
+      25.0
+    ],
+    "missed_labels": [],
+    "shown_min": -4.22,
+    "shown_max": 30.62,
+    "mode": "house"
+  }
+}

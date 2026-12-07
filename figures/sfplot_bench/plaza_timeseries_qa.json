@@ -1,0 +1,30 @@
+{
+  "text_gate": "pass",
+  "canvas_px": [
+    2400,
+    920
+  ],
+  "text_artists": 22,
+  "auto_fix_iters": 0,
+  "fixes": [],
+  "overflow": [],
+  "legend_overflow": [],
+  "overlaps": [],
+  "saved_px": [
+    2400,
+    890
+  ],
+  "preset": "doc",
+  "figure": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/plaza_timeseries.png",
+  "meta": {
+    "series": [
+      "Reference (YSU)",
+      "MYNN",
+      "MYJ",
+      "Standard land",
+      "NLCD land",
+      "HRRR 3 km"
+    ]
+  },
+  "qa_sheet": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/plaza_timeseries_qa_sheet.png"
+}

@@ -1,0 +1,13 @@
+[Unit]
+Description=Santa Fe WOOF live forecast cycle (Colab L4 with RunPod fallback)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=%i
+EnvironmentFile=%h/.config/source-coop/env
+WorkingDirectory=%h/santa_fe_woof
+ExecStart=/usr/bin/python3 %h/santa_fe_woof/ops/run_live_scheduler.py --cycle latest --hours 48 --gpu L4 --flip-latest
+TimeoutStartSec=12600
+Nice=5

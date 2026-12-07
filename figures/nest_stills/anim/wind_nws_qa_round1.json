@@ -1,0 +1,111 @@
+{
+ "foothills": {
+  "camera": "foothills",
+  "view": {
+   "look_az": 60.0,
+   "dist": 62.0,
+   "pitch": 20.0,
+   "ve": 2.0,
+   "region": [
+    -9.0,
+    14.0,
+    -8.0,
+    14.0
+   ],
+   "floor_m": 1800.0,
+   "haze": 0.12
+  },
+  "geometry": {
+   "K": 5835,
+   "Hp": 2568,
+   "Wp": 4800,
+   "texels_used": 424519,
+   "terrain_px": 5157911,
+   "seconds": 4.1
+  },
+  "layout": {
+   "shown": [
+    "Santa Fe",
+    "Santa Fe Baldy",
+    "Lake Peak",
+    "Ski Santa Fe",
+    "Tesuque"
+   ],
+   "hidden": [],
+   "missed": [],
+   "vectors": {
+    "main_runs": 130,
+    "other_runs": 133,
+    "city_runs": 4
+   },
+   "scale_bar": {
+    "km": 2.0,
+    "ground_km": 2.0,
+    "proj_km": 1.9736,
+    "edge_screen_angle_deg": 15.9
+   },
+   "text_gate": {
+    "canvas_px": [
+     2400,
+     1548
+    ],
+    "text_artists": 21
+   },
+   "north_screen_vector": [
+    -0.979,
+    -0.206
+   ]
+  },
+  "setup_s": 11.6,
+  "dt_flow_s": 8.4,
+  "px_per_km_1920": 59.39,
+  "particles": 2600,
+  "sim_s": 0.6,
+  "strip_text_gate": {
+   "canvas_px": [
+    4800,
+    432
+   ],
+   "text_artists": 10
+  },
+  "6pm_sat": {
+   "frame_output": 4,
+   "video_frame": 32,
+   "mst": "6 pm MST, Sat 5 Dec",
+   "px": [
+    2400,
+    1650
+   ],
+   "frame_s": 2.37,
+   "visible_particles": 2230,
+   "median_mph": 10.19,
+   "max_mph": 51.44
+  },
+  "1am_sun": {
+   "frame_output": 32,
+   "video_frame": 256,
+   "mst": "1 am MST, Sun 6 Dec",
+   "px": [
+    2400,
+    1650
+   ],
+   "frame_s": 1.43,
+   "visible_particles": 2148,
+   "median_mph": 9.33,
+   "max_mph": 37.66
+  },
+  "7am_sun": {
+   "frame_output": 56,
+   "video_frame": 448,
+   "mst": "7 am MST, Sun 6 Dec",
+   "px": [
+    2400,
+    1650
+   ],
+   "frame_s": 1.45,
+   "visible_particles": 2231,
+   "median_mph": 7.91,
+   "max_mph": 27.92
+  }
+ }
+}

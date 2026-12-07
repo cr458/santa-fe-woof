@@ -1,0 +1,854 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Santa Fe Quadrangle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:ital,wght@0,400;0,600;0,800;1,400;1,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, quiet and exact: a mountain forecast you read like a map
+   IDEA a 1970s 1:24,000-style topographic quadrangle: neatline, collar notes, benchmarks, revision-purple overprint
+   PICTURE the 1 km forecast field laid on real hillshade and brown contours, benchmarks at the peaks
+   COLOUR white paper, black ink, contour brown #a8551b, revision purple #9b1d84; night: blue-black sheet
+   TYPE Overpass 800 (highway-gothic lettering) for titles + Overpass for everything else
+   LAYOUT laptop: square map left, legend column right, chart and benchmarks below; phone: map, controls, readout, lists */
+:root{color-scheme:light dark;--paper:light-dark(#ffffff,#10161b);--ink:light-dark(#1b1f22,#e8e5dc);--muted:light-dark(#5b6166,#a3a9ad);--rule:light-dark(#1b1f22,#d9d5ca);--hair:light-dark(#d9dcdf,#2b343b);--brown:light-dark(#a8551b,#d08a52);--purple:light-dark(#9b1d84,#ff6fd2);--tint:light-dark(#f3f5f2,#161e24);--ref:light-dark(#8b9095,#7d858b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header{padding-top:calc(env(safe-area-inset-top,0px) + 20px);padding-bottom:14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-items:end;border-bottom:3px solid var(--rule)}
+h1{font-weight:800;font-size:clamp(32px,5vw,48px);line-height:1.02;letter-spacing:-.02em;margin:0}
+.sub{color:var(--muted);font-size:15px;margin-top:6px}
+.run{text-align:right;font-size:14px;color:var(--muted);line-height:1.45}
+.run b{color:var(--ink);font-weight:600}
+.sample{display:inline-block;margin-top:4px;color:var(--purple);font-weight:600}
+.sheet{display:grid;grid-template-columns:var(--map) minmax(300px,1fr);gap:24px;padding-block:20px;--map:min(calc(100svh - 230px),60vw,780px)}
+.mapbox{position:relative;width:var(--map);aspect-ratio:1;border:1.5px solid var(--rule);outline:5px solid var(--paper);box-shadow:0 0 0 6.5px var(--rule)}
+.mapbox canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:manipulation}
+.corner{position:absolute;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.side{display:flex;flex-direction:column;gap:16px}
+.views{display:flex;gap:0;border:1.5px solid var(--rule);width:max-content}
+.views button,.chips button{font:600 14px Overpass,sans-serif;background:var(--paper);color:var(--ink);border:0;padding:9px 14px;min-height:40px;cursor:pointer}
+.views button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.lab{font-weight:600;font-size:14px;margin:0 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:1px solid var(--hair);padding:7px 10px;min-height:38px;display:flex;align-items:center;gap:7px;font-weight:400}
+.chips button i{width:16px;height:10px;display:block;border:1px solid var(--hair)}
+.chips button[aria-pressed=true]{border-color:var(--ink);font-weight:600;box-shadow:inset 0 -3px 0 var(--purple)}
+.time{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center}
+.time output{font-weight:800;font-size:22px;letter-spacing:-.01em;white-space:nowrap}
+.play{font:600 14px Overpass,sans-serif;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);min-width:44px;min-height:40px;cursor:pointer}
+input[type=range]{width:100%;accent-color:var(--purple);height:30px}
+.ticks{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:-4px}
+.legend{display:flex;flex-direction:column;gap:4px}
+.legend .bar{height:12px;border:1px solid var(--hair)}
+.legend .tk{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.readout{border-top:1.5px solid var(--rule);padding-top:10px}
+.readout h3{margin:0;font-size:17px;font-weight:800;color:var(--purple)}
+.readout .ll{font-size:13px;color:var(--muted);margin-bottom:6px}
+.readout dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 14px;margin:0;font-size:15px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.band{border-top:3px solid var(--rule);padding-block:22px}
+.band h2{font-size:clamp(22px,2.6vw,30px);font-weight:800;letter-spacing:-.015em;line-height:1.1;margin:0 0 4px}
+.band .lede{color:var(--muted);margin:0 0 14px;font-size:15px;max-width:68ch}
+.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px}
+.fig{position:relative;min-height:360px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+select{font:600 15px Overpass,sans-serif;color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);padding:8px 10px;min-height:42px;max-width:100%}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th{font-weight:600;color:var(--muted);text-align:right;padding:6px 6px;border-bottom:1.5px solid var(--rule);font-size:13px;white-space:nowrap}
+td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--hair);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+tbody tr{cursor:pointer}
+tbody tr[aria-selected=true] td{background:var(--tint)}
+tbody tr[aria-selected=true] td:first-child{box-shadow:inset 3px 0 0 var(--purple)}
+.mk{display:inline-block;width:1.1em;color:var(--brown)}
+.scroll{overflow-x:auto}
+.prof{position:relative;height:200px}
+.prof svg{position:absolute;inset:0;width:100%;height:100%}
+.mini{position:relative;aspect-ratio:1;max-width:340px;border:1.5px solid var(--rule)}
+.mini canvas{position:absolute;inset:0;width:100%;height:100%}
+.hr{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:start}
+.find{font-size:17px;line-height:1.4;margin:0 0 10px}
+.find b{color:var(--purple)}
+.ver{position:relative;height:250px}
+.ver svg{position:absolute;inset:0;width:100%;height:100%}
+footer{border-top:3px solid var(--rule);padding-block:16px 28px;font-size:13px;color:var(--muted)}footer div{max-width:110ch}
+footer svg{display:block}
+.err{color:var(--purple);font-weight:600;padding:20px 0}
+.finder{display:grid;grid-template-columns:minmax(0,520px) auto minmax(0,1fr);gap:8px 12px;align-items:center;padding-top:14px}
+.search{position:relative}
+.search input{width:100%;font:16px Overpass,sans-serif;color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);padding:10px 12px;min-height:44px;border-radius:0;-webkit-appearance:none;appearance:none}
+.search input:focus{outline:2px solid var(--purple);outline-offset:1px}
+#sug{position:absolute;z-index:5;left:0;right:0;top:100%;margin:2px 0 0;padding:4px 0;list-style:none;background:var(--paper);border:1.5px solid var(--ink);box-shadow:0 8px 20px rgba(0,0,0,.14);max-height:340px;overflow:auto}
+#sug li{padding:8px 12px;cursor:pointer;display:block;line-height:1.3}
+#sug li span{display:block;color:var(--muted);font-size:13px}
+#sug li[aria-selected=true]{background:var(--tint);box-shadow:inset 3px 0 0 var(--purple)}
+.ghost{font:600 15px Overpass,sans-serif;color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);padding:9px 14px;min-height:44px;cursor:pointer;white-space:nowrap}
+.ghost:disabled{opacity:.6;cursor:progress}
+.saved{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;color:var(--muted)}
+.sv{display:inline-flex;border:1px solid var(--hair)}
+.sv button{font:600 14px Overpass,sans-serif;background:none;border:0;color:var(--ink);padding:6px 10px;min-height:36px;cursor:pointer}
+.sv button+button{border-left:1px solid var(--hair);color:var(--muted);padding:6px 10px}
+.note{grid-column:1/-1;margin:0;font-size:14px;color:var(--muted)}
+.gnd{margin:0 0 8px;font-size:14px;color:var(--muted)}
+.save{margin-top:10px;font:600 14px Overpass,sans-serif;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);padding:7px 12px;min-height:40px;cursor:pointer}
+.save[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.out{margin:6px 0;font-size:15px}.out a{color:var(--purple);overflow-wrap:anywhere}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:900px){.finder{grid-template-columns:minmax(0,1fr) auto}.saved{grid-column:1/-1}.sheet{grid-template-columns:minmax(0,1fr);--map:min(100%,640px)}.mapbox{width:100%;max-width:640px}.two,.hr{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}.chips button{flex:none}.side>.tm{order:-3}.side>.readout{order:-2}.side>.fl{order:-1}header{grid-template-columns:minmax(0,1fr)}.run{text-align:left}table{font-size:14px}th,td{padding:6px 4px}.hide-s{display:none}.time output{font-size:19px}.fig{min-height:400px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><h1>Santa Fe Mountains</h1><div class="sub">1 km forecast quadrangle · WOOF-ArWen run from HRRR</div></div>
+  <div class="run"><div>Run <b id="runAt">–</b></div><div>Valid <b id="validAt">–</b></div><div class="sample">Sample data, not a forecast</div></div>
+</header>
+<section class="finder" aria-label="Find a place">
+  <div class="search"><label for="q" class="vh">Find a place</label><input id="q" type="search" placeholder="Find a place or peak" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sug"><ul id="sug" role="listbox" aria-label="Matching places" hidden></ul></div>
+  <button class="ghost" id="geo">Use my location</button>
+  <p class="note" id="geoNote" role="status" hidden></p>
+  <div class="saved" id="saved"></div>
+</section>
+<section class="sheet" aria-label="Forecast map">
+  <div>
+    <div class="mapbox" id="mapbox"><canvas id="map" aria-label="Forecast map: tap for a point readout"></canvas></div>
+  </div>
+  <div class="side">
+    <div class="views" role="group" aria-label="Map extent"><button id="vRegion" aria-pressed="true">Region, 140 km</button><button id="vCrest" aria-pressed="false">Crest, 30 km</button></div>
+    <div class="fl"><p class="lab">Field</p><div class="chips" id="chips"></div></div>
+    <div class="legend" id="legend"></div>
+    <div class="tm"><div class="time"><button class="play" id="play" aria-label="Play through time">▶</button><output id="tOut">–</output></div>
+      <input type="range" id="time" min="0" max="16" value="8" aria-label="Forecast time"><div class="ticks" id="ticks"></div></div>
+    <div class="readout" id="readout"></div>
+  </div>
+</section>
+<section class="band">
+  <div class="two">
+    <div>
+      <h2 id="chartTitle">48 hours at a point</h2>
+      <p class="lede">Solid lines are this model; dashed grey is HRRR, the 3 km model it is built on. Elevation-adjusted to the point.</p>
+      <select id="ptSel" aria-label="Point for the chart"></select>
+      <div class="fig" id="chartFig" style="margin-top:12px"><svg id="chart" role="img" aria-label="48 hour point chart"></svg></div>
+    </div>
+    <div>
+      <h2>Benchmarks</h2>
+      <p class="lede">At the selected time, and over the whole run. Tap a row to chart it.</p>
+      <div class="scroll"><table id="pts"><thead><tr><th>Place</th><th class="hide-s">Elev ft</th><th>Temp</th><th>+12 h</th><th>Snow 48 h</th><th>Gust max</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+</section>
+<section class="band">
+  <h2 id="bcTitle">Backcountry</h2>
+  <p class="lede" id="bcLede"></p>
+  <div class="prof"><svg id="prof" role="img" aria-label="Peaks with the snow level"></svg></div>
+  <div class="scroll" style="margin-top:10px"><table id="bc"><thead><tr><th>Peak</th><th class="hide-s">Elev ft</th><th>New snow</th><th>Max gust</th><th>Coldest chill</th><th>Lowest snow level</th></tr></thead><tbody></tbody></table></div>
+</section>
+<section class="band">
+  <div class="hr">
+    <div>
+      <h2>Against HRRR</h2>
+      <div class="views" role="group" aria-label="Difference field" style="margin:8px 0 10px"><button id="dSnow" aria-pressed="true">Snow</button><button id="dTemp" aria-pressed="false">Temperature</button></div>
+      <div class="mini"><canvas id="mini" aria-label="WOOF minus HRRR map"></canvas></div>
+      <div class="legend" id="dLegend" style="margin-top:8px;max-width:340px"></div>
+    </div>
+    <div>
+      <p class="find" id="dFind"></p>
+      <div class="fig" style="min-height:300px"><svg id="dumb" role="img" aria-label="New snow by place, this model and HRRR"></svg></div>
+    </div>
+  </div>
+</section>
+<section class="band">
+  <h2>Is it any good?</h2>
+  <p class="lede" id="verLede"></p>
+  <div class="ver"><svg id="ver" role="img" aria-label="Temperature error by station"></svg></div>
+</section>
+<footer>
+  <div>Terrain: Terrarium elevation tiles (USGS 3DEP and other public sources). Forecast cells are 1 km; the map interpolates between cell centres. Contours every <span id="cInt">400</span> ft. This is an experimental community forecast; for official forecasts and warnings use the National Weather Service in Albuquerque. Sample data, not a forecast.</div>
+</footer>
+</div>
+<script>
+/* sfwx common: loads the data contract (web/DATA_CONTRACT.md), samples it, colours it.
+   Inlined into every template by scripts/build_templates.py. */
+const SFWX = (() => {
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const RAMPS = {
+    temp: ['#1d4e89', '#5f97c9', '#c4dcf0', '#f6f3ee', '#f2c29e', '#e08a5a', '#b34a20'].map(hex),
+    blues: ['#deebf7', '#c6dbef', '#9ecae1', '#6baed6', '#4292c6', '#2171b5', '#08519c', '#08306b'].map(hex),
+    viridis: ['#440154', '#482878', '#3e4989', '#31688e', '#26828e', '#1f9e89', '#35b779', '#6ece58', '#b5de2b', '#fde725'].map(hex),
+  };
+  const lerp = (stops, x) => {
+    x = Math.max(0, Math.min(1, x));
+    const n = stops.length - 1, i = Math.min(n - 1, Math.floor(x * n)), f = x * n - i, a = stops[i], b = stops[i + 1];
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+  };
+  // how each field is coloured: diverging fields are centred exactly on `center` with symmetric limits
+  const SCALE = {
+    t2: { kind: 'div', center: 32, half: 36, ticks: [-4, 14, 32, 50, 68] },
+    wchill: { kind: 'div', center: 32, half: 48, ticks: [-16, 8, 32, 56, 80] },
+    dt2: { kind: 'div', center: 0, half: 8, ticks: [-8, -4, 0, 4, 8] },
+    dsnow: { kind: 'div', center: 0, half: 6, ticks: [-6, -3, 0, 3, 6] },
+    snow: { kind: 'step', ramp: 'blues', breaks: [0.1, 1, 2, 4, 6, 8, 12, 18] },
+    precip: { kind: 'step', ramp: 'blues', breaks: [0.01, 0.05, 0.1, 0.25, 0.5, 0.75, 1, 1.5] },
+    wspd: { kind: 'seq', ramp: 'viridis', lo: 0, hi: 60, ticks: [0, 20, 40, 60] },
+    gust: { kind: 'seq', ramp: 'viridis', lo: 0, hi: 60, ticks: [0, 20, 40, 60] },
+    snowlvl: { kind: 'seq', ramp: 'viridis', lo: 6000, hi: 10000, ticks: [6000, 8000, 10000] },
+    rh: { kind: 'seq', ramp: 'viridis', lo: 20, hi: 100, ticks: [20, 60, 100] },
+  };
+  function color(field, v) {
+    const s = SCALE[field];
+    if (!s || !Number.isFinite(v)) return null;
+    if (s.kind === 'div') return lerp(RAMPS.temp, (v - s.center + s.half) / (2 * s.half));
+    if (s.kind === 'seq') return lerp(RAMPS[s.ramp], (v - s.lo) / (s.hi - s.lo));
+    let i = -1;
+    for (let k = 0; k < s.breaks.length; k++) if (v >= s.breaks[k]) i = k;
+    return i < 0 ? null : RAMPS[s.ramp][i];
+  }
+  const css = c => c ? `rgb(${c.map(Math.round).join(',')})` : 'transparent';
+
+  async function decode(url, meta, nx) {
+    const blob = await (await fetch(url)).blob();
+    const bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const c = document.createElement('canvas');
+    c.width = bmp.width; c.height = bmp.height;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(bmp, 0, 0);
+    const d = ctx.getImageData(0, 0, bmp.width, bmp.height).data, nf = bmp.height / nx, frames = [];
+    let sum = 0;
+    for (let f = 0; f < nf; f++) {
+      const a = new Float32Array(nx * nx);
+      for (let i = 0; i < nx * nx; i++) {
+        const b = d[(f * nx * nx + i) * 4];
+        if (f === 0) sum += b;
+        a[i] = b === meta.missing ? NaN : meta.offset + meta.scale * b;
+      }
+      frames.push(a);
+    }
+    if (meta.frame0_sum !== undefined && sum !== meta.frame0_sum) console.warn('decode checksum mismatch', url, sum, meta.frame0_sum);
+    return frames;
+  }
+  async function decodeRGB16(url) {   // real-ground DEM: feet = R*256 + G
+    const blob = await (await fetch(url)).blob();
+    const bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const c = document.createElement('canvas');
+    c.width = bmp.width; c.height = bmp.height;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(bmp, 0, 0);
+    const d = ctx.getImageData(0, 0, bmp.width, bmp.height).data, a = new Float32Array(bmp.width * bmp.height);
+    for (let i = 0; i < a.length; i++) a[i] = d[i * 4] * 256 + d[i * 4 + 1];
+    return { w: bmp.width, h: bmp.height, arr: a };
+  }
+  async function image(url) {
+    const blob = await (await fetch(url)).blob();
+    return createImageBitmap(blob);
+  }
+  async function load(base = 'data/') {
+    const m = await (await fetch(base + 'manifest.json')).json();
+    const [pj, ver] = await Promise.all([fetch(base + m.points).then(r => r.json()), fetch(base + m.verify).then(r => r.json())]);
+    const nx = m.grid.nx, fields = {};
+    await Promise.all(Object.entries(m.fields).map(async ([k, f]) => { fields[k] = await decode(base + f.file, f, nx); }));
+    const elev = (await decode(base + m.elev.file, m.elev, nx))[0];
+    const maps = {};
+    await Promise.all(Object.entries(m.basemaps).map(async ([k, b]) => {
+      const [hill, cont] = await Promise.all([image(base + b.hillshade), image(base + b.contours)]);
+      maps[k] = { ...b, hill, cont };
+    }));
+    let places = [];
+    const dems = {};
+    try {
+      if (m.places) places = (await fetch(base + m.places).then(r => r.json())).places || [];
+      if (m.dem) await Promise.all(['region', 'crest'].map(async k => { if (m.dem[k]) dems[k] = { ...m.dem[k], ...(await decodeRGB16(base + m.dem[k].file)) }; }));
+    } catch (e) { console.warn('optional data missing', e); }
+    return { m, pts: pj.points, ver, fields, elev, maps, places, dems };
+  }
+
+  // grid sampling (cell centres, row 0 = north)
+  function toGrid(D, lat, lon) {
+    const g = D.m.grid;
+    return [(lon - g.lon0) / g.dlon - 0.5, (g.lat1 - lat) / g.dlat - 0.5];
+  }
+  function bilinear(a, nx, gx, gy) {
+    if (gx < -0.5 || gy < -0.5 || gx > nx - 0.5 || gy > nx - 0.5) return NaN;
+    gx = Math.max(0, Math.min(nx - 1.0001, gx)); gy = Math.max(0, Math.min(nx - 1.0001, gy));
+    const x = Math.floor(gx), y = Math.floor(gy), fx = gx - x, fy = gy - y, i = y * nx + x;
+    return a[i] * (1 - fx) * (1 - fy) + a[i + 1] * fx * (1 - fy) + a[i + nx] * (1 - fx) * fy + a[i + nx + 1] * fx * fy;
+  }
+  function nearest(a, nx, gx, gy) {
+    const x = Math.round(gx), y = Math.round(gy);
+    return x < 0 || y < 0 || x >= nx || y >= nx ? NaN : a[y * nx + x];
+  }
+  function sample(D, field, frame, lat, lon) {
+    const [gx, gy] = toGrid(D, lat, lon), nx = D.m.grid.nx;
+    const arr = field === 'elev' ? D.elev : D.fields[field][frame];
+    return (D.m.fields[field] && D.m.fields[field].interp === 'nearest' ? nearest : bilinear)(arr, nx, gx, gy);
+  }
+  function inGrid(D, lat, lon) {
+    const g = D.m.grid;
+    return Number.isFinite(lat) && Number.isFinite(lon) && lat >= g.lat0 && lat <= g.lat1 && lon >= g.lon0 && lon <= g.lon1;
+  }
+  function realGround(D, lat, lon) {   // finest DEM that covers the spot, feet
+    for (const k of ['crest', 'region']) {
+      const d = D.dems && D.dems[k];
+      if (!d) continue;
+      const [x0, y0, x1, y1] = d.bbox;
+      if (lon < x0 || lon > x1 || lat < y0 || lat > y1) continue;
+      return bilinear(d.arr, d.w, (lon - x0) / (x1 - x0) * d.w - 0.5, (y1 - lat) / (y1 - y0) * d.h - 0.5);
+    }
+    return NaN;
+  }
+  function readout(D, frame, lat, lon) {
+    const o = { lat, lon, elev: sample(D, 'elev', 0, lat, lon) };
+    for (const k of Object.keys(D.m.fields)) o[k] = sample(D, k, frame, lat, lon);
+    return o;
+  }
+
+  // a view is a square lat/lon box drawn on a square canvas (cells are square in km)
+  function view(D, name) {
+    const b = D.maps[name];
+    const [lon0, lat0, lon1, lat1] = b.bbox;
+    return { name, lon0, lat0, lon1, lat1, map: b, km: name === 'crest' ? 30 : 140 };
+  }
+  const px2ll = (v, x, y, W, H) => [v.lat1 - (y / H) * (v.lat1 - v.lat0), v.lon0 + (x / W) * (v.lon1 - v.lon0)];
+  const ll2px = (v, lat, lon, W, H) => [(lon - v.lon0) / (v.lon1 - v.lon0) * W, (v.lat1 - lat) / (v.lat1 - v.lat0) * H];
+
+  // field raster for a view, interpolated in value space then coloured
+  function fieldCanvas(D, field, frame, v, res = 280, alphaFn = () => 255) {
+    const c = document.createElement('canvas');
+    c.width = c.height = res;
+    const ctx = c.getContext('2d'), img = ctx.createImageData(res, res), nx = D.m.grid.nx, arr = D.fields[field][frame];
+    const g = D.m.grid;
+    for (let y = 0; y < res; y++) {
+      const lat = v.lat1 - (y + 0.5) / res * (v.lat1 - v.lat0), gy = (g.lat1 - lat) / g.dlat - 0.5;
+      for (let x = 0; x < res; x++) {
+        const lon = v.lon0 + (x + 0.5) / res * (v.lon1 - v.lon0), gx = (lon - g.lon0) / g.dlon - 0.5;
+        const val = bilinear(arr, nx, gx, gy), col = color(field, val), i = (y * res + x) * 4;
+        if (!col) { img.data[i + 3] = 0; continue; }
+        img.data[i] = col[0]; img.data[i + 1] = col[1]; img.data[i + 2] = col[2]; img.data[i + 3] = alphaFn(val);
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return c;
+  }
+  // contour alpha image tinted to one colour (cached)
+  const tintCache = new Map();
+  function tinted(bmp, rgb, key) {
+    const k = key + rgb.join(',');
+    if (tintCache.has(k)) return tintCache.get(k);
+    const c = document.createElement('canvas');
+    c.width = bmp.width; c.height = bmp.height;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(bmp, 0, 0);
+    const im = ctx.getImageData(0, 0, c.width, c.height), d = im.data;
+    for (let i = 0; i < d.length; i += 4) { const a = d[i]; d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; d[i + 3] = a; }
+    ctx.putImageData(im, 0, 0);
+    tintCache.set(k, c);
+    return c;
+  }
+  function sizeCanvas(cv) {
+    const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = Math.max(1, Math.round(r.width)), H = Math.max(1, Math.round(r.height));
+    if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, W, H };
+  }
+
+  // time and units
+  function when(D, h, style = 'short') {
+    const t = Date.parse(D.m.init) + (h + D.m.tz.offset_hours) * 3600e3, d = new Date(t);
+    const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()], hr = d.getUTCHours();
+    const h12 = hr % 12 === 0 ? 12 : hr % 12, ap = hr < 12 ? 'am' : 'pm';
+    if (style === 'hour') return `${h12}${ap[0]}`;
+    if (style === 'day') return day;
+    if (style === 'long') return `${day} ${h12}:00 ${ap} ${D.m.tz.name}`;
+    if (style === 'date') return `${day} ${d.getUTCDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]} ${h12}:00 ${ap} ${D.m.tz.name}`;
+    return `${day} ${h12}${ap}`;
+  }
+  const r0 = v => Number.isFinite(v) ? Math.round(v) : null;
+  const fmt = {
+    t: v => Number.isFinite(v) ? `${Math.round(v)}°` : '–',
+    mph: v => Number.isFinite(v) ? `${Math.round(v)}` : '–',
+    in: v => !Number.isFinite(v) ? '–' : v < 0.05 ? '0' : v < 10 ? v.toFixed(1) : `${Math.round(v)}`,
+    ft: v => Number.isFinite(v) ? Math.round(v).toLocaleString('en-US') : '–',
+    dir: d => Number.isFinite(d) ? ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][Math.round(((d % 360) + 360) % 360 / 22.5) % 16] : '–',
+    signed: (v, d = 1) => Number.isFinite(v) ? `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toFixed(d)}` : '–',
+  };
+  // per-point summaries used by the backcountry strip and boards
+  function summary(p, h0 = 0, h1 = 48) {
+    const s = p.series, rng = s.t.slice(h0, h1 + 1);
+    const sl = s.snowlvl.slice(h0, h1 + 1), g = s.gust.slice(h0, h1 + 1), wc = s.wchill.slice(h0, h1 + 1);
+    return {
+      tmin: Math.min(...rng), tmax: Math.max(...rng), gustMax: Math.max(...g), gustAt: h0 + g.indexOf(Math.max(...g)),
+      snow: s.snow_acc[h1] - s.snow_acc[h0], snowlvlMin: Math.min(...sl), chillMin: Math.min(...wc),
+      hrrrSnow: s.hrrr_snow_acc[h1] - s.hrrr_snow_acc[h0],
+    };
+  }
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const FIELDS = ['t2', 'snow', 'gust', 'wspd', 'precip', 'snowlvl', 'wchill', 'rh', 'dt2', 'dsnow'];
+  const NAMES = { plaza: 'Santa Fe Plaza', skibase: 'Ski base', deception: 'Deception Pk', lake: 'Lake Pk', baldy: 'Santa Fe Baldy',
+    tesuque: 'Tesuque Pk', snotel922: 'SNOTEL 922', truchas: 'Truchas Pk', losalamos: 'Los Alamos', vallegrande: 'Valle Grande',
+    pecos: 'Pecos', espanola: 'Española' };
+  const name = p => NAMES[p.id] || p.name;
+  // resolve a CSS colour (custom properties, light-dark()) to [r,g,b]
+  function cssColor(v) {
+    const s = document.createElement('span');
+    s.style.color = v; s.style.display = 'none';
+    document.body.appendChild(s);
+    const c = getComputedStyle(s).color; s.remove();
+    const m = (c.match(/[\d.]+/g) || [0, 0, 0]).map(Number);
+    return c.startsWith('color(') ? m.slice(0, 3).map(x => x * 255) : m.slice(0, 3);
+  }
+  const SHORT = { t2: 'Temp', snow: 'New snow', gust: 'Gust', wspd: 'Wind', precip: 'Water', snowlvl: 'Snow level', wchill: 'Wind chill', rh: 'Humidity', dt2: 'Temp vs HRRR', dsnow: 'Snow vs HRRR' };
+  function fmtField(k, v) {
+    if (!Number.isFinite(v)) return '–';
+    if (k === 't2' || k === 'wchill') return `${Math.round(v)}°F`;
+    if (k === 'wspd' || k === 'gust') return `${Math.round(v)} mph`;
+    if (k === 'snow') return `${fmt.in(v)} in`;
+    if (k === 'precip') return `${v.toFixed(2)} in`;
+    if (k === 'snowlvl') return `${fmt.ft(Math.round(v / 50) * 50)} ft`;
+    if (k === 'rh') return `${Math.round(v)}%`;
+    if (k === 'dt2') return `${fmt.signed(v)}°F`;
+    if (k === 'dsnow') return `${fmt.signed(v)} in`;
+    return String(v);
+  }
+  return { inGrid, realGround, NAMES, name, cssColor, SHORT, fmtField, RAMPS, SCALE, color, css, load, sample, readout, view, px2ll, ll2px, fieldCanvas, tinted, sizeCanvas, when, fmt, summary, esc, toGrid, FIELDS, lerp, r0 };
+})();
+
+/* 48 h point chart: temperature, wind/gust, snow. Drawn at real pixel size into an <svg>. */
+function meteogram(svg, D, p, hSel, o) {
+  const W = svg.clientWidth, H = svg.clientHeight;
+  if (!W || !H) return;
+  const s = p.series, n = s.t.length - 1, F = o.font || 'inherit', fs = o.fs || 13;
+  const L = o.left ?? 44, R = o.right ?? 12, gap = 18;
+  const head = fs + 10, avail = H - 3 * head - 2 * gap - 26;
+  const hT = avail * 0.42, hW = avail * 0.28, hS = avail * 0.30;
+  const y0T = head, y0W = y0T + hT + gap + head, y0S = y0W + hW + gap + head, yAx = y0S + hS + 4;
+  const X = h => L + (h / n) * (W - L - R);
+  const out = [];
+  const txt = (x, y, t, a = 'start', c = o.ink, w = 400, size = fs) =>
+    out.push(`<text x="${x}" y="${y}" text-anchor="${a}" fill="${c}" font-family="${F}" font-size="${size}" font-weight="${w}">${SFWX.esc(t)}</text>`);
+  const line = (pts, c, w, dash = '') => out.push(`<polyline fill="none" stroke="${c}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ''} stroke-linejoin="round" points="${pts.map(q => q.map(v => v.toFixed(1)).join(',')).join(' ')}"/>`);
+  const nice = (lo, hi, step) => [Math.floor(lo / step) * step, Math.ceil(hi / step) * step];
+  // day bands and x axis
+  for (let h = 0; h <= n; h++) {
+    const lab = SFWX.when(D, h, 'hour');
+    if (lab === '12a') { out.push(`<line x1="${X(h)}" x2="${X(h)}" y1="${y0T}" y2="${yAx}" stroke="${o.grid}" stroke-width="1"/>`); }
+    const every = W < 520 ? 12 : 6;
+    if ((h % every) === 0) txt(X(h), yAx + 15, h === 0 || lab === '12a' || lab === '5a' && h === 0 ? `${SFWX.when(D, h, 'day')} ${lab}` : lab, h === 0 ? 'start' : h === n ? 'end' : 'middle', o.muted, 400, fs - 1);
+  }
+  // temperature panel
+  const tv = s.t.concat(s.td, s.hrrr_t);
+  let [tlo, thi] = nice(Math.min(...tv), Math.max(...tv), 10);
+  const YT = v => y0T + hT - (v - tlo) / (thi - tlo) * hT;
+  for (let v = tlo; v <= thi; v += 10) { out.push(`<line x1="${L}" x2="${W - R}" y1="${YT(v)}" y2="${YT(v)}" stroke="${o.grid}" stroke-width="${v === 32 ? 0 : 1}"/>`); txt(L - 6, YT(v) + 4, `${v}°`, 'end', o.muted, 400, fs - 1); }
+  if (tlo < 32 && thi > 32) { out.push(`<line x1="${L}" x2="${W - R}" y1="${YT(32)}" y2="${YT(32)}" stroke="${o.freeze || o.muted}" stroke-width="1.2" stroke-dasharray="5 3"/>`); }
+  line(s.hrrr_t.map((v, h) => [X(h), YT(v)]), o.ref || o.muted, 1.4, '4 3');
+  line(s.td.map((v, h) => [X(h), YT(v)]), o.dew || o.muted, 1.2);
+  line(s.t.map((v, h) => [X(h), YT(v)]), o.temp || o.ink, 2.6);
+  const iT = s.t.indexOf(Math.min(...s.t));
+  txt(0, y0T - 8, `Temperature °F`, 'start', o.ink, 600);
+  txt(W - R, y0T - 8, o.legendT || 'dew point thin · HRRR dashed', 'end', o.muted, 400, fs - 1);
+  out.push(`<circle cx="${X(iT)}" cy="${YT(s.t[iT])}" r="3" fill="${o.temp || o.ink}"/>`); txt(X(iT), YT(s.t[iT]) + 16, `${Math.round(s.t[iT])}°`, 'middle', o.ink, 600);
+  // wind panel
+  const wv = s.gust.concat(s.hrrr_gust);
+  const [wlo, whi] = nice(0, Math.max(20, ...wv), 20);
+  const YW = v => y0W + hW - (v - wlo) / (whi - wlo) * hW;
+  for (let v = wlo; v <= whi; v += 20) { out.push(`<line x1="${L}" x2="${W - R}" y1="${YW(v)}" y2="${YW(v)}" stroke="${o.grid}"/>`); txt(L - 6, YW(v) + 4, `${v}`, 'end', o.muted, 400, fs - 1); }
+  out.push(`<polygon fill="${o.gustFill || 'none'}" stroke="none" points="${s.gust.map((v, h) => `${X(h)},${YW(v)}`).join(' ')} ${X(n)},${YW(0)} ${X(0)},${YW(0)}"/>`);
+  line(s.gust.map((v, h) => [X(h), YW(v)]), o.gust || o.muted, 1.2);
+  line(s.wspd.map((v, h) => [X(h), YW(v)]), o.wind || o.ink, 2.2);
+  const iG = s.gust.indexOf(Math.max(...s.gust));
+  txt(0, y0W - 8, 'Wind and gust, mph', 'start', o.ink, 600);
+  txt(Math.min(W - R - 30, X(iG)), YW(s.gust[iG]) - 5, `g${Math.round(s.gust[iG])}`, 'middle', o.ink, 600);
+  if (o.barbs) for (let h = 3; h < n; h += W < 520 ? 6 : 3) out.push(barb(X(h), y0W + hW - 10, s.wspd[h] * 0.869, s.wdir[h], o.ink, 13));
+  else for (let h = 3; h < n; h += W < 520 ? 6 : 3) { const a = s.wdir[h] + 180; out.push(`<g transform="translate(${X(h)},${y0W + hW - 9}) rotate(${a})"><path d="M0,-6 L0,6 M-3,2 L0,6 L3,2" stroke="${o.muted}" stroke-width="1.3" fill="none"/></g>`); }
+  // snow panel: accumulated new snow, WOOF filled, HRRR dashed
+  const sv = s.snow_acc.concat(s.hrrr_snow_acc);
+  const smax = Math.max(1, ...sv), sstep = smax > 12 ? 6 : smax > 4 ? 2 : 0.5;
+  const [slo, shi] = nice(0, smax, sstep);
+  const YS = v => y0S + hS - (v - slo) / (shi - slo) * hS;
+  for (let v = slo; v <= shi + 1e-6; v += sstep) { out.push(`<line x1="${L}" x2="${W - R}" y1="${YS(v)}" y2="${YS(v)}" stroke="${o.grid}"/>`); txt(L - 6, YS(v) + 4, `${+v.toFixed(1)}`, 'end', o.muted, 400, fs - 1); }
+  out.push(`<polygon fill="${o.snow}" ${o.snowPattern ? `style="fill:url(#${o.snowPattern})"` : ''} points="${s.snow_acc.map((v, h) => `${X(h)},${YS(v)}`).join(' ')} ${X(n)},${YS(0)} ${X(0)},${YS(0)}"/>`);
+  line(s.snow_acc.map((v, h) => [X(h), YS(v)]), o.snowLine || o.ink, 1.8);
+  line(s.hrrr_snow_acc.map((v, h) => [X(h), YS(v)]), o.ref || o.muted, 1.4, '4 3');
+  txt(0, y0S - 8, 'New snow since run start, in', 'start', o.ink, 600);
+  txt(X(n) - 2, YS(s.snow_acc[n]) - 6, `${SFWX.fmt.in(s.snow_acc[n])}″`, 'end', o.ink, 700);
+  // selected time
+  if (hSel !== null && hSel !== undefined) out.push(`<line x1="${X(hSel)}" x2="${X(hSel)}" y1="${y0T}" y2="${yAx}" stroke="${o.cursor || o.ink}" stroke-width="1.5"/>`);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = (o.defs || '') + out.join('');
+}
+/* standard station-model wind barb: speed in knots, staff points into the wind */
+function barb(x, y, kt, dirFrom, ink, len = 26) {
+  let k = Math.round(kt / 5) * 5;
+  if (k < 3) return `<circle cx="${x}" cy="${y}" r="${len * 0.18}" fill="none" stroke="${ink}" stroke-width="1.2"/>`;
+  const parts = [`M0,0 L0,${-len}`];
+  let pos = -len, step = len * 0.16, fl = len * 0.42;
+  while (k >= 50) { parts.push(`M0,${pos} L${fl},${pos + step * 0.6} L0,${pos + step * 1.2} Z`); pos += step * 1.5; k -= 50; }
+  while (k >= 10) { parts.push(`M0,${pos} L${fl},${pos - step * 0.8}`); pos += step; k -= 10; }
+  if (k >= 5) { if (pos === -len) pos += step; parts.push(`M0,${pos} L${fl * 0.55},${pos - step * 0.45}`); }
+  return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${dirFrom})"><path d="${parts.join(' ')}" stroke="${ink}" stroke-width="1.3" fill="${ink}" stroke-linejoin="round"/></g>`;
+}
+
+{
+const $ = id => document.getElementById(id);
+const S = { field: 't2', frame: 8, view: 'region', pt: 'deception', probe: null, place: null, outside: null, dfield: 'dsnow', timer: null };
+const LAPSE = 3.566 / 1000;   // °F per ft, 6.5 K/km
+const windChill = (t, v) => t <= 50 && v >= 3 ? Math.min(t, 35.74 + 0.6215 * t - 35.75 * v ** 0.16 + 0.4275 * t * v ** 0.16) : t;
+const STORE = 'sfwx.saved.v1';
+let memSaved = [];
+function loadSaved() {
+  try { const v = JSON.parse(localStorage.getItem(STORE) || '[]'); if (Array.isArray(v)) return v.filter(x => x && typeof x.name === 'string' && Number.isFinite(x.lat) && Number.isFinite(x.lon)).slice(0, 12); } catch (e) { /* storage blocked: keep this visit only */ }
+  return memSaved;
+}
+function writeSaved(a) { memSaved = a; try { localStorage.setItem(STORE, JSON.stringify(a)); } catch (e) { /* not persisted */ } }
+const sameSpot = (a, b) => Math.abs(a.lat - b.lat) < 1e-4 && Math.abs(a.lon - b.lon) < 1e-4;
+function slugOf(id) { const pl = D.places.find(x => x.point === id); return pl ? pl.slug : ''; }
+function setHash(slug) {
+  try { history.replaceState(null, '', slug ? `#${slug}` : location.pathname + location.search); }
+  catch (e) { try { if (slug) location.hash = slug; } catch (_) { /* no URL access */ } }
+}
+function current() {
+  if (S.outside) return null;
+  if (S.probe) return S.place ? { name: S.place.name, lat: S.place.lat, lon: S.place.lon, slug: S.place.slug || '' } : { name: `${S.probe[0].toFixed(3)}, ${S.probe[1].toFixed(3)}`, lat: S.probe[0], lon: S.probe[1], slug: '' };
+  const p = D.pts.find(q => q.id === S.pt); return { name: SFWX.name(p), lat: p.lat, lon: p.lon, slug: slugOf(p.id) };
+}
+function drawSaved() {
+  const a = loadSaved();
+  $('saved').innerHTML = a.length ? `<span>Saved</span>${a.map((x, i) => `<span class="sv"><button data-i="${i}">${SFWX.esc(x.name)}</button><button data-x="${i}" aria-label="Remove ${SFWX.esc(x.name)}">×</button></span>`).join('')}` : `<span>Save a place from its readout to keep it here.</span>`;
+}
+let D;
+const CLUSTER = new Set(['deception', 'lake', 'tesuque', 'snotel922', 'skibase']);
+const OFF = { // crest-view label offsets [dx, dy, anchor]
+  lake: [9, -9, 'start'], deception: [9, 14, 'start'], baldy: [9, 4, 'start'], tesuque: [-9, 2, 'end'], snotel922: [-9, 16, 'end'], skibase: [-9, -7, 'end'] };
+const ROFF = { plaza: [8, 4, 'start'], losalamos: [8, 4, 'start'], espanola: [8, 4, 'start'], pecos: [8, 4, 'start'], vallegrande: [0, 18, 'center'], truchas: [8, 4, 'start'], baldy: [9, -3, 'start'], skibase: [9, 13, 'start'] };
+function col(v) { return SFWX.cssColor(v); }
+function rgb(a, al = 1) { return `rgba(${a.map(Math.round).join(',')},${al})`; }
+function swatch(k) {
+  const s = SFWX.SCALE[k];
+  if (s.kind === 'step') return `linear-gradient(90deg,${SFWX.RAMPS[s.ramp].slice(1, 6).map(c => SFWX.css(c)).join(',')})`;
+  const st = s.kind === 'div' ? SFWX.RAMPS.temp : SFWX.RAMPS[s.ramp];
+  return `linear-gradient(90deg,${st.map(c => SFWX.css(c)).join(',')})`;
+}
+function legend(el, k) {
+  const s = SFWX.SCALE[k], u = D.m.fields[k].units;
+  let ticks;
+  if (s.kind === 'step') ticks = s.breaks.filter((_, i) => i % 2 === 0).map(String);
+  else ticks = s.ticks.map(v => k === 'snowlvl' ? `${v / 1000}k` : String(v));
+  const bar = s.kind === 'step' ? `linear-gradient(90deg,${s.breaks.map((b, i) => `${SFWX.css(SFWX.RAMPS.blues[i])} ${i / s.breaks.length * 100}% ${(i + 1) / s.breaks.length * 100}%`).join(',')})` : swatch(k);
+  const mid = s.kind === 'div' ? `<div class="tk"><span></span><span>${k === 'dt2' || k === 'dsnow' ? 'no difference' : 'freezing'}</span><span></span></div>` : '';
+  el.innerHTML = `<div class="lab" style="margin:0">${SFWX.esc(D.m.fields[k].label)}, ${SFWX.esc(u)}</div><div class="bar" style="background:${bar}"></div><div class="tk">${ticks.map(t => `<span>${SFWX.esc(t)}</span>`).join('')}</div>${mid}`;
+}
+function drawMap() {
+  const cv = $('map'), { ctx, W, H } = SFWX.sizeCanvas(cv), v = SFWX.view(D, S.view);
+  const paper = col('var(--paper)'), ink = col('var(--ink)'), brown = col('var(--brown)'), purple = col('var(--purple)');
+  const dark = paper[0] < 80;
+  ctx.fillStyle = rgb(paper); ctx.fillRect(0, 0, W, H);
+  ctx.imageSmoothingEnabled = true;
+  if (dark) { ctx.globalAlpha = 0.28; ctx.globalCompositeOperation = 'screen'; ctx.drawImage(v.map.hill, 0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
+  const fc = SFWX.fieldCanvas(D, S.field, S.frame, v, Math.min(300, Math.round(W)), () => 255);
+  ctx.globalAlpha = dark ? 0.9 : 0.8; ctx.drawImage(fc, 0, 0, W, H);
+  ctx.globalAlpha = dark ? 0.5 : 0.62; ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(v.map.hill, 0, 0, W, H);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = S.view === 'crest' ? 0.45 : 0.6; ctx.drawImage(SFWX.tinted(v.map.cont, brown, S.view), 0, 0, W, H); ctx.globalAlpha = 1;
+  // points
+  ctx.font = `600 13px Overpass, sans-serif`; ctx.textBaseline = 'alphabetic';
+  const label = (t, x, y, a) => { const w = ctx.measureText(t).width, l = a === 'start' ? x : a === 'end' ? x - w : x - w / 2; if (l < 4) { x += 4 - l; } else if (l + w > W - 4) { x -= l + w - W + 4; } ctx.textAlign = a; ctx.lineWidth = 3.5; ctx.strokeStyle = rgb(paper, .92); ctx.strokeText(t, x, y); ctx.fillStyle = rgb(ink); ctx.fillText(t, x, y); };
+  for (const p of D.pts) {
+    const [x, y] = SFWX.ll2px(v, p.lat, p.lon, W, H);
+    if (x < -5 || y < -5 || x > W + 5 || y > H + 5) continue;
+    if (S.view === 'region' && CLUSTER.has(p.id) && p.id !== 'skibase') continue;
+    const sel = p.id === S.pt || (S.view === 'region' && p.id === 'skibase' && CLUSTER.has(S.pt));
+    ctx.strokeStyle = rgb(ink); ctx.fillStyle = sel ? rgb(purple) : rgb(paper); ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    if (p.kind === 'peak') { ctx.moveTo(x, y - 6); ctx.lineTo(x + 5.5, y + 4); ctx.lineTo(x - 5.5, y + 4); ctx.closePath(); }
+    else if (p.kind === 'snotel') ctx.rect(x - 4, y - 4, 8, 8);
+    else if (p.kind === 'valley') { ctx.moveTo(x, y - 5); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 5, y); ctx.closePath(); }
+    else ctx.arc(x, y, 4.2, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    if (p.kind === 'peak') { ctx.fillStyle = rgb(ink); ctx.beginPath(); ctx.arc(x, y + 0.5, 1.2, 0, 7); ctx.fill(); }
+    if (S.view === 'crest') {
+      const o = OFF[p.id]; if (!o) { label(SFWX.name(p), x + 9, y + 4, 'start'); continue; }
+      label(`${SFWX.name(p)}${p.kind === 'peak' ? ' ' + SFWX.fmt.ft(p.elev_ft) : ''}`, x + o[0], y + o[1], o[2]);
+    } else {
+      if (CLUSTER.has(p.id) && p.id !== 'skibase') continue;
+      const o = ROFF[p.id]; const t = p.id === 'skibase' ? 'Ski basin' : SFWX.name(p);
+      label(t, x + o[0], y + o[1], o[2]);
+    }
+  }
+  if (S.view === 'region') { // crest box outline
+    const c = D.maps.crest.bbox, [x0, y0] = SFWX.ll2px(v, c[3], c[0], W, H), [x1, y1] = SFWX.ll2px(v, c[1], c[2], W, H);
+    ctx.setLineDash([4, 3]); ctx.strokeStyle = rgb(purple, .8); ctx.lineWidth = 1.2; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); ctx.setLineDash([]);
+  }
+  if (S.probe) {
+    const [x, y] = SFWX.ll2px(v, S.probe[0], S.probe[1], W, H);
+    ctx.strokeStyle = rgb(purple); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x - 11, y); ctx.lineTo(x - 4, y); ctx.moveTo(x + 4, y); ctx.lineTo(x + 11, y); ctx.moveTo(x, y - 11); ctx.lineTo(x, y - 4); ctx.moveTo(x, y + 4); ctx.lineTo(x, y + 11); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 7.5, 0, 7); ctx.stroke();
+    if (S.place) label(S.place.name.replace(/ \(.*\)$/, ''), x + 12, y - 9, 'start');
+  }
+  { // scale bar and north arrow, bottom left
+    const km = S.view === 'crest' ? 5 : 20, len = km / v.km * W, x0 = W - Math.max(len, 60) - 26, y0 = H - 16;
+    ctx.fillStyle = rgb(paper, .86); ctx.fillRect(x0 - 8, y0 - 46, Math.max(len, 60) + 26, 58);
+    ctx.strokeStyle = rgb(ink); ctx.fillStyle = rgb(ink); ctx.lineWidth = 1.2;
+    ctx.strokeRect(x0, y0 - 4, len, 5); ctx.fillRect(x0, y0 - 4, len / 2, 5);
+    ctx.font = '600 13px Overpass, sans-serif'; ctx.textAlign = 'start'; ctx.fillText(`${km} km`, x0, y0 - 10);
+    const nx = x0 + Math.max(len, 60) + 4;
+    ctx.beginPath(); ctx.moveTo(nx, y0 + 1); ctx.lineTo(nx, y0 - 34); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(nx, y0 - 40); ctx.lineTo(nx - 4.5, y0 - 30); ctx.lineTo(nx + 4.5, y0 - 30); ctx.closePath(); ctx.fill();
+    ctx.textAlign = 'end'; ctx.fillText('N', nx - 7, y0 - 28);
+  }
+  // corner coordinates, collar style
+  const dms = (d, pos, neg) => { const a = Math.abs(d), deg = Math.floor(a), m = (a - deg) * 60; return `${deg}°${m.toFixed(0).padStart(2, '0')}′ ${d >= 0 ? pos : neg}`; };
+  const mb = $('mapbox');
+  mb.querySelectorAll('.corner').forEach(e => e.remove());
+  [[`${dms(v.lat1, 'N', 'S')} · ${dms(v.lon0, 'E', 'W')}`, 'top:-24px;left:0'], [`${dms(v.lat0, 'N', 'S')} · ${dms(v.lon1, 'E', 'W')}`, 'bottom:-24px;right:0']].forEach(([t, st]) => {
+    const e = document.createElement('div'); e.className = 'corner'; e.style.cssText = st; e.textContent = t; mb.appendChild(e);
+  });
+  $('cInt').textContent = String(v.map.contour_ft);
+}
+function probeAt(lat, lon) { S.probe = [lat, lon]; drawMap(); drawReadout(); }
+function drawReadout() {
+  const el = $('readout'), h = D.m.frame_hours[S.frame];
+  if (S.outside) {
+    const { lat, lon, name } = S.outside, url = `https://forecast.weather.gov/MapClick.php?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
+    el.innerHTML = `<h3>Outside our grid</h3><div class="ll">${SFWX.esc(name || '')} · ${lat.toFixed(3)}° N ${Math.abs(lon).toFixed(3)}° W</div>
+      <p class="out">This forecast covers about 140 by 140 km around Santa Fe. For this spot, use the National Weather Service forecast:</p>
+      <p class="out"><a href="${SFWX.esc(url)}">${SFWX.esc(url)}</a></p>`;
+    return;
+  }
+  let lat, lon, title, p = null;
+  if (S.probe) { [lat, lon] = S.probe; title = S.place ? S.place.name : 'Tapped point'; }
+  else { p = D.pts.find(q => q.id === S.pt); lat = p.lat; lon = p.lon; title = SFWX.name(p); }
+  const r = SFWX.readout(D, S.frame, lat, lon), model = r.elev;
+  let real, adj = 0;
+  if (p) {   // named points carry series already adjusted to their real elevation
+    const s = p.series; real = p.elev_ft; adj = (model - real) * LAPSE;
+    Object.assign(r, { t2: s.t[h], wspd: s.wspd[h], gust: s.gust[h], wdir: s.wdir[h], snow: s.snow_acc[h], precip: s.precip_acc[h], snowlvl: s.snowlvl[h], wchill: s.wchill[h], rh: s.rh[h], dt2: s.t[h] - s.hrrr_t[h], dsnow: s.snow_acc[h] - s.hrrr_snow_acc[h] });
+  } else {
+    real = S.place && Number.isFinite(S.place.elev_ft) ? S.place.elev_ft : SFWX.realGround(D, lat, lon);
+    if (Number.isFinite(real)) { adj = (model - real) * LAPSE; r.t2 += adj; r.wchill = windChill(r.t2, r.wspd); }
+  }
+  const ft = v => SFWX.fmt.ft(Math.round(v / 10) * 10);
+  const ground = Number.isFinite(real) ? `Model ground ${ft(model)} ft, real ground ${ft(real)} ft: temperature ${Math.abs(adj) < 0.05 ? 'unchanged' : `${adj > 0 ? 'raised' : 'lowered'} ${Math.abs(adj).toFixed(1)}°F`} for the height.` : `Model ground ${ft(model)} ft.`;
+  const rows = [['Temperature', SFWX.fmtField('t2', r.t2)], ['Wind', `${SFWX.fmt.dir(r.wdir)} ${Math.round(r.wspd)}, gusts ${Math.round(r.gust)} mph`], ['New snow so far', SFWX.fmtField('snow', r.snow)],
+    ['Water so far', SFWX.fmtField('precip', r.precip)], ['Snow level', SFWX.fmtField('snowlvl', r.snowlvl)], ['Wind chill', SFWX.fmtField('wchill', r.wchill)], ['Humidity', SFWX.fmtField('rh', r.rh)],
+    ['vs HRRR', `${SFWX.fmtField('dt2', r.dt2)}, ${SFWX.fmtField('dsnow', r.dsnow)} snow`]];
+  const cur = current(), saved = loadSaved().some(x => sameSpot(x, cur));
+  el.innerHTML = `<h3>${SFWX.esc(title)}</h3><div class="ll">${lat.toFixed(3)}° N ${Math.abs(lon).toFixed(3)}° W · ${SFWX.esc(SFWX.when(D, h, 'long'))}</div>
+  <p class="gnd">${SFWX.esc(ground)}</p>
+  <dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${SFWX.esc(b)}</dd>`).join('')}</dl>
+  <button class="save" id="saveBtn" aria-pressed="${saved}">${saved ? 'Saved · remove' : 'Save this place'}</button>`;
+  $('saveBtn').onclick = () => {
+    const a = loadSaved().slice(), i = a.findIndex(x => sameSpot(x, cur));
+    if (i >= 0) a.splice(i, 1); else a.unshift(cur);
+    writeSaved(a.slice(0, 12)); drawSaved(); drawReadout();
+  };
+}
+function drawChart() {
+  const p = D.pts.find(q => q.id === S.pt);
+  $('chartTitle').textContent = `48 hours at ${SFWX.name(p)}, ${SFWX.fmt.ft(p.elev_ft)} ft`;
+  const c = k => `rgb(${col(k).map(Math.round).join(',')})`;
+  meteogram($('chart'), D, p, D.m.frame_hours[S.frame], { ink: c('var(--ink)'), muted: c('var(--muted)'), grid: c('var(--hair)'), temp: c('var(--ink)'), ref: c('var(--ref)'), dew: c('var(--brown)'), freeze: '#5f97c9',
+    wind: SFWX.css(SFWX.RAMPS.viridis[2]), gust: SFWX.css(SFWX.RAMPS.viridis[5]), gustFill: 'rgba(31,158,137,.16)', snow: 'rgba(66,146,198,.35)', snowLine: '#2171b5', cursor: c('var(--purple)'), font: 'Overpass, sans-serif', fs: 13 });
+}
+function drawTable() {
+  const i = D.m.frame_hours[S.frame], j = Math.min(48, i + 12);
+  const mk = p => p.kind === 'peak' ? '▲' : p.kind === 'snotel' ? '■' : p.kind === 'valley' ? '◆' : '●';
+  $('pts').tBodies[0].innerHTML = D.pts.map(p => {
+    const s = p.series, sm = SFWX.summary(p);
+    return `<tr data-id="${p.id}" aria-selected="${p.id === S.pt}"><td><span class="mk">${mk(p)}</span>${SFWX.esc(SFWX.name(p))}</td><td class="hide-s">${SFWX.fmt.ft(p.elev_ft)}</td><td>${SFWX.fmt.t(s.t[i])}</td><td>${SFWX.fmt.t(s.t[j])}</td><td>${SFWX.fmt.in(sm.snow)}″</td><td>${Math.round(sm.gustMax)}</td></tr>`;
+  }).join('');
+}
+const PEAKS = ['skibase', 'snotel922', 'tesuque', 'deception', 'lake', 'baldy', 'truchas'];
+function drawBackcountry() {
+  const h = D.m.frame_hours[S.frame], P = PEAKS.map(id => D.pts.find(p => p.id === id));
+  const sl = P.reduce((a, p) => a + p.series.snowlvl[h], 0) / P.length;
+  const all = P.map(p => SFWX.summary(p));
+  const top = P.reduce((a, p, i) => all[i].gustMax > all[a].gustMax ? i : a, 0);
+  $('bcLede').textContent = `Snow level near ${SFWX.fmt.ft(Math.round(sl / 100) * 100)} ft at ${SFWX.when(D, h)}. Strongest gusts reach ${Math.round(all[top].gustMax)} mph on ${SFWX.name(P[top])}; wind chill bottoms out at ${Math.round(Math.min(...all.map(a => a.chillMin)))}°F. Wind and new snow together load lee slopes; check an avalanche centre before you go.`;
+  const svg = $('prof'), W = svg.clientWidth, H = svg.clientHeight, L = 8, R = 8, top0 = 26, base = H - 26;
+  const lo = Math.min(9000, Math.floor((sl - 500) / 500) * 500), hi = 13400, Y = e => base - (e - lo) / (hi - lo) * (base - top0), X = i => L + (i + 0.5) * (W - L - R) / P.length;
+  const ink = 'currentColor', out = [];
+  // ridge silhouette through the peaks
+  let d = `M${L},${base} L${L},${Y(9600)}`;
+  P.forEach((p, i) => { const w = (W - L - R) / P.length * 0.5; d += ` L${X(i) - w},${Y(Math.max(lo, p.elev_ft - 900))} L${X(i)},${Y(p.elev_ft)} L${X(i) + w},${Y(Math.max(lo, p.elev_ft - 900))}`; });
+  d += ` L${W - R},${Y(10200)} L${W - R},${base} Z`;
+  out.push(`<path d="${d}" fill="var(--tint)" stroke="var(--brown)" stroke-width="1.4"/>`);
+  // snow above the snow level
+  out.push(`<clipPath id="above"><rect x="0" y="0" width="${W}" height="${Y(sl)}"/></clipPath><path d="${d}" fill="rgba(66,146,198,.28)" clip-path="url(#above)"/>`);
+  out.push(`<line x1="${L}" x2="${W - R}" y1="${Y(sl)}" y2="${Y(sl)}" stroke="#2171b5" stroke-width="1.6" stroke-dasharray="6 4"/>`);
+  out.push(`<text x="${W - R}" y="${Y(sl) + 16}" text-anchor="end" font-size="13" fill="#2171b5" font-weight="600" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px">snow level ${SFWX.fmt.ft(Math.round(sl / 100) * 100)} ft</text>`);
+  P.forEach((p, i) => {
+    out.push(`<path d="M${X(i)},${Y(p.elev_ft) - 5} l4.5,8 h-9 z" fill="var(--paper)" stroke="${ink}" stroke-width="1.2"/>`);
+    out.push(`<text x="${X(i)}" y="${Y(p.elev_ft) - 10}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px">${SFWX.fmt.in(all[i].snow)}″</text>`);
+    const nm = W < 560 ? { skibase: 'Base', snotel922: 'SNOTEL', tesuque: 'Tesuque', deception: 'Decep.', lake: 'Lake', baldy: 'Baldy', truchas: 'Truchas' }[p.id] : SFWX.name(p);
+    out.push(`<text x="${X(i)}" y="${H - 8}" text-anchor="middle" font-size="13" fill="var(--muted)">${SFWX.esc(nm)}</text>`);
+  });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = out.join('');
+  $('bc').tBodies[0].innerHTML = P.slice().reverse().map(p => { const a = SFWX.summary(p); return `<tr data-id="${p.id}" aria-selected="${p.id === S.pt}"><td>${SFWX.esc(SFWX.name(p))}</td><td class="hide-s">${SFWX.fmt.ft(p.elev_ft)}</td><td>${SFWX.fmt.in(a.snow)}″</td><td>${Math.round(a.gustMax)} mph</td><td>${Math.round(a.chillMin)}°F</td><td>${SFWX.fmt.ft(Math.round(a.snowlvlMin / 100) * 100)}</td></tr>`; }).join('');
+}
+function drawHrrr() {
+  const cv = $('mini'), { ctx, W, H } = SFWX.sizeCanvas(cv), v = SFWX.view(D, 'region'), k = S.dfield;
+  const paper = col('var(--paper)'), ink = col('var(--ink)'), dark = paper[0] < 80;
+  ctx.fillStyle = rgb(paper); ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = .55; ctx.globalCompositeOperation = dark ? 'screen' : 'multiply'; ctx.drawImage(v.map.hill, 0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = .82;
+  ctx.drawImage(SFWX.fieldCanvas(D, k, S.frame, v, 200), 0, 0, W, H); ctx.globalAlpha = 1;
+  for (const p of D.pts) { if (CLUSTER.has(p.id) && p.id !== 'deception') continue; const [x, y] = SFWX.ll2px(v, p.lat, p.lon, W, H); ctx.fillStyle = rgb(ink); ctx.beginPath(); ctx.arc(x, y, 2.4, 0, 7); ctx.fill(); }
+  legend($('dLegend'), k);
+  const f = D.fields[k][S.frame];
+  let mx = -1e9, mn = 1e9; for (const x of f) { if (x > mx) mx = x; if (x < mn) mn = x; }
+  const h = D.m.frame_hours[S.frame];
+  $('dFind').innerHTML = k === 'dsnow'
+    ? `By ${SFWX.esc(SFWX.when(D, h))} this model puts up to <b>${SFWX.fmt.signed(mx)} in</b> more new snow than HRRR on the crest, and up to ${SFWX.fmt.signed(mn)} in less on the lower slopes: sharper terrain, sharper snowfall.`
+    : `At ${SFWX.esc(SFWX.when(D, h))} this model runs up to <b>${SFWX.fmt.signed(mn)}°F</b> colder than HRRR where cold air pools in the valleys and on the highest summits, and at most ${SFWX.fmt.signed(mx)}°F warmer.`;
+  // dumbbell: 48 h new snow, this model vs HRRR
+  const svg = $('dumb'), Wd = svg.clientWidth, P = D.pts.slice().sort((a, b) => SFWX.summary(b).snow - SFWX.summary(a).snow);
+  const rowH = 24, Hd = P.length * rowH + 48, Lw = Wd < 480 ? 104 : 130, Rr = 44, max = Math.ceil(Math.max(...P.map(p => Math.max(SFWX.summary(p).snow, SFWX.summary(p).hrrrSnow))) / 4) * 4;
+  const X = v => Lw + v / max * (Wd - Lw - Rr), out = [];
+  for (let t = 0; t <= max; t += 4) out.push(`<line x1="${X(t)}" x2="${X(t)}" y1="22" y2="${Hd - 22}" stroke="var(--hair)"/><text x="${X(t)}" y="${Hd - 6}" text-anchor="middle" font-size="13" fill="var(--muted)">${t}${t === max ? ' in' : ''}</text>`);
+  P.forEach((p, i) => {
+    const a = SFWX.summary(p), y = 34 + i * rowH;
+    out.push(`<text x="${Lw - 10}" y="${y + 4}" text-anchor="end" font-size="13" fill="var(--ink)">${SFWX.esc(SFWX.name(p))}</text>`);
+    out.push(`<line x1="${X(a.hrrrSnow)}" x2="${X(a.snow)}" y1="${y}" y2="${y}" stroke="var(--muted)" stroke-width="2"/>`);
+    out.push(`<circle cx="${X(a.hrrrSnow)}" cy="${y}" r="5" fill="var(--paper)" stroke="var(--ref)" stroke-width="2"/><circle cx="${X(a.snow)}" cy="${y}" r="5.5" fill="var(--purple)"/>`);
+    out.push(`<text x="${Wd - 2}" y="${y + 4}" text-anchor="end" font-size="13" font-weight="600" fill="var(--ink)">${SFWX.fmt.in(a.snow)}″</text>`);
+  });
+  out.push(`<text x="${Lw}" y="12" text-anchor="start" font-size="13" fill="var(--muted)"><tspan fill="var(--purple)">●</tspan> this model  <tspan>○</tspan> HRRR, 48 h new snow</text>`);
+  svg.parentElement.style.minHeight = `${Hd + 18}px`;
+  svg.setAttribute('viewBox', `0 0 ${Wd} ${Hd + 18}`); svg.innerHTML = out.join('');
+}
+function drawVerify() {
+  const V = D.ver, svg = $('ver'), W = svg.clientWidth, rowH = 34, H = V.rows.length * rowH + 34, L = W < 520 ? 120 : 190, R = 16, max = 6, min = 1.5;
+  svg.parentElement.style.height = `${H}px`;
+  const X = v => L + (v - min) / (max - min) * (W - L - R), out = [];
+  const better = V.rows.filter(r => r.woof < r.hrrr).length;
+  $('verLede').textContent = `Average 2 m temperature miss over the ${V.window}, with 90% intervals. Lower is better. This model is closer than HRRR at ${better} of ${V.rows.length} stations, mostly the high ones. These are sample numbers to show the layout; nothing has been scored yet.`;
+  for (let t = 2; t <= max; t += 1) out.push(`<line x1="${X(t)}" x2="${X(t)}" y1="4" y2="${H - 24}" stroke="var(--hair)"/><text x="${X(t)}" y="${H - 6}" text-anchor="middle" font-size="13" fill="var(--muted)">${t}${t === max ? '°F' : ''}</text>`);
+  V.rows.forEach((r, i) => {
+    const y = 18 + i * rowH;
+    out.push(`<text x="${L - 12}" y="${y - 1}" text-anchor="end" font-size="13" fill="var(--ink)" font-weight="600">${SFWX.esc(W < 520 ? r.name.replace(' SNOTEL', '') : r.name)}</text><text x="${L - 12}" y="${y + 13}" text-anchor="end" font-size="12.5" fill="var(--muted)">${SFWX.fmt.ft(r.elev_ft)} ft</text>`);
+    out.push(`<line x1="${X(r.hrrr_ci[0])}" x2="${X(r.hrrr_ci[1])}" y1="${y + 5}" y2="${y + 5}" stroke="var(--ref)" stroke-width="2"/><circle cx="${X(r.hrrr)}" cy="${y + 5}" r="5" fill="var(--paper)" stroke="var(--ref)" stroke-width="2"/>`);
+    out.push(`<line x1="${X(r.woof_ci[0])}" x2="${X(r.woof_ci[1])}" y1="${y - 3}" y2="${y - 3}" stroke="var(--purple)" stroke-width="2"/><circle cx="${X(r.woof)}" cy="${y - 3}" r="5.5" fill="var(--purple)"/>`);
+  });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = out.join('');
+}
+function setFrame(f) {
+  S.frame = f; $('time').value = f;
+  const h = D.m.frame_hours[f];
+  $('tOut').textContent = SFWX.when(D, h, 'long');
+  $('validAt').textContent = `${SFWX.when(D, h, 'long')} (+${h} h)`;
+  drawMap(); drawReadout(); drawChart(); drawTable(); drawBackcountry(); drawHrrr();
+}
+function chips() {
+  $('chips').innerHTML = SFWX.FIELDS.map(k => `<button data-k="${k}" aria-pressed="${k === S.field}"><i style="background:${swatch(k)}"></i>${SFWX.esc(SFWX.SHORT[k])}</button>`).join('');
+}
+function all() { chips(); legend($('legend'), S.field); setFrame(S.frame); drawVerify(); }
+async function start() {
+  try { D = await SFWX.load('data/'); } catch (e) { $('readout').innerHTML = `<p class="err">Could not load the forecast data (${SFWX.esc(e.message)}).</p>`; return; }
+  S.frame = D.m.default_frame;
+  $('runAt').textContent = SFWX.when(D, 0, 'date');
+  $('ptSel').innerHTML = D.pts.map(p => `<option value="${p.id}">${SFWX.esc(SFWX.name(p))} · ${SFWX.fmt.ft(p.elev_ft)} ft</option>`).join('');
+  $('ptSel').value = S.pt;
+  const fh = D.m.frame_hours;
+  $('ticks').innerHTML = [0, 4, 8, 12, 16].map(i => `<span>${SFWX.esc(SFWX.when(D, fh[i]))}</span>`).join('');
+  all();
+  $('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.field = b.dataset.k; chips(); legend($('legend'), S.field); drawMap(); });
+  $('time').addEventListener('input', e => setFrame(+e.target.value));
+  $('play').addEventListener('click', () => {
+    if (S.timer) { clearInterval(S.timer); S.timer = null; $('play').textContent = '▶'; return; }
+    $('play').textContent = '❚❚';
+    S.timer = setInterval(() => setFrame((S.frame + 1) % fh.length), 700);
+  });
+  function setView(name) { S.view = name; $('vRegion').setAttribute('aria-pressed', name === 'region'); $('vCrest').setAttribute('aria-pressed', name === 'crest'); drawMap(); }
+  $('vRegion').onclick = () => setView('region'); $('vCrest').onclick = () => setView('crest');
+  $('dSnow').onclick = () => { S.dfield = 'dsnow'; $('dSnow').setAttribute('aria-pressed', true); $('dTemp').setAttribute('aria-pressed', false); drawHrrr(); };
+  $('dTemp').onclick = () => { S.dfield = 'dt2'; $('dTemp').setAttribute('aria-pressed', true); $('dSnow').setAttribute('aria-pressed', false); drawHrrr(); };
+  $('map').addEventListener('click', e => {
+    const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, v = SFWX.view(D, S.view);
+    let hit = null, best = 14;
+    for (const p of D.pts) { if (S.view === 'region' && CLUSTER.has(p.id) && p.id !== 'skibase') continue; const [px, py] = SFWX.ll2px(v, p.lat, p.lon, r.width, r.height); const d = Math.hypot(px - x, py - y); if (d < best) { best = d; hit = p; } }
+    S.place = null; S.outside = null;
+    if (hit && S.view === 'region' && hit.id === 'skibase') { S.probe = null; setView('crest'); drawReadout(); return; }
+    if (hit) return pick(hit.id);
+    const [lat, lon] = SFWX.px2ll(v, x, y, r.width, r.height); setHash(''); probeAt(lat, lon);
+  });
+  function pick(id) { S.pt = id; S.probe = null; S.place = null; S.outside = null; $('ptSel').value = id; setHash(slugOf(id)); setFrame(S.frame); }
+  // ---- finder: local search, device location, saved places, #name links
+  const norm = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  let sugs = [], act = -1;
+  function matches(q) {
+    const n = norm(q.trim()); if (!n) return [];
+    const out = [], c = n.match(/^(-?\d{1,2}(?:\.\d+)?)\s*[,\s]\s*(-?\d{1,3}(?:\.\d+)?)$/);
+    if (c) { const a = +c[1], b = +c[2] > 0 ? -c[2] : +c[2]; out.push({ name: `${a.toFixed(3)}, ${b.toFixed(3)}`, lat: a, lon: b, kind: 'coordinates' }); }
+    const sc = D.places.map(pl => { let best = 0; for (const x of [pl.name, ...(pl.aliases || [])].map(norm)) { if (x.startsWith(n)) best = Math.max(best, 3); else if (x.split(/[\s(),-]+/).some(w => w.startsWith(n))) best = Math.max(best, 2); else if (x.includes(n)) best = Math.max(best, 1); } return [best, pl]; })
+      .filter(([b]) => b > 0).sort((a, b) => b[0] - a[0] || a[1].name.localeCompare(b[1].name)).slice(0, 7).map(x => x[1]);
+    return out.concat(sc);
+  }
+  function showSug() {
+    const ul = $('sug'), q = $('q').value;
+    sugs = matches(q); act = sugs.length ? 0 : -1;
+    if (!q.trim()) { ul.hidden = true; $('q').setAttribute('aria-expanded', 'false'); return; }
+    ul.innerHTML = sugs.length ? sugs.map((pl, i) => `<li role="option" id="opt${i}" data-i="${i}" aria-selected="${i === act}">${SFWX.esc(pl.name)}<span>${pl.kind === 'coordinates' ? 'coordinates' : `${SFWX.esc(pl.kind)} · ${SFWX.fmt.ft(pl.elev_ft)} ft`}</span></li>`).join('') : `<li role="option" aria-disabled="true">No match nearby. Try a peak, trailhead or “35.7, -105.9”.</li>`;
+    ul.hidden = false; $('q').setAttribute('aria-expanded', 'true'); $('q').setAttribute('aria-activedescendant', act >= 0 ? `opt${act}` : '');
+  }
+  function closeSug() { $('sug').hidden = true; $('q').setAttribute('aria-expanded', 'false'); }
+  function goPlace(pl) {
+    closeSug(); $('q').value = pl.name || '';
+    if (!SFWX.inGrid(D, pl.lat, pl.lon)) { S.outside = { lat: pl.lat, lon: pl.lon, name: pl.name }; S.probe = null; S.place = null; setHash(''); drawMap(); drawReadout(); return; }
+    S.outside = null;
+    if (pl.point) return pick(pl.point), CLUSTER.has(pl.point) && setView('crest');
+    S.place = pl; S.probe = [pl.lat, pl.lon];
+    const c = D.maps.crest.bbox; if (pl.lon > c[0] && pl.lon < c[2] && pl.lat > c[1] && pl.lat < c[3] && /trailhead|park/.test(pl.kind || '')) S.view = 'crest';
+    setView(S.view); setHash(pl.slug || ''); drawReadout();
+  }
+  $('q').addEventListener('input', showSug);
+  $('q').addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (!sugs.length) return; e.preventDefault(); act = (act + (e.key === 'ArrowDown' ? 1 : sugs.length - 1)) % sugs.length; [...$('sug').children].forEach((li, i) => li.setAttribute('aria-selected', i === act)); $('q').setAttribute('aria-activedescendant', `opt${act}`); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (act >= 0) goPlace(sugs[act]); }
+    else if (e.key === 'Escape') closeSug();
+  });
+  $('sug').addEventListener('mousedown', e => e.preventDefault());
+  $('sug').addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) goPlace(sugs[+li.dataset.i]); });
+  $('q').addEventListener('blur', () => setTimeout(closeSug, 120));
+  $('saved').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const a = loadSaved().slice();
+    if (b.dataset.x !== undefined) { a.splice(+b.dataset.x, 1); writeSaved(a); drawSaved(); drawReadout(); return; }
+    const x = a[+b.dataset.i]; if (!x) return;
+    const pl = (x.slug && D.places.find(q => q.slug === x.slug)) || { name: x.name, lat: x.lat, lon: x.lon, kind: 'saved' };
+    goPlace(pl);
+  });
+  $('geo').addEventListener('click', () => {
+    const note = $('geoNote'), btn = $('geo');
+    let done = false, timer = null;
+    const finish = () => { done = true; clearTimeout(timer); btn.disabled = false; btn.textContent = 'Use my location'; };
+    const fail = () => { if (done) return; finish(); note.textContent = "Location isn't available in this preview"; note.hidden = false; };
+    note.hidden = true;
+    try {
+      if (!navigator.geolocation || !navigator.geolocation.getCurrentPosition) return fail();
+      btn.disabled = true; btn.textContent = 'Locating…'; timer = setTimeout(fail, 8000);
+      navigator.geolocation.getCurrentPosition(pos => { if (done) return; finish(); goPlace({ name: 'Your location', lat: pos.coords.latitude, lon: pos.coords.longitude, kind: 'device' }); }, fail, { timeout: 7000, maximumAge: 600000 });
+    } catch (e) { fail(); }
+  });
+  const route = () => { const slug = (location.hash || '').slice(1).toLowerCase(); if (!/^[a-z0-9-]+$/.test(slug)) return; const pl = D.places.find(x => x.slug === slug); if (pl) goPlace(pl); };
+  window.addEventListener('hashchange', route);
+  drawSaved(); route();
+  $('ptSel').addEventListener('change', e => pick(e.target.value));
+  $('pts').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr) pick(tr.dataset.id); });
+  $('bc').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr) pick(tr.dataset.id); });
+  const ro = new ResizeObserver(() => { if (D) { drawMap(); drawChart(); drawBackcountry(); drawHrrr(); drawVerify(); } });
+  ro.observe(document.body);
+  const mq = matchMedia('(prefers-color-scheme: dark)'); mq.addEventListener('change', () => all());
+}
+start();
+}
+</script>
+</body>
+</html>

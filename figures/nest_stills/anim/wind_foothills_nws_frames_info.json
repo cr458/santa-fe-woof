@@ -1,0 +1,138 @@
+{
+ "camera": "foothills",
+ "sub": 8,
+ "frames": 481,
+ "fps": 30,
+ "workers": 12,
+ "width": 1920,
+ "frame_px": [
+  1920,
+  1324
+ ],
+ "crop_rows": [
+  60,
+  1212
+ ],
+ "setup_s": 7.4,
+ "single_frame_s": 1.12,
+ "worker_frame_s_mean": 2.06,
+ "parallel_wall_s": 86.3,
+ "frames_mb": 750.3,
+ "particles": 2600,
+ "dt_flow_s": 8.4,
+ "px_per_km_1920": 59.39,
+ "sim_s": 0.6,
+ "geometry": {
+  "K": 4669,
+  "Hp": 2054,
+  "Wp": 3840,
+  "texels_used": 422105,
+  "terrain_px": 3300815,
+  "seconds": 2.9
+ },
+ "layout": {
+  "shown": [
+   "Santa Fe",
+   "Santa Fe Baldy",
+   "Lake Peak",
+   "Ski Santa Fe",
+   "Tesuque"
+  ],
+  "hidden": [],
+  "missed": [],
+  "vectors": {
+   "main_runs": 119,
+   "other_runs": 119,
+   "city_runs": 4
+  },
+  "scale_bar": {
+   "km": 2.0,
+   "ground_km": 2.0,
+   "proj_km": 1.9736,
+   "edge_screen_angle_deg": 15.9
+  },
+  "text_gate": {
+   "canvas_px": [
+    1920,
+    1238
+   ],
+   "text_artists": 21
+  },
+  "north_screen_vector": [
+   -0.979,
+   -0.206
+  ]
+ },
+ "strip_text_gate": {
+  "canvas_px": [
+   3840,
+   345
+  ],
+  "text_artists": 10
+ },
+ "scale": {
+  "lo": 0.0,
+  "hi": 55.0,
+  "max": 51.44,
+  "cells_above": 0,
+  "cells": 1363716,
+  "classes": [
+   [
+    0.0,
+    5.0,
+    "#c5adbb"
+   ],
+   [
+    5.0,
+    10.0,
+    "#f198ee"
+   ],
+   [
+    10.0,
+    15.0,
+    "#be5ecf"
+   ],
+   [
+    15.0,
+    20.0,
+    "#6e1aaf"
+   ],
+   [
+    20.0,
+    25.0,
+    "#1c6cc1"
+   ],
+   [
+    25.0,
+    30.0,
+    "#01e0e8"
+   ],
+   [
+    30.0,
+    35.0,
+    "#01cf3e"
+   ],
+   [
+    35.0,
+    40.0,
+    "#9fd804"
+   ],
+   [
+    40.0,
+    45.0,
+    "#ffa900"
+   ],
+   [
+    45.0,
+    50.0,
+    "#ff4606"
+   ],
+   [
+    50.0,
+    55.0,
+    "#d01018"
+   ]
+  ],
+  "source": "web/v2/nws_colors.json tables.wspd"
+ }
+}

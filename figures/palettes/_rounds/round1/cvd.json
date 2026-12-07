@@ -1,0 +1,125 @@
+{
+ "scientific": {
+  "snow": {
+   "normal": 0.06,
+   "deuteranopia": 0.058,
+   "protanopia": 0.044
+  },
+  "prec": {
+   "normal": 0.065,
+   "deuteranopia": 0.064,
+   "protanopia": 0.048
+  },
+  "temp": {
+   "normal": 0.035,
+   "deuteranopia": 0.029,
+   "protanopia": 0.029
+  },
+  "wind": {
+   "normal": 0.106,
+   "deuteranopia": 0.087,
+   "protanopia": 0.113
+  },
+  "pass_deuteranopia": false,
+  "pass_protanopia": false
+ },
+ "atlas": {
+  "snow": {
+   "normal": 0.043,
+   "deuteranopia": 0.043,
+   "protanopia": 0.041
+  },
+  "prec": {
+   "normal": 0.048,
+   "deuteranopia": 0.047,
+   "protanopia": 0.046
+  },
+  "temp": {
+   "normal": 0.032,
+   "deuteranopia": 0.032,
+   "protanopia": 0.032
+  },
+  "wind": {
+   "normal": 0.06,
+   "deuteranopia": 0.057,
+   "protanopia": 0.065
+  },
+  "pass_deuteranopia": true,
+  "pass_protanopia": true
+ },
+ "ink": {
+  "note": "single colour flood plus ink isolines; classes are read from labelled lines, so no adjacent-colour test applies"
+ },
+ "refined_nws": {
+  "snow": {
+   "normal": 0.073,
+   "deuteranopia": 0.075,
+   "protanopia": 0.065
+  },
+  "prec": {
+   "normal": 0.124,
+   "deuteranopia": 0.113,
+   "protanopia": 0.118
+  },
+  "temp": {
+   "normal": 0.032,
+   "deuteranopia": 0.03,
+   "protanopia": 0.027
+  },
+  "wind": {
+   "normal": 0.101,
+   "deuteranopia": 0.09,
+   "protanopia": 0.091
+  },
+  "pass_deuteranopia": true,
+  "pass_protanopia": false
+ },
+ "night": {
+  "snow": {
+   "normal": 0.045,
+   "deuteranopia": 0.045,
+   "protanopia": 0.043
+  },
+  "prec": {
+   "normal": 0.053,
+   "deuteranopia": 0.054,
+   "protanopia": 0.053
+  },
+  "temp": {
+   "normal": 0.037,
+   "deuteranopia": 0.031,
+   "protanopia": 0.03
+  },
+  "wind": {
+   "normal": 0.08,
+   "deuteranopia": 0.066,
+   "protanopia": 0.084
+  },
+  "pass_deuteranopia": true,
+  "pass_protanopia": true
+ },
+ "house_plus": {
+  "snow": {
+   "normal": 0.054,
+   "deuteranopia": 0.055,
+   "protanopia": 0.049
+  },
+  "prec": {
+   "normal": 0.067,
+   "deuteranopia": 0.068,
+   "protanopia": 0.055
+  },
+  "temp": {
+   "normal": 0.05,
+   "deuteranopia": 0.046,
+   "protanopia": 0.049
+  },
+  "wind": {
+   "normal": 0.136,
+   "deuteranopia": 0.113,
+   "protanopia": 0.096
+  },
+  "pass_deuteranopia": true,
+  "pass_protanopia": true
+ }
+}

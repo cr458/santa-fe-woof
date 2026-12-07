@@ -1,0 +1,445 @@
+{
+  "timestamp_mt": "12:07 am MST, Mon 7 Dec",
+  "setup": {
+    "font_family": "Inter",
+    "inter_dir": "/home/christopherren/aeromancy_p1b_figures_20261020/fonts",
+    "configure_ms": 10.44,
+    "nws_tables": [
+      "dsnow",
+      "dt2",
+      "gust",
+      "precip",
+      "snow",
+      "t2",
+      "wchill",
+      "wspd"
+    ],
+    "nws_reflectivity_bins": 55,
+    "nws_reflectivity_verified": true
+  },
+  "basemap_cache": {
+    "cache_dir": "/home/christopherren/santa_fe_woof/scripts/sfplot/_cache",
+    "files": {
+      "d01_land_rgba.npy": 8.37,
+      "d01_meta.json": 0.14,
+      "d01_shade_u16.npy": 4.19,
+      "d02_land_rgba.npy": 11.31,
+      "d02_meta.json": 0.14,
+      "d02_shade_u16.npy": 5.65
+    },
+    "total_mb": 29.79,
+    "build_or_check_s": 1.638,
+    "d01_disk_median_ms": 6.57,
+    "d01_disk_mmap_ms": 2.51,
+    "d01_layers": {
+      "places": 16,
+      "stations": 15,
+      "rivers": 3,
+      "land_rgba_shape": [
+        1200,
+        1744,
+        4
+      ]
+    },
+    "d02_disk_median_ms": 5.95,
+    "d02_disk_mmap_ms": 2.07,
+    "d02_layers": {
+      "places": 13,
+      "stations": 5,
+      "rivers": 3,
+      "land_rgba_shape": [
+        1820,
+        1553,
+        4
+      ]
+    }
+  },
+  "fig_a_hero_7am": {
+    "cold_idx": 56,
+    "when": "7 am MST, Sun 6 Dec",
+    "data_load_s": 0.032,
+    "dual_first_with_sheets_s": 3.035,
+    "dual_warm_s": 2.262,
+    "dual_draft_90dpi_s": 0.722,
+    "nws_qa": {
+      "text_gate": "pass",
+      "canvas_px": [
+        2400,
+        2195
+      ],
+      "text_artists": 25,
+      "auto_fix_iters": 0,
+      "fixes": [],
+      "overflow": [],
+      "legend_overflow": [],
+      "overlaps": [],
+      "saved_px": [
+        2400,
+        2195
+      ],
+      "preset": "doc",
+      "figure": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/hero_7am_nws.png",
+      "meta": {
+        "scale": [
+          -5.0,
+          35.0
+        ],
+        "scale_kind": "nws",
+        "units": "°F",
+        "when": "7 am MST, Sun 6 Dec",
+        "scale_bar_km": 5.0,
+        "has_32F": false,
+        "isolines": [],
+        "missed_labels": [],
+        "shown_min": -4.41,
+        "shown_max": 30.72,
+        "mode": "nws"
+      },
+      "qa_sheet": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/hero_7am_nws_qa_sheet.png"
+    },
+    "house_qa": {
+      "text_gate": "pass",
+      "canvas_px": [
+        2400,
+        2195
+      ],
+      "text_artists": 26,
+      "auto_fix_iters": 0,
+      "fixes": [],
+      "overflow": [],
+      "legend_overflow": [],
+      "overlaps": [],
+      "saved_px": [
+        2400,
+        2195
+      ],
+      "preset": "doc",
+      "figure": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/hero_7am.png",
+      "meta": {
+        "scale": [
+          -5.0,
+          31.0
+        ],
+        "scale_kind": "viridis",
+        "units": "°F",
+        "when": "7 am MST, Sun 6 Dec",
+        "scale_bar_km": 5.0,
+        "has_32F": false,
+        "isolines": [
+          25.0
+        ],
+        "missed_labels": [],
+        "shown_min": -4.41,
+        "shown_max": 30.72,
+        "mode": "house"
+      },
+      "qa_sheet": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/hero_7am_qa_sheet.png"
+    },
+    "parity_nws_vs_orig": {
+      "orig_px": [
+        2400,
+        2195
+      ],
+      "new_px": [
+        2400,
+        2195
+      ],
+      "width_exact": true,
+      "height_diff_px": 0,
+      "best_row_shift_px": 0,
+      "mean_abs_rgb_diff": 0.005,
+      "p95_abs_rgb_diff": 0.0,
+      "pct_pixels_within_2_rgb": 100.0,
+      "pct_pixels_within_5_rgb": 100.0
+    },
+    "parity_house_vs_orig": {
+      "orig_px": [
+        2400,
+        2195
+      ],
+      "new_px": [
+        2400,
+        2195
+      ],
+      "width_exact": true,
+      "height_diff_px": 0,
+      "best_row_shift_px": 0,
+      "mean_abs_rgb_diff": 0.006,
+      "p95_abs_rgb_diff": 0.0,
+      "pct_pixels_within_2_rgb": 100.0,
+      "pct_pixels_within_5_rgb": 100.0
+    }
+  },
+  "fig_b1_myj_minus_b": {
+    "render_s": 1.039,
+    "mean_diff_f": 0.345,
+    "p99_abs_f": 8.24,
+    "frac_saturated": 0.0013,
+    "qa": {
+      "text_gate": "pass",
+      "canvas_px": [
+        2400,
+        2195
+      ],
+      "text_artists": 21,
+      "auto_fix_iters": 0,
+      "fixes": [],
+      "overflow": [],
+      "legend_overflow": [],
+      "overlaps": [],
+      "saved_px": [
+        2400,
+        2195
+      ],
+      "preset": "doc",
+      "figure": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/myj_minus_b.png",
+      "meta": {
+        "scale": [
+          -10.0,
+          10.0
+        ],
+        "scale_kind": "div",
+        "units": "°F",
+        "when": "7 am MST, Sun 6 Dec",
+        "scale_bar_km": 5.0,
+        "has_32F": false,
+        "isolines": [],
+        "missed_labels": [],
+        "shown_min": -4.99,
+        "shown_max": 12.06
+      },
+      "qa_sheet": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/myj_minus_b_qa_sheet.png"
+    }
+  },
+  "fig_b2_b_diff_4panel": {
+    "render_s": 0.774,
+    "qa": {
+      "text_gate": "pass",
+      "canvas_px": [
+        2400,
+        990
+      ],
+      "text_artists": 20,
+      "auto_fix_iters": 0,
+      "fixes": [],
+      "overflow": [],
+      "legend_overflow": [],
+      "overlaps": [],
+      "saved_px": [
+        2400,
+        960
+      ],
+      "preset": "doc",
+      "figure": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/b_diff_4panel.png",
+      "meta": {
+        "scale": [
+          -10.0,
+          10.0
+        ],
+        "scale_kind": "div",
+        "scale_bar_km": 10.0,
+        "panels": {
+          "MYNN": {
+            "shown_min": -10.97,
+            "shown_max": 10.49,
+            "mean": 0.072,
+            "missed": []
+          },
+          "MYJ": {
+            "shown_min": -4.99,
+            "shown_max": 12.06,
+            "mean": 0.343,
+            "missed": []
+          },
+          "Standard 30″ land": {
+            "shown_min": -13.46,
+            "shown_max": 11.19,
+            "mean": -0.107,
+            "missed": []
+          },
+          "NLCD 30 m land": {
+            "shown_min": -11.61,
+            "shown_max": 10.63,
+            "mean": 0.079,
+            "missed": []
+          }
+        },
+        "limit": 10.0,
+        "p99_abs": 8.24,
+        "nws": "none (no NWS convention)"
+      },
+      "qa_sheet": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/b_diff_4panel_qa_sheet.png"
+    },
+    "parity_vs_orig": {
+      "orig_px": [
+        2400,
+        960
+      ],
+      "new_px": [
+        2400,
+        960
+      ],
+      "width_exact": true,
+      "height_diff_px": 0,
+      "best_row_shift_px": 0,
+      "mean_abs_rgb_diff": 0.005,
+      "p95_abs_rgb_diff": 0.0,
+      "pct_pixels_within_2_rgb": 100.0,
+      "pct_pixels_within_5_rgb": 100.0
+    }
+  },
+  "fig_c_station_error_8m": {
+    "render_s": 0.37,
+    "qa": {
+      "text_gate": "pass",
+      "canvas_px": [
+        2400,
+        1238
+      ],
+      "text_artists": 20,
+      "auto_fix_iters": 0,
+      "fixes": [],
+      "overflow": [],
+      "legend_overflow": [],
+      "overlaps": [],
+      "saved_px": [
+        2400,
+        1183
+      ],
+      "preset": "doc",
+      "figure": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/station_error_8m.png",
+      "meta": {
+        "groups": [
+          "Citizen stations",
+          "Santa Fe airport",
+          "Santa Fe SNOTEL",
+          "Elk Cabin SNOTEL"
+        ],
+        "series": [
+          "B, 2 m",
+          "MYJ, 2 m",
+          "B, 8 m air",
+          "MYJ, 8 m air",
+          "HRRR 3 km"
+        ]
+      },
+      "qa_sheet": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/station_error_8m_qa_sheet.png"
+    },
+    "parity_vs_orig": {
+      "orig_px": [
+        2400,
+        1183
+      ],
+      "new_px": [
+        2400,
+        1183
+      ],
+      "width_exact": true,
+      "height_diff_px": 0,
+      "best_row_shift_px": 0,
+      "mean_abs_rgb_diff": 0.89,
+      "p95_abs_rgb_diff": 0.0,
+      "pct_pixels_within_2_rgb": 98.21,
+      "pct_pixels_within_5_rgb": 98.3
+    }
+  },
+  "fig_d_plaza_timeseries": {
+    "render_s": 0.301,
+    "qa": {
+      "text_gate": "pass",
+      "canvas_px": [
+        2400,
+        920
+      ],
+      "text_artists": 22,
+      "auto_fix_iters": 0,
+      "fixes": [],
+      "overflow": [],
+      "legend_overflow": [],
+      "overlaps": [],
+      "saved_px": [
+        2400,
+        890
+      ],
+      "preset": "doc",
+      "figure": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/plaza_timeseries.png",
+      "meta": {
+        "series": [
+          "Reference (YSU)",
+          "MYNN",
+          "MYJ",
+          "Standard land",
+          "NLCD land",
+          "HRRR 3 km"
+        ]
+      },
+      "qa_sheet": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/plaza_timeseries_qa_sheet.png"
+    }
+  },
+  "text_gate_autofix_stress": {
+    "before_overlaps": 3,
+    "before_overflows": 3,
+    "after_status": "pass",
+    "after_overlaps": 0,
+    "after_overflows": 0,
+    "iters": 2,
+    "fixes": [
+      "shrank axes right by 338px for 3 label(s)",
+      "separated 'Model A (very close)' & 'Model B (very close)' by dy=(-27,+27)px",
+      "separated 'Model A (very close)' & 'Model C (very close)' by dy=(-26,+26)px",
+      "separated 'Model B (very close)' & 'Model C (very close)' by dy=(-27,+27)px"
+    ]
+  },
+  "parallel_8frame_draft": {
+    "workers_1_s": 2.87,
+    "workers_4_s": 1.619,
+    "workers_8_s": 1.335,
+    "speedup_8w_vs_1w": 2.15
+  },
+  "archive_verified": true,
+  "subproc_comparison": {
+    "orig_hero_dual_desktop_subproc_s": 15.305,
+    "orig_hero_cli_desk_phone_s": 19.851,
+    "sfplot_hero_dual_desktop_subproc_s": 3.223,
+    "sfplot_hero_dual_desktop_sheet_subproc_s": 3.81,
+    "sfplot_hero_dual_draft_subproc_s": 1.47,
+    "sfplot_hero_desk_phone_subproc_s": 4.273,
+    "orig_b_diff_subproc_s": 15.058,
+    "sfplot_b_diff_subproc_s": 1.41,
+    "orig_dot_ci_subproc_s": 3.09,
+    "sfplot_dot_ci_subproc_s": 0.93,
+    "orig_dem30_hillshade_only_s": 2.406,
+    "loc_compare": {
+      "orig_make_stills_py": {
+        "lines": 1189,
+        "kb": 58.2
+      },
+      "orig_make_stills_hero_stack_lines": 665,
+      "orig_analyse_py": {
+        "lines": 1326,
+        "kb": 63.6
+      },
+      "orig_score_8m_py": {
+        "lines": 191,
+        "kb": 9.3
+      },
+      "sfplot_hero_snippet": {
+        "lines": 15,
+        "kb": 0.73
+      },
+      "sfplot_bdiff_snippet": {
+        "lines": 15,
+        "kb": 0.86
+      },
+      "sfplot_dot_ci_snippet": {
+        "lines": 19,
+        "kb": 1.34
+      },
+      "sfplot_pkg_total": {
+        "files": 8,
+        "lines": 3739,
+        "kb": 142.1
+      }
+    }
+  }
+}

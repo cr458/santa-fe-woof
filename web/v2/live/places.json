@@ -1,0 +1,234 @@
+{
+ "schema": "sfwx.places/v1",
+ "places": [
+  {
+   "slug": "santa-fe-plaza",
+   "name": "Santa Fe Plaza",
+   "kind": "town",
+   "lat": 35.687,
+   "lon": -105.9378,
+   "elev_ft": 7000,
+   "point": "plaza",
+   "aliases": [
+    "santa fe",
+    "downtown"
+   ]
+  },
+  {
+   "slug": "ski-santa-fe",
+   "name": "Ski Santa Fe base",
+   "kind": "base",
+   "lat": 35.796,
+   "lon": -105.8013,
+   "elev_ft": 10350,
+   "point": "skibase",
+   "aliases": [
+    "ski basin",
+    "ski santa fe base"
+   ]
+  },
+  {
+   "slug": "deception-peak",
+   "name": "Deception Peak",
+   "kind": "peak",
+   "lat": 35.79488,
+   "lon": -105.77285,
+   "elev_ft": 12330,
+   "point": "deception",
+   "aliases": []
+  },
+  {
+   "slug": "lake-peak",
+   "name": "Lake Peak",
+   "kind": "peak",
+   "lat": 35.79631,
+   "lon": -105.77147,
+   "elev_ft": 12420,
+   "point": "lake",
+   "aliases": []
+  },
+  {
+   "slug": "santa-fe-baldy",
+   "name": "Santa Fe Baldy",
+   "kind": "peak",
+   "lat": 35.83223,
+   "lon": -105.75822,
+   "elev_ft": 12620,
+   "point": "baldy",
+   "aliases": [
+    "baldy"
+   ]
+  },
+  {
+   "slug": "tesuque-peak",
+   "name": "Tesuque Peak (Aspen Vista)",
+   "kind": "peak",
+   "lat": 35.78502,
+   "lon": -105.78222,
+   "elev_ft": 12050,
+   "point": "tesuque",
+   "aliases": [
+    "aspen vista summit"
+   ]
+  },
+  {
+   "slug": "santa-fe-snotel",
+   "name": "Santa Fe SNOTEL 922",
+   "kind": "snotel",
+   "lat": 35.772,
+   "lon": -105.785,
+   "elev_ft": 11480,
+   "point": "snotel922",
+   "aliases": [
+    "snotel 922"
+   ]
+  },
+  {
+   "slug": "truchas-peak",
+   "name": "Truchas Peak",
+   "kind": "peak",
+   "lat": 35.96248,
+   "lon": -105.64512,
+   "elev_ft": 13100,
+   "point": "truchas",
+   "aliases": []
+  },
+  {
+   "slug": "los-alamos",
+   "name": "Los Alamos",
+   "kind": "town",
+   "lat": 35.88137,
+   "lon": -106.2989,
+   "elev_ft": 7310,
+   "point": "losalamos",
+   "aliases": []
+  },
+  {
+   "slug": "valle-grande",
+   "name": "Valle Grande (Valles Caldera)",
+   "kind": "valley",
+   "lat": 35.858,
+   "lon": -106.487,
+   "elev_ft": 8500,
+   "point": "vallegrande",
+   "aliases": [
+    "valles caldera"
+   ]
+  },
+  {
+   "slug": "pecos",
+   "name": "Pecos",
+   "kind": "town",
+   "lat": 35.57452,
+   "lon": -105.6752,
+   "elev_ft": 6920,
+   "point": "pecos",
+   "aliases": []
+  },
+  {
+   "slug": "espanola",
+   "name": "Espa\u00f1ola",
+   "kind": "town",
+   "lat": 35.99109,
+   "lon": -106.0808,
+   "elev_ft": 5590,
+   "point": "espanola",
+   "aliases": [
+    "espanola"
+   ]
+  },
+  {
+   "slug": "aspen-vista",
+   "name": "Aspen Vista trailhead",
+   "kind": "trailhead",
+   "lat": 35.77724,
+   "lon": -105.8107,
+   "elev_ft": 9980,
+   "point": null,
+   "aliases": [
+    "aspen vista"
+   ]
+  },
+  {
+   "slug": "hyde-park",
+   "name": "Hyde Memorial State Park",
+   "kind": "park",
+   "lat": 35.73697,
+   "lon": -105.8361,
+   "elev_ft": 8570,
+   "point": null,
+   "aliases": [
+    "hyde park"
+   ]
+  },
+  {
+   "slug": "winsor-trailhead",
+   "name": "Winsor trailhead (Ski Santa Fe lot)",
+   "kind": "trailhead",
+   "lat": 35.7963,
+   "lon": -105.803,
+   "elev_ft": 10300,
+   "point": null,
+   "aliases": [
+    "winsor",
+    "trail 254"
+   ]
+  },
+  {
+   "slug": "canyon-road",
+   "name": "Canyon Road",
+   "kind": "neighbourhood",
+   "lat": 35.68159,
+   "lon": -105.9281,
+   "elev_ft": 7070,
+   "point": null,
+   "aliases": []
+  },
+  {
+   "slug": "tesuque",
+   "name": "Tesuque",
+   "kind": "village",
+   "lat": 35.76242,
+   "lon": -105.9323,
+   "elev_ft": 6760,
+   "point": null,
+   "aliases": [
+    "tesuque village"
+   ]
+  },
+  {
+   "slug": "eldorado",
+   "name": "Eldorado",
+   "kind": "neighbourhood",
+   "lat": 35.529,
+   "lon": -105.931,
+   "elev_ft": 6710,
+   "point": null,
+   "aliases": [
+    "eldorado at santa fe"
+   ]
+  },
+  {
+   "slug": "taos",
+   "name": "Taos",
+   "kind": "town",
+   "lat": 36.40724,
+   "lon": -105.5731,
+   "elev_ft": 6970,
+   "point": null,
+   "aliases": []
+  },
+  {
+   "slug": "albuquerque",
+   "name": "Albuquerque",
+   "kind": "city",
+   "lat": 35.08449,
+   "lon": -106.6504,
+   "elev_ft": 4950,
+   "point": null,
+   "aliases": [
+    "abq"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,627 @@
+{
+ "schema": "santa-fe-forecast-palettes/v1",
+ "note": "Stepped classes shared by every scheme. colors[i] fills [bounds[i], bounds[i+1]); the last class is open above. Snow and precipitation below bounds[0] are not filled. Temperature is open at both ends (values below bounds[0] take colors[0], at or above bounds[-1] take colors[-1]); draw the 32 F isotherm as a heavy line. 'blend' says how the fill meets the terrain: multiply over a light hillshade, screen over the dark ground, or flood (one accent colour at 'flood_alpha' with ink isolines at every bound).",
+ "classes": {
+  "snow_in": {
+   "bounds": [
+    0.1,
+    1,
+    2,
+    3,
+    4,
+    6,
+    8,
+    12,
+    18,
+    24
+   ],
+   "open_above": true,
+   "below_first": "none"
+  },
+  "precip_in": {
+   "bounds": [
+    0.01,
+    0.1,
+    0.25,
+    0.5,
+    1,
+    1.5,
+    2,
+    3
+   ],
+   "open_above": true,
+   "below_first": "none"
+  },
+  "temp_f": {
+   "bounds": [
+    -28,
+    -23,
+    -18,
+    -13,
+    -8,
+    -3,
+    2,
+    7,
+    12,
+    17,
+    22,
+    27,
+    32,
+    37,
+    42,
+    47,
+    52,
+    57,
+    62,
+    67,
+    72,
+    77,
+    82,
+    87,
+    92
+   ],
+   "open_above": true,
+   "open_below": true,
+   "emphasise": 32
+  },
+  "wind_mph": {
+   "bounds": [
+    0,
+    10,
+    20,
+    30,
+    40,
+    50,
+    60
+   ],
+   "open_above": true,
+   "label": "max 10 m wind (hourly) or gust"
+  }
+ },
+ "schemes": {
+  "scientific": {
+   "title": "Scientific",
+   "subtitle": "Crameri devon, lapaz, vik, lajolla",
+   "blend": "multiply",
+   "page": "#ffffff",
+   "ink": "#1a1a1a",
+   "ink_secondary": "#555550",
+   "label_halo": "#ffffff",
+   "ground_hillshade": [
+    "#b9b9b5",
+    "#f6f6f4"
+   ],
+   "class_edges": "darken",
+   "fonts": [
+    "inter",
+    "inter_semi",
+    "inter_italic"
+   ],
+   "freezing_line": "#1a1a1a",
+   "snow_in": [
+    "#f1e4f1",
+    "#e2c9e2",
+    "#d3acd3",
+    "#c08ec3",
+    "#a17dbb",
+    "#8072b7",
+    "#5f67ad",
+    "#445888",
+    "#334a65",
+    "#253946"
+   ],
+   "precip_in": [
+    "#f4dabe",
+    "#c9ba87",
+    "#99ae84",
+    "#6aa696",
+    "#4194a1",
+    "#2e7aa0",
+    "#285994",
+    "#243379"
+   ],
+   "temp_f": [
+    "#132341",
+    "#1c304e",
+    "#253e5c",
+    "#2e4c6a",
+    "#375a79",
+    "#416988",
+    "#4a7796",
+    "#5686a5",
+    "#6b97b2",
+    "#87abc1",
+    "#a9c3d3",
+    "#d7e3ea",
+    "#ebdcd4",
+    "#d7b9aa",
+    "#c89f8a",
+    "#bc8970",
+    "#af765b",
+    "#9f684f",
+    "#8f5a46",
+    "#7f4d3c",
+    "#6f3f33",
+    "#5e3229",
+    "#4e241f",
+    "#3e1716"
+   ],
+   "wind_mph": [
+    null,
+    "#f9e283",
+    "#edad54",
+    "#e48150",
+    "#cc534b",
+    "#823d37",
+    "#422817"
+   ],
+   "colour_vision": {
+    "snow": {
+     "normal": 0.06,
+     "deuteranopia": 0.058,
+     "protanopia": 0.044
+    },
+    "prec": {
+     "normal": 0.065,
+     "deuteranopia": 0.064,
+     "protanopia": 0.048
+    },
+    "temp": {
+     "normal": 0.035,
+     "deuteranopia": 0.029,
+     "protanopia": 0.029
+    },
+    "wind": {
+     "normal": 0.106,
+     "deuteranopia": 0.087,
+     "protanopia": 0.113
+    },
+    "pass_deuteranopia": false,
+    "pass_protanopia": false
+   }
+  },
+  "atlas": {
+   "title": "Atlas watercolour",
+   "subtitle": "hand-tinted bands, inked edges",
+   "blend": "multiply",
+   "page": "#f3ebd8",
+   "ink": "#3b2f22",
+   "ink_secondary": "#6b5a45",
+   "label_halo": "#f3ebd8",
+   "ground_hillshade": [
+    "#9c8f78",
+    "#f3ebd8"
+   ],
+   "class_edges": "ink",
+   "fonts": [
+    "oldstd",
+    "oldstd_bold",
+    "oldstd_italic"
+   ],
+   "freezing_line": "#3b2f22",
+   "snow_in": [
+    "#e2e8ea",
+    "#d0dae0",
+    "#beccd6",
+    "#acbecc",
+    "#92a9be",
+    "#7894ae",
+    "#5f7e9f",
+    "#476587",
+    "#314c6c",
+    "#1c3352"
+   ],
+   "precip_in": [
+    "#e8ebdc",
+    "#d5dcc7",
+    "#c2cdb3",
+    "#acbc9e",
+    "#8ca287",
+    "#6c8970",
+    "#4b6853",
+    "#2c4636"
+   ],
+   "temp_f": [
+    "#352e5a",
+    "#443c6c",
+    "#544a7e",
+    "#645a8c",
+    "#746b9b",
+    "#867dab",
+    "#978eb9",
+    "#a59dc2",
+    "#b5adcb",
+    "#c6bed4",
+    "#d4ccd5",
+    "#e3dacf",
+    "#ecdbb4",
+    "#e9ce9c",
+    "#e4c186",
+    "#dcaf6f",
+    "#d59f59",
+    "#cb8e48",
+    "#be7c3e",
+    "#b26b35",
+    "#a75b2d",
+    "#964c27",
+    "#843e22",
+    "#73311c"
+   ],
+   "wind_mph": [
+    null,
+    "#e9d2c2",
+    "#dfbaa6",
+    "#cb9782",
+    "#b3705d",
+    "#904d3e",
+    "#6a2b23"
+   ],
+   "colour_vision": {
+    "snow": {
+     "normal": 0.043,
+     "deuteranopia": 0.043,
+     "protanopia": 0.041
+    },
+    "prec": {
+     "normal": 0.048,
+     "deuteranopia": 0.047,
+     "protanopia": 0.046
+    },
+    "temp": {
+     "normal": 0.032,
+     "deuteranopia": 0.032,
+     "protanopia": 0.032
+    },
+    "wind": {
+     "normal": 0.06,
+     "deuteranopia": 0.057,
+     "protanopia": 0.065
+    },
+    "pass_deuteranopia": true,
+    "pass_protanopia": true
+   }
+  },
+  "ink": {
+   "title": "Ink and one colour",
+   "subtitle": "isolines in ink, cobalt only where it matters",
+   "blend": "flood",
+   "page": "#fbfaf6",
+   "ink": "#1a1a1a",
+   "ink_secondary": "#5a5650",
+   "label_halo": "#fbfaf6",
+   "ground_hillshade": null,
+   "class_edges": "isolines",
+   "fonts": [
+    "oldstd",
+    "oldstd_bold",
+    "oldstd_italic"
+   ],
+   "freezing_line": "#1a1a1a",
+   "accent": "#2d5da8",
+   "flood_threshold": {
+    "snow_in": 6,
+    "precip_in": 0.5,
+    "temp_f_below": 32,
+    "wind_mph": 30
+   },
+   "flood_alpha": {
+    "snow_in": 0.3,
+    "precip_in": 0.3,
+    "temp_f": 0.14,
+    "wind_mph": 0.3
+   },
+   "colour_vision": {
+    "note": "single colour flood plus ink isolines; classes are read from labelled lines, so no adjacent-colour test applies"
+   }
+  },
+  "refined_nws": {
+   "title": "Refined NWS",
+   "subtitle": "NWS hue order, even lightness, moderate chroma",
+   "blend": "multiply",
+   "page": "#ffffff",
+   "ink": "#1a1a1a",
+   "ink_secondary": "#555550",
+   "label_halo": "#ffffff",
+   "ground_hillshade": [
+    "#b8b4ab",
+    "#f7f6f2"
+   ],
+   "class_edges": "white",
+   "fonts": [
+    "inter",
+    "inter_semi",
+    "inter_italic"
+   ],
+   "freezing_line": "#1a1a1a",
+   "snow_in": [
+    "#d7efff",
+    "#b1daf8",
+    "#8abdeb",
+    "#6b9cd5",
+    "#5376b8",
+    "#ebd88a",
+    "#e8b458",
+    "#df853b",
+    "#c35839",
+    "#963538"
+   ],
+   "precip_in": [
+    "#bfeff4",
+    "#8ac7ea",
+    "#5b8bcb",
+    "#82c38f",
+    "#4b8b5a",
+    "#ead47d",
+    "#e89a50",
+    "#c65440"
+   ],
+   "temp_f": [
+    "#5a3976",
+    "#5e3f82",
+    "#61458f",
+    "#634c9c",
+    "#6255a8",
+    "#5d62b2",
+    "#586eba",
+    "#557bc1",
+    "#5489c7",
+    "#5597cb",
+    "#5aa7cf",
+    "#66bad2",
+    "#74cbc5",
+    "#8dd3ae",
+    "#a1d8a1",
+    "#b8da95",
+    "#cedc89",
+    "#e4dc7f",
+    "#f2d270",
+    "#f4bd5f",
+    "#f1a553",
+    "#e78a4a",
+    "#d77146",
+    "#c45841"
+   ],
+   "wind_mph": [
+    null,
+    "#a4dcea",
+    "#7bcaac",
+    "#e3d372",
+    "#e6973c",
+    "#cd5c3e",
+    "#9d3265"
+   ],
+   "colour_vision": {
+    "snow": {
+     "normal": 0.073,
+     "deuteranopia": 0.075,
+     "protanopia": 0.065
+    },
+    "prec": {
+     "normal": 0.124,
+     "deuteranopia": 0.113,
+     "protanopia": 0.118
+    },
+    "temp": {
+     "normal": 0.032,
+     "deuteranopia": 0.03,
+     "protanopia": 0.027
+    },
+    "wind": {
+     "normal": 0.101,
+     "deuteranopia": 0.09,
+     "protanopia": 0.091
+    },
+    "pass_deuteranopia": true,
+    "pass_protanopia": false
+   }
+  },
+  "night": {
+   "title": "Night relief",
+   "subtitle": "slate ground, luminous fields",
+   "blend": "screen",
+   "page": "#2a3037",
+   "ink": "#eef1f4",
+   "ink_secondary": "#b9c0c8",
+   "label_halo": "#20252b",
+   "ground_hillshade": [
+    "#20252b",
+    "#4c555e"
+   ],
+   "class_edges": "glow",
+   "fonts": [
+    "inter",
+    "inter_semi",
+    "inter_italic"
+   ],
+   "freezing_line": "#ffffff",
+   "snow_in": [
+    "#3b6183",
+    "#4c7190",
+    "#5e819e",
+    "#7092ab",
+    "#83a2b9",
+    "#97b3c7",
+    "#aac4d5",
+    "#bfd5e3",
+    "#d3e6f2",
+    "#eaf8ff"
+   ],
+   "precip_in": [
+    "#12676a",
+    "#2d7b7a",
+    "#448f8b",
+    "#5aa49c",
+    "#70b8ad",
+    "#86cebe",
+    "#9de3d0",
+    "#b4f9e2"
+   ],
+   "temp_f": [
+    "#bccbec",
+    "#a7bde0",
+    "#92aed5",
+    "#7da0ca",
+    "#6992bf",
+    "#5684b4",
+    "#4377a9",
+    "#366897",
+    "#2e577f",
+    "#244563",
+    "#192f44",
+    "#0c161f",
+    "#1e100c",
+    "#3c2018",
+    "#5a3024",
+    "#743f32",
+    "#855145",
+    "#926056",
+    "#9f6e66",
+    "#ab7c76",
+    "#b88a86",
+    "#c69a97",
+    "#d5aaa9",
+    "#e4babc"
+   ],
+   "wind_mph": [
+    null,
+    "#93413e",
+    "#d0554c",
+    "#e37d50",
+    "#eba353",
+    "#f4cd62",
+    "#fef7b7"
+   ],
+   "colour_vision": {
+    "snow": {
+     "normal": 0.045,
+     "deuteranopia": 0.045,
+     "protanopia": 0.043
+    },
+    "prec": {
+     "normal": 0.053,
+     "deuteranopia": 0.054,
+     "protanopia": 0.053
+    },
+    "temp": {
+     "normal": 0.037,
+     "deuteranopia": 0.031,
+     "protanopia": 0.03
+    },
+    "wind": {
+     "normal": 0.08,
+     "deuteranopia": 0.066,
+     "protanopia": 0.084
+    },
+    "pass_deuteranopia": true,
+    "pass_protanopia": true
+   }
+  },
+  "house_plus": {
+   "title": "Improved house",
+   "subtitle": "blue, yellow-green-blue, diverging at 32 F, viridis",
+   "blend": "multiply",
+   "page": "#ffffff",
+   "ink": "#1a1a1a",
+   "ink_secondary": "#555550",
+   "label_halo": "#ffffff",
+   "ground_hillshade": [
+    "#b5b0a4",
+    "#f7f5f0"
+   ],
+   "class_edges": "darken",
+   "fonts": [
+    "inter",
+    "inter_semi",
+    "inter_italic"
+   ],
+   "freezing_line": "#1a1a1a",
+   "snow_in": [
+    "#dbe8f5",
+    "#c1d8ed",
+    "#a8c8e6",
+    "#8eb7de",
+    "#72a0d0",
+    "#5589c2",
+    "#3972b2",
+    "#295a94",
+    "#194276",
+    "#0b2b5a"
+   ],
+   "precip_in": [
+    "#e9f7b1",
+    "#c2e7b4",
+    "#7ecdbb",
+    "#44b7c4",
+    "#2094c0",
+    "#2165ab",
+    "#243c98",
+    "#0e2265"
+   ],
+   "temp_f": [
+    "#0d2f59",
+    "#123868",
+    "#174277",
+    "#1d4d88",
+    "#2b5d97",
+    "#3b6fa6",
+    "#4c82b7",
+    "#5e96c8",
+    "#7baad4",
+    "#9bc0e1",
+    "#bfd9ee",
+    "#dde8ef",
+    "#f5dbc7",
+    "#f1bf9b",
+    "#ebab83",
+    "#e69a6d",
+    "#df8959",
+    "#d3784a",
+    "#c8683c",
+    "#bd582d",
+    "#b14920",
+    "#9d401a",
+    "#893715",
+    "#772e10"
+   ],
+   "wind_mph": [
+    null,
+    "#ece51b",
+    "#73d056",
+    "#23a983",
+    "#287d8e",
+    "#3d4d8a",
+    "#471365"
+   ],
+   "colour_vision": {
+    "snow": {
+     "normal": 0.054,
+     "deuteranopia": 0.055,
+     "protanopia": 0.049
+    },
+    "prec": {
+     "normal": 0.067,
+     "deuteranopia": 0.068,
+     "protanopia": 0.055
+    },
+    "temp": {
+     "normal": 0.05,
+     "deuteranopia": 0.046,
+     "protanopia": 0.049
+    },
+    "wind": {
+     "normal": 0.136,
+     "deuteranopia": 0.113,
+     "protanopia": 0.096
+    },
+    "pass_deuteranopia": true,
+    "pass_protanopia": true
+   }
+  }
+ },
+ "sources": {
+  "crameri": "Crameri F. Scientific colour maps, doi:10.5281/zenodo.1243862; Crameri, Shephard & Heron 2020, Nat. Commun. 11, 5444 (tables in data/palettes/crameri/)",
+  "viridis/YlGnBu": "matplotlib",
+  "oklch": "Ottosson 2020, OKLab",
+  "cvd": "Machado, Oliveira & Fernandes 2009 simulation matrices, severity 1"
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "wind_foothills_nws": {
+  "file": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/wind_foothills_nws.mp4",
+  "mb": 31.15,
+  "encode_s": 10.9,
+  "stream": "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 1920x1324, 13814 kb/s, 30 fps, 30 tbr, 15360 tbn (default)",
+  "duration": "Duration: 00:00:18.03, start: 0.000000, bitrate: 13816 kb/s"
+ },
+ "wind_foothills_nws_web": {
+  "file": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/wind_foothills_nws_web.mp4",
+  "mb": 6.35,
+  "encode_s": 6.5,
+  "stream": "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 1280x882, 2815 kb/s, 30 fps, 30 tbr, 15360 tbn (default)",
+  "duration": "Duration: 00:00:18.03, start: 0.000000, bitrate: 2817 kb/s"
+ },
+ "poster": "/home/christopherren/santa_fe_woof/figures/nest_stills/anim/wind_foothills_nws_poster.png",
+ "poster_frame": 256,
+ "poster_clock": "1 00 am Sun",
+ "seconds": 18.03
+}

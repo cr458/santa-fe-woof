@@ -1,0 +1,404 @@
+{
+ "tests": [
+  {
+   "key": "t1-bref",
+   "label": "Reference",
+   "status": "done",
+   "sentence": "The reference everything else is compared with: the YSU scheme mixes the air near the ground, the MM5 surface layer turns that air into a 2 m temperature, and land cover comes from a 100 m map.",
+   "sd_f": 3.56,
+   "r_wind": 0.68,
+   "cit_bias_f": 3.0,
+   "cit_bias_ci": [
+    2.3,
+    3.7
+   ],
+   "cit_n": 16
+  },
+  {
+   "key": "t2-bmynn",
+   "label": "MYNN",
+   "status": "done",
+   "sentence": "Swaps how the model mixes the air near the ground, and how it gets the 2 m temperature from it, for the MYNN schemes.",
+   "sd_f": 3.34,
+   "r_wind": 0.65,
+   "cit_bias_f": 3.2,
+   "cit_bias_ci": [
+    2.5,
+    3.9
+   ],
+   "cit_n": 16,
+   "diff_mean_f": 0.07,
+   "diff_sat_frac": 0.0002
+  },
+  {
+   "key": "t3-bmyj",
+   "label": "MYJ",
+   "status": "done",
+   "sentence": "Swaps how the model mixes the air near the ground, and how it gets the 2 m temperature from it, for the MYJ and Eta schemes.",
+   "sd_f": 1.43,
+   "r_wind": 0.46,
+   "cit_bias_f": 2.7,
+   "cit_bias_ci": [
+    2.1,
+    3.4
+   ],
+   "cit_n": 16,
+   "diff_mean_f": 0.34,
+   "diff_sat_frac": 0.0013
+  },
+  {
+   "key": "t6-bstd",
+   "label": "Standard land",
+   "status": "done",
+   "sentence": "Swaps the 100 m land-cover and soil maps for WRF's standard 1 km (30 arc-second) ones; the terrain is also resampled slightly differently.",
+   "sd_f": 3.5,
+   "r_wind": 0.71,
+   "cit_bias_f": 2.7,
+   "cit_bias_ci": [
+    2.2,
+    3.3
+   ],
+   "cit_n": 16,
+   "diff_mean_f": -0.11,
+   "diff_sat_frac": 0.0021
+  },
+  {
+   "key": "t8-bnlcd",
+   "label": "NLCD land",
+   "status": "done",
+   "sentence": "Swaps the 100 m land-cover map for the 30 m Annual NLCD map, on both grids; the terrain is also resampled slightly differently.",
+   "sd_f": 3.55,
+   "r_wind": 0.69,
+   "cit_bias_f": 3.0,
+   "cit_bias_ci": [
+    2.2,
+    3.8
+   ],
+   "cit_n": 16,
+   "diff_mean_f": 0.08,
+   "diff_sat_frac": 0.0008
+  },
+  {
+   "key": "t4-hrrrstd",
+   "label": "HRRR physics, standard land",
+   "status": "crashed",
+   "sentence": "Uses the HRRR's own physics suite, including the RUC land model, with the standard 1 km land maps. A strip of snow-covered forest cells east of Lake Peak ran away to a 213 °F skin temperature and the model stopped."
+  },
+  {
+   "key": "t5-crash",
+   "label": "HRRR physics, 100 m land",
+   "status": "crashed",
+   "sentence": "The same HRRR physics suite with the 100 m land maps. It failed in the same strip of cells at the same step, so the land map is not the cause."
+  },
+  {
+   "key": "t7-burban",
+   "label": "Urban canopy",
+   "status": "refused",
+   "sentence": "Adds an urban canopy model (SLUCM or BEP) for the city. WOOF 1.2.2's nested HRRR route refused both versions before the run started."
+  }
+ ],
+ "keys": {
+  "house": {
+   "kind": "ramp",
+   "lo": -5.0,
+   "hi": 35.0,
+   "stops": [
+    "#571c64",
+    "#5b367d",
+    "#574d8d",
+    "#4f6394",
+    "#467697",
+    "#3e8897",
+    "#389a95",
+    "#37ab90",
+    "#4abc84",
+    "#6ecc70",
+    "#9ad855",
+    "#cbe036",
+    "#fae63a"
+   ],
+   "ticks": [
+    -5.0,
+    0.0,
+    5.0,
+    10.0,
+    15.0,
+    20.0,
+    25.0,
+    30.0,
+    35.0
+   ]
+  },
+  "nws": {
+   "kind": "steps",
+   "classes": [
+    {
+     "lo": -5,
+     "hi": 0,
+     "color": "#b41bfa"
+    },
+    {
+     "lo": 0,
+     "hi": 5,
+     "color": "#841bfa"
+    },
+    {
+     "lo": 5,
+     "hi": 10,
+     "color": "#481bfa"
+    },
+    {
+     "lo": 10,
+     "hi": 15,
+     "color": "#3d4cfa"
+    },
+    {
+     "lo": 15,
+     "hi": 20,
+     "color": "#4c7dfa"
+    },
+    {
+     "lo": 20,
+     "hi": 25,
+     "color": "#4caffa"
+    },
+    {
+     "lo": 25,
+     "hi": 30,
+     "color": "#38e8fa"
+    },
+    {
+     "lo": 30,
+     "hi": 35,
+     "color": "#3bfbda"
+    }
+   ]
+  },
+  "diff": {
+   "kind": "ramp",
+   "lo": -10.0,
+   "hi": 10.0,
+   "stops": [
+    "#355f92",
+    "#517fae",
+    "#6e9fca",
+    "#9cbedc",
+    "#c8dced",
+    "#dde6ec",
+    "#f4f0eb",
+    "#f2dbc8",
+    "#f0c5a5",
+    "#e8ac86",
+    "#e09468",
+    "#cc784f",
+    "#b95c36"
+   ],
+   "ticks": [
+    -10.0,
+    -5.0,
+    0.0,
+    5.0,
+    10.0
+   ],
+   "under": "#355f92",
+   "over": "#b95c36"
+  }
+ },
+ "places": [
+  {
+   "name": "Santa Fe",
+   "kind": "city",
+   "left": 40.62,
+   "top": 55.59,
+   "side": "r"
+  },
+  {
+   "name": "Santa Fe Baldy",
+   "kind": "peak",
+   "left": 75.42,
+   "top": 26.19,
+   "side": "l"
+  },
+  {
+   "name": "Ski Santa Fe",
+   "kind": "ski",
+   "left": 67.11,
+   "top": 33.58,
+   "side": "r"
+  },
+  {
+   "name": "Eldorado",
+   "kind": "town",
+   "left": 41.48,
+   "top": 88.07,
+   "side": "r"
+  }
+ ],
+ "scale_bar": {
+  "km": 10.0,
+  "pct": 21.36
+ },
+ "diff_limit": 10.0,
+ "diff_p99": 8.24,
+ "aspect": [
+  960,
+  1126
+ ],
+ "imgs": {
+  "t2_house_t1-bref": {
+   "px": [
+    960,
+    1126
+   ],
+   "kb": 317,
+   "shown": [
+    -4.51,
+    30.77
+   ]
+  },
+  "t2_nws_t1-bref": {
+   "px": [
+    960,
+    1126
+   ],
+   "kb": 341,
+   "shown": [
+    -4.51,
+    30.77
+   ]
+  },
+  "t2_house_t2-bmynn": {
+   "px": [
+    960,
+    1126
+   ],
+   "kb": 315,
+   "shown": [
+    -4.05,
+    30.32
+   ]
+  },
+  "t2_nws_t2-bmynn": {
+   "px": [
+    960,
+    1126
+   ],
+   "kb": 340,
+   "shown": [
+    -4.05,
+    30.32
+   ]
+  },
+  "diff_t2-bmynn": {
+   "px": [
+    960,
+    1126
+   ],
+   "kb": 456,
+   "shown": [
+    -10.97,
+    10.49
+   ]
+  },
+  "t2_house_t3-bmyj": {
+   "px": [
+    960,
+    1126
+   ],
+   "kb": 323,
+   "shown": [
+    1.25,
+    34.78
+   ]
+  },
+  "t2_nws_t3-bmyj": {
+   "px": [
+    960,
+    1126
+   ],
+   "kb": 321,
+   "shown": [
+    1.25,
+    34.78
+   ]
+  },
+  "diff_t3-bmyj": {
+   "px": [
+    960,
+    1126
+   ],
+   "kb": 405,
+   "shown": [
+    -4.99,
+    12.06
+   ]
+  },
+  "t2_house_t6-bstd": {
+   "px": [
+    960,
+    1126
+   ],
+   "kb": 319,
+   "shown": [
+    -3.64,
+    30.08
+   ]
+  },
+  "t2_nws_t6-bstd": {
+   "px": [
+    960,
+    1126
+   ],
+   "kb": 338,
+   "shown": [
+    -3.64,
+    30.08
+   ]
+  },
+  "diff_t6-bstd": {
+   "px": [
+    960,
+    1126
+   ],
+   "kb": 443,
+   "shown": [
+    -13.46,
+    11.19
+   ]
+  },
+  "t2_house_t8-bnlcd": {
+   "px": [
+    960,
+    1126
+   ],
+   "kb": 314,
+   "shown": [
+    -4.61,
+    31.52
+   ]
+  },
+  "t2_nws_t8-bnlcd": {
+   "px": [
+    960,
+    1126
+   ],
+   "kb": 343,
+   "shown": [
+    -4.61,
+    31.52
+   ]
+  },
+  "diff_t8-bnlcd": {
+   "px": [
+    960,
+    1126
+   ],
+   "kb": 461,
+   "shown": [
+    -11.61,
+    10.63
+   ]
+  }
+ },
+ "north_up": -6.2917128327202736e-09
+}

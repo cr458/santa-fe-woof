@@ -1,0 +1,43 @@
+{
+ "WOOF 1 km": {
+  "w_max_on_drawing_grid": 11.102384567260742,
+  "updraft_volume_km3": 4.933333333333333,
+  "liquid_cloud_max_gkg": 2.354856252670288,
+  "w_max_native_in_block": 11.102386474609375
+ },
+ "WOOF 333 m": {
+  "w_max_on_drawing_grid": 17.614463806152344,
+  "updraft_volume_km3": 46.61666666666667,
+  "liquid_cloud_max_gkg": 3.064985990524292
+ },
+ "time_mdt": "7:00 pm",
+ "files": [
+  "full__run-20261206-184659Z_i202610242300Z__chain__run__wrfout__wrfout_d01_2026-10-25_01_00_00.nc",
+  "full__run-20261206-184659Z_i202610242300Z__chain__run__wrfout__wrfout_d02_2026-10-25_01_00_00.nc"
+ ],
+ "scale_bar": {
+  "km": 10.0,
+  "ground_km": 10.0,
+  "proj_km": 9.8245,
+  "edge_screen_angle_deg": 26.1
+ },
+ "qa": {
+  "canvas_px": [
+   2400,
+   2716
+  ],
+  "text_artists": 28,
+  "text_gate": "pass",
+  "saved_px": [
+   2400,
+   2673
+  ]
+ },
+ "parent_grid": {
+  "shape": [
+   252,
+   244
+  ],
+  "fit_err_m": 0.3464140926325854
+ }
+}

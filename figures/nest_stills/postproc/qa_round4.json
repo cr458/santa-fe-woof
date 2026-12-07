@@ -1,0 +1,27 @@
+{
+ "stations": {
+  "info": {
+   "times": [
+    "2026-12-06T14Z",
+    "2026-12-06T06Z"
+   ],
+   "n_rows": 8,
+   "xlim": [
+    4.0,
+    31.0
+   ]
+  },
+  "qa": {
+   "canvas_px": [
+    2400,
+    1226
+   ],
+   "text_artists": 32,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    1215
+   ]
+  }
+ }
+}

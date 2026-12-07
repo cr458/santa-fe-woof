@@ -1,0 +1,155 @@
+{
+ "north": {
+  "inside_10km": {
+   "max_elev_m": 3372,
+   "at_lat_lon": [
+    36.36,
+    -105.207
+   ],
+   "area_above_3000m_km2": 74.3,
+   "area_above_2700m_km2": 307.9,
+   "max_slope_deg_1km": 22.7,
+   "relief_m": 1530
+  },
+  "outside_10km": {
+   "max_elev_m": 3572,
+   "at_lat_lon": [
+    36.477,
+    -105.159
+   ],
+   "area_above_3000m_km2": 79.9,
+   "area_above_2700m_km2": 358.2,
+   "max_slope_deg_1km": 25.3,
+   "relief_m": 1660
+  }
+ },
+ "south": {
+  "inside_10km": {
+   "max_elev_m": 2699,
+   "at_lat_lon": [
+    35.336,
+    -106.17
+   ],
+   "area_above_3000m_km2": 0.0,
+   "area_above_2700m_km2": 0.0,
+   "max_slope_deg_1km": 16.8,
+   "relief_m": 1161
+  },
+  "outside_10km": {
+   "max_elev_m": 3224,
+   "at_lat_lon": [
+    35.218,
+    -106.451
+   ],
+   "area_above_3000m_km2": 2.7,
+   "area_above_2700m_km2": 12.3,
+   "max_slope_deg_1km": 27.4,
+   "relief_m": 1700
+  }
+ },
+ "east": {
+  "inside_10km": {
+   "max_elev_m": 3131,
+   "at_lat_lon": [
+    36.258,
+    -105.176
+   ],
+   "area_above_3000m_km2": 17.2,
+   "area_above_2700m_km2": 131.4,
+   "max_slope_deg_1km": 22.7,
+   "relief_m": 1469
+  },
+  "outside_10km": {
+   "max_elev_m": 3026,
+   "at_lat_lon": [
+    36.405,
+    -105.064
+   ],
+   "area_above_3000m_km2": 0.0,
+   "area_above_2700m_km2": 17.0,
+   "max_slope_deg_1km": 24.9,
+   "relief_m": 1469
+  }
+ },
+ "west": {
+  "inside_10km": {
+   "max_elev_m": 3044,
+   "at_lat_lon": [
+    36.063,
+    -106.732
+   ],
+   "area_above_3000m_km2": 0.3,
+   "area_above_2700m_km2": 78.2,
+   "max_slope_deg_1km": 24.3,
+   "relief_m": 1453
+  },
+  "outside_10km": {
+   "max_elev_m": 3230,
+   "at_lat_lon": [
+    36.12,
+    -106.812
+   ],
+   "area_above_3000m_km2": 69.5,
+   "area_above_2700m_km2": 180.1,
+   "max_slope_deg_1km": 20.5,
+   "relief_m": 1587
+  }
+ },
+ "peaks_distance_to_nearest_edge_km": {
+  "Santa Fe Baldy": 58.0,
+  "Deception Peak": 54.0,
+  "Lake Peak": 54.0,
+  "Truchas Peak": 47.5,
+  "Redondo Peak": 15.3,
+  "Sandia Crest": "outside domain by 10.7 km"
+ },
+ "domain_corners_lon_lat": [
+  [
+   -106.725,
+   35.306
+  ],
+  [
+   -105.075,
+   35.306
+  ],
+  [
+   -105.064,
+   36.388
+  ],
+  [
+   -106.736,
+   36.388
+  ]
+ ],
+ "peaks_snapped": {
+  "Santa Fe Baldy": {
+   "elev_m": 3832,
+   "elev_ft": 12571
+  },
+  "Deception Peak": {
+   "elev_m": 3752,
+   "elev_ft": 12310
+  },
+  "Lake Peak": {
+   "elev_m": 3752,
+   "elev_ft": 12310
+  },
+  "Truchas Peak": {
+   "elev_m": 3976,
+   "elev_ft": 13046
+  },
+  "Redondo Peak": {
+   "elev_m": 3435,
+   "elev_ft": 11268
+  },
+  "Sandia Crest": {
+   "elev_m": 3249,
+   "elev_ft": 10660
+  }
+ },
+ "frame_km": [
+  220.0,
+  190.0
+ ],
+ "dem": "Terrarium z11, 195 tiles, sampled at 92 m"
+}

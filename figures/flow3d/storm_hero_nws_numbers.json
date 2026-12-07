@@ -1,0 +1,103 @@
+{
+ "time_mdt": "7:00 pm",
+ "file": "full__run-20261206-184659Z_i202610242300Z__chain__run__wrfout__wrfout_d02_2026-10-25_01_00_00.nc",
+ "view": {
+  "look_az": 320.0,
+  "dist": 120.0,
+  "pitch": 22.0,
+  "ve": 1.0,
+  "floor_m": 1300.0
+ },
+ "vertical_exaggeration": 1.0,
+ "colors": "nws",
+ "w_max": 17.614463806152344,
+ "w_max_height_m": 4200.0,
+ "w_iso": 10.0,
+ "updraft_volume_km3": 46.61666666666667,
+ "updrafts": [
+  {
+   "cells": 2195,
+   "volume_km3": 36.583333333333336,
+   "xy": [
+    -8.85155561441107,
+    -11.898633581785177
+   ],
+   "base_m": 4350.0,
+   "top_m": 10350.0,
+   "w_max": 15.995808601379395,
+   "top_xyz": [
+    -10.499999046453592,
+    -12.833333657715322,
+    10350.0
+   ],
+   "from_path_start_km": [
+    -0.9673829481912612,
+    -3.0228527249723367
+   ],
+   "vort_low_max": 0.009715056046843529
+  },
+  {
+   "cells": 589,
+   "volume_km3": 9.816666666666666,
+   "xy": [
+    -7.4745321534145415,
+    -21.622807341925846
+   ],
+   "base_m": 2700.0,
+   "top_m": 5100.0,
+   "w_max": 17.614463806152344,
+   "top_xyz": [
+    -7.499999046453592,
+    -21.50000032438199,
+    5100.0
+   ],
+   "from_path_start_km": [
+    0.40964051280526803,
+    -12.747026485113006
+   ],
+   "vort_low_max": 0.026672830805182457
+  }
+ ],
+ "updraft_top_m": 10350.0,
+ "dbz_low_max": 53.50674819946289,
+ "uh_max": 390.00372314453125,
+ "liquid_cloud_max_gkg": 3.064985990524292,
+ "n_streamlines": 30,
+ "storm_motion_ms": [
+  3.0599999999999996,
+  14.83
+ ],
+ "places": {
+  "shown": [
+   "Santa Fe",
+   "Eldorado",
+   "Pojoaque",
+   "Glorieta"
+  ],
+  "hidden": [],
+  "missed": []
+ },
+ "scale_bar": {
+  "km": 10.0,
+  "ground_km": 10.0,
+  "proj_km": 9.8245,
+  "edge_screen_angle_deg": 26.1
+ },
+ "qa": {
+  "canvas_px": [
+   2400,
+   1464
+  ],
+  "text_artists": 34,
+  "text_gate": "pass",
+  "saved_px": [
+   2400,
+   1421
+  ]
+ },
+ "seconds": {
+  "terrain": 11.1,
+  "air": 6.9,
+  "total": 21.3
+ }
+}

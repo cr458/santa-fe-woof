@@ -1,0 +1,66 @@
+{
+ "sub": 8,
+ "workers": 12,
+ "single_frame_both_s": 5.66,
+ "setup_s": 6.4,
+ "estimated_wall_min": 3.8,
+ "prefs": {
+  "Santa Fe": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "Santa Fe Baldy": [
+   -9.0,
+   0.0,
+   "right",
+   "center"
+  ],
+  "Lake Peak": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "Ski Santa Fe": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "Tesuque": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "Eldorado": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "La Cienega": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "Pojoaque": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "_scale_side": 1
+ },
+ "layout": "v3: no band, scene fills 1920 x 1080",
+ "parallel_wall_s": 280.6,
+ "worker_frame_s_mean": 6.83,
+ "overlay_gate_fails": 0,
+ "frames": {
+  "night_sw_nws": 481,
+  "night_sw": 481
+ }
+}

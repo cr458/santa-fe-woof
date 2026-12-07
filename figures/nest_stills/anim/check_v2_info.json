@@ -1,0 +1,182 @@
+{
+ "night_sw_hold": {
+  "video_frame": 10,
+  "source_frame": 0,
+  "shape": [
+   1080,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 1.42
+ },
+ "night_sw_8pm": {
+  "video_frame": 126,
+  "source_frame": 96,
+  "shape": [
+   1080,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 1.49
+ },
+ "night_sw_1am": {
+  "video_frame": 286,
+  "source_frame": 256,
+  "shape": [
+   1080,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 1.41
+ },
+ "night_sw_3_45am": {
+  "video_frame": 374,
+  "source_frame": 344,
+  "shape": [
+   1080,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 1.41
+ },
+ "night_sw_6_30am": {
+  "video_frame": 462,
+  "source_frame": 432,
+  "shape": [
+   1080,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 1.48
+ },
+ "night_sw_7_45am": {
+  "video_frame": 502,
+  "source_frame": 472,
+  "shape": [
+   1080,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 1.24
+ },
+ "sky_heat_sw_hold": {
+  "video_frame": 10,
+  "source_frame": 0,
+  "shape": [
+   1080,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 0.97
+ },
+ "sky_heat_sw_8pm": {
+  "video_frame": 118,
+  "source_frame": 88,
+  "shape": [
+   1080,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 1.04
+ },
+ "sky_heat_sw_1am": {
+  "video_frame": 278,
+  "source_frame": 248,
+  "shape": [
+   1080,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 0.91
+ },
+ "sky_heat_sw_3_45am": {
+  "video_frame": 366,
+  "source_frame": 336,
+  "shape": [
+   1080,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 0.9
+ },
+ "sky_heat_sw_6_30am": {
+  "video_frame": 454,
+  "source_frame": 424,
+  "shape": [
+   1080,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 1.0
+ },
+ "sky_heat_sw_7_45am": {
+  "video_frame": 494,
+  "source_frame": 464,
+  "shape": [
+   1080,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 0.89
+ },
+ "night_sw_nws_hold": {
+  "video_frame": 10,
+  "source_frame": 0,
+  "shape": [
+   1080,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 1.59
+ },
+ "night_sw_nws_8pm": {
+  "video_frame": 126,
+  "source_frame": 96,
+  "shape": [
+   1080,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 1.66
+ },
+ "night_sw_nws_1am": {
+  "video_frame": 286,
+  "source_frame": 256,
+  "shape": [
+   1080,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 1.58
+ },
+ "night_sw_nws_3_45am": {
+  "video_frame": 374,
+  "source_frame": 344,
+  "shape": [
+   1080,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 1.62
+ },
+ "night_sw_nws_6_30am": {
+  "video_frame": 462,
+  "source_frame": 432,
+  "shape": [
+   1080,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 1.67
+ },
+ "night_sw_nws_7_45am": {
+  "video_frame": 502,
+  "source_frame": 472,
+  "shape": [
+   1080,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 1.45
+ }
+}

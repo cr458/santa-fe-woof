@@ -1,0 +1,107 @@
+{
+ "wind": {
+  "info": {
+   "scale": [
+    0.0,
+    35.0
+   ],
+   "saturated": true,
+   "panels": {
+    "windy": {
+     "frame": 5,
+     "utc": "2026-12-06T01:15:00",
+     "mst": "6:15 pm MST, Sat 5 Dec"
+    },
+    "cold": {
+     "frame": 56,
+     "utc": "2026-12-06T14:00:00",
+     "mst": "7 am MST, Sun 6 Dec"
+    }
+   }
+  },
+  "qa": {
+   "canvas_px": [
+    2400,
+    1689
+   ],
+   "text_artists": 21,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    1677
+   ]
+  }
+ },
+ "wind_phone": {
+  "info": {
+   "scale": [
+    0.0,
+    35.0
+   ],
+   "saturated": true,
+   "panels": {
+    "windy": {
+     "frame": 5,
+     "utc": "2026-12-06T01:15:00",
+     "mst": "6:15 pm MST, Sat 5 Dec"
+    },
+    "cold": {
+     "frame": 56,
+     "utc": "2026-12-06T14:00:00",
+     "mst": "7 am MST, Sun 6 Dec"
+    }
+   }
+  },
+  "qa": {
+   "canvas_px": [
+    1080,
+    2941
+   ],
+   "text_artists": 21,
+   "text_gate": "pass",
+   "saved_px": [
+    1080,
+    2911
+   ]
+  }
+ },
+ "oblique": {
+  "qa": {
+   "canvas_px": [
+    2400,
+    2194
+   ],
+   "text_artists": 18,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    2120
+   ]
+  },
+  "frame": 56,
+  "mst": "7 am MST, Sun 6 Dec",
+  "shown": [
+   "Santa Fe",
+   "Santa Fe Baldy",
+   "Lake Peak",
+   "Ski Santa Fe",
+   "Tesuque",
+   "Eldorado",
+   "La Cienega"
+  ],
+  "hidden": [],
+  "missed": [],
+  "camera": {
+   "look_az_deg": 42.0,
+   "dist_km": 58.0,
+   "height_km_exag": 30.0,
+   "vertical_exaggeration": 1.75,
+   "depth_steps": 14845,
+   "step_ratio": 9.772230179652764e-05,
+   "north_screen_vector": [
+    -0.896,
+    -0.444
+   ]
+  }
+ }
+}

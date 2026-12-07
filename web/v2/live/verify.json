@@ -1,0 +1,6 @@
+{
+ "schema": "sfwx.verify/v1",
+ "sample": false,
+ "rows": [],
+ "note": "Scoring against stations starts once the forecast runs daily."
+}

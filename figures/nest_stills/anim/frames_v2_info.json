@@ -1,0 +1,96 @@
+{
+ "sub": 8,
+ "workers": 12,
+ "single_frame_both_videos_s": 4.6,
+ "setup_s": 7.1,
+ "estimated_wall_min": 3.1,
+ "glw_mode": "rel",
+ "glw": {
+  "clear_fit_w_per_km": -36.33,
+  "clear_fit_at_0km": 275.0,
+  "clear_fit_frames": "5:00-8:00 am MST",
+  "raw": {
+   "p0_5": 150.4,
+   "p99_5": 296.3,
+   "lo": 150.0,
+   "hi": 300.0,
+   "min": 141.0,
+   "max": 310.1,
+   "below": 6187,
+   "above": 2948
+  },
+  "rel": {
+   "p0_5": -4.0,
+   "p99_5": 115.7,
+   "lo": -20.0,
+   "hi": 120.0,
+   "min": -8.5,
+   "max": 119.1,
+   "below": 0,
+   "above": 0
+  }
+ },
+ "prefs": {
+  "Santa Fe": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "Santa Fe Baldy": [
+   -9.0,
+   0.0,
+   "right",
+   "center"
+  ],
+  "Lake Peak": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "Ski Santa Fe": [
+   -9.0,
+   0.0,
+   "right",
+   "center"
+  ],
+  "Tesuque": [
+   -9.0,
+   0.0,
+   "right",
+   "center"
+  ],
+  "Eldorado": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "La Cienega": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "Pojoaque": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "_scale_side": 1
+ },
+ "crop": [
+  14,
+  896
+ ],
+ "parallel_wall_s": 277.2,
+ "worker_frame_s_mean": 6.75,
+ "overlay_gate_fails": 0,
+ "fail_frames": [],
+ "frames": {
+  "night_sw": 481,
+  "sky_heat_sw": 473
+ }
+}

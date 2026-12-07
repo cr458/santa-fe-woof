@@ -1,0 +1,38 @@
+{
+  "text_gate": "pass",
+  "canvas_px": [
+    2400,
+    2195
+  ],
+  "text_artists": 26,
+  "auto_fix_iters": 0,
+  "fixes": [],
+  "overflow": [],
+  "legend_overflow": [],
+  "overlaps": [],
+  "saved_px": [
+    2400,
+    2195
+  ],
+  "preset": "doc",
+  "figure": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/hero_7am.png",
+  "archived_prev": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/previous/hero_7am_20261207_070744.png",
+  "meta": {
+    "scale": [
+      -5.0,
+      31.0
+    ],
+    "scale_kind": "viridis",
+    "units": "°F",
+    "when": "7 am MST, Sun 6 Dec",
+    "scale_bar_km": 5.0,
+    "has_32F": false,
+    "isolines": [
+      25.0
+    ],
+    "missed_labels": [],
+    "shown_min": -4.41,
+    "shown_max": 30.72,
+    "mode": "house"
+  }
+}

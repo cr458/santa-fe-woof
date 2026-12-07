@@ -1,0 +1,849 @@
+{
+ "run": "pilot/overnight/t1-bref (bit-identical to pilot/nest_b for U10, V10, WSPD10MAX, T2)",
+ "night_table": {
+  "6 pm MST, Sat 5 Dec": {
+   "output": 4,
+   "median_mph": 10.19,
+   "p90_mph": 19.77,
+   "max_mph": 51.44,
+   "max_at": {
+    "lat": 35.7499,
+    "lon": -105.7606,
+    "hgt_m": 3272,
+    "where": "5.2 km S of Lake Peak"
+   },
+   "calm_lt_2mph_pct": 2.83
+  },
+  "12 am MST, Sun 6 Dec": {
+   "output": 28,
+   "median_mph": 9.45,
+   "p90_mph": 17.53,
+   "max_mph": 38.66,
+   "max_at": {
+    "lat": 35.6769,
+    "lon": -105.8019,
+    "hgt_m": 3136,
+    "where": "10.8 km NNW of Glorieta"
+   },
+   "calm_lt_2mph_pct": 4.35
+  },
+  "7 am MST, Sun 6 Dec": {
+   "output": 56,
+   "median_mph": 7.91,
+   "p90_mph": 12.77,
+   "max_mph": 27.92,
+   "max_at": {
+    "lat": 35.8899,
+    "lon": -105.6664,
+    "hgt_m": 3254,
+    "where": "10.3 km NE of Santa Fe Baldy"
+   },
+   "calm_lt_2mph_pct": 7.66
+  }
+ },
+ "rotation": {
+  "max_speed_change_ms": 6.724569168170547e-07,
+  "map_frame_vs_grid_relative_max_ms": 0.0,
+  "alpha_deg_range": [
+   -0.151,
+   0.151
+  ]
+ },
+ "wspd10max": {
+  "output0_all_zero": true,
+  "ge_instantaneous_same_output_frac": 1.0,
+  "ge_instantaneous_previous_output_frac": 0.7895,
+  "ge_prev_output_minus_1mph_frac": 1.0,
+  "decreases_between_outputs_frac": 0.5429,
+  "median_ratio_to_instantaneous": 1.038,
+  "domain_max_by_output_mph": [
+   0.0,
+   53.6,
+   45.1,
+   48.6,
+   51.5,
+   51.4,
+   51.0,
+   45.7,
+   44.3,
+   44.9,
+   46.4,
+   49.8,
+   50.4,
+   50.2,
+   50.8,
+   51.0,
+   49.6,
+   49.7,
+   46.8,
+   45.1,
+   45.8,
+   44.0,
+   43.8,
+   42.8,
+   41.3,
+   39.8,
+   39.8,
+   40.0,
+   38.9,
+   39.1,
+   39.8,
+   40.0,
+   39.9,
+   39.0,
+   37.7,
+   36.2,
+   35.5,
+   35.4,
+   35.2,
+   34.5,
+   33.8,
+   33.0,
+   31.9,
+   30.8,
+   31.8,
+   32.2,
+   32.7,
+   32.8,
+   32.6,
+   32.6,
+   32.6,
+   32.0,
+   31.6,
+   31.3,
+   30.6,
+   29.6,
+   28.8,
+   27.9,
+   26.3,
+   24.3,
+   22.2
+  ],
+  "domain_max_instantaneous_by_output_mph": [
+   29.4,
+   42.0,
+   45.1,
+   48.6,
+   51.4,
+   51.0,
+   45.7,
+   44.3,
+   43.9,
+   44.7,
+   46.4,
+   49.8,
+   49.6,
+   50.2,
+   50.6,
+   47.9,
+   47.3,
+   46.7,
+   42.9,
+   43.1,
+   43.6,
+   43.7,
+   42.7,
+   39.8,
+   39.7,
+   39.4,
+   39.5,
+   38.9,
+   38.7,
+   38.3,
+   39.8,
+   39.2,
+   37.7,
+   37.7,
+   36.2,
+   35.5,
+   35.4,
+   35.2,
+   34.4,
+   33.7,
+   33.0,
+   32.0,
+   30.8,
+   30.6,
+   31.6,
+   32.2,
+   32.0,
+   32.3,
+   32.3,
+   32.6,
+   32.0,
+   31.6,
+   31.3,
+   30.6,
+   29.6,
+   28.8,
+   27.9,
+   26.3,
+   24.3,
+   22.2,
+   20.1
+  ],
+  "reading": "max of the 10 m wind over the model steps since the previous 15-min output (reset at each output; zero at the first output). It is never below the instantaneous speed at its own output, and it is not a running maximum (it falls between outputs at about half the cell-steps)."
+ },
+ "peak": {
+  "mph": 53.6,
+  "output": 1,
+  "interval_mst": "5 pm to 5:15 pm",
+  "cell": [
+   93,
+   104
+  ],
+  "hgt_m": 3261.3,
+  "at": {
+   "lat": 35.753,
+   "lon": -105.7568,
+   "hgt_m": 3261,
+   "where": "4.9 km SSE of Lake Peak"
+  },
+  "inst_speed_same_output_mph": 37.93
+ },
+ "peak_field": {
+  "min_mph": 6.7,
+  "median_mph": 17.3,
+  "p99_mph": 41.8,
+  "max_mph": 53.6,
+  "cells_max_in_first_hour_pct": 42.8,
+  "cells_max_in_first_15min_pct": 19.0,
+  "cells_over_40mph": 346,
+  "cells_over_30mph_pct": 8.4,
+  "max_from_7pm_mph": 51.0,
+  "max_from_7pm_at": {
+   "output": 15,
+   "mst": "8:45 pm MST, Sat 5 Dec",
+   "cell": [
+    107,
+    103
+   ],
+   "lat": 35.7956,
+   "lon": -105.7605,
+   "hgt_m": 3631,
+   "where": "1.0 km E of Lake Peak"
+  },
+  "median_ratio_peak_from_7pm_to_peak": 1.0
+ },
+ "calm_vs_cold_blocks_above_2500m": {
+  "definition": "cold block: 2 m temperature more than 5 F below the linear height fit of all cells above 2,500 m at that output; calm: 10 m speed < 2 mph",
+  "by_hour": {
+   "5 pm": {
+    "calm_pct_all": 2.5,
+    "calm_pct_above_2500": 0.0,
+    "cold_block_pct_above_2500": 0.0,
+    "resid_sd_f": 1.35,
+    "resid_mean_calm_f": null,
+    "resid_mean_not_calm_f": -0.0,
+    "cold_blocks_that_are_calm_pct": null,
+    "cold_blocks_under_5mph_pct": null,
+    "median_speed_cold_blocks_mph": null,
+    "median_speed_rest_mph": 14.6,
+    "corr_resid_speed": -0.23
+   },
+   "6 pm": {
+    "calm_pct_all": 2.8,
+    "calm_pct_above_2500": 2.7,
+    "cold_block_pct_above_2500": 7.2,
+    "resid_sd_f": 2.62,
+    "resid_mean_calm_f": -3.13,
+    "resid_mean_not_calm_f": 0.09,
+    "cold_blocks_that_are_calm_pct": 5.6,
+    "cold_blocks_under_5mph_pct": 26.8,
+    "median_speed_cold_blocks_mph": 6.8,
+    "median_speed_rest_mph": 15.9,
+    "corr_resid_speed": 0.57
+   },
+   "7 pm": {
+    "calm_pct_all": 6.5,
+    "calm_pct_above_2500": 2.8,
+    "cold_block_pct_above_2500": 2.3,
+    "resid_sd_f": 1.71,
+    "resid_mean_calm_f": -2.65,
+    "resid_mean_not_calm_f": 0.08,
+    "cold_blocks_that_are_calm_pct": 6.0,
+    "cold_blocks_under_5mph_pct": 30.7,
+    "median_speed_cold_blocks_mph": 6.0,
+    "median_speed_rest_mph": 14.1,
+    "corr_resid_speed": 0.32
+   },
+   "8 pm": {
+    "calm_pct_all": 7.2,
+    "calm_pct_above_2500": 1.1,
+    "cold_block_pct_above_2500": 1.4,
+    "resid_sd_f": 1.14,
+    "resid_mean_calm_f": -1.32,
+    "resid_mean_not_calm_f": 0.01,
+    "cold_blocks_that_are_calm_pct": 6.5,
+    "cold_blocks_under_5mph_pct": 36.6,
+    "median_speed_cold_blocks_mph": 6.0,
+    "median_speed_rest_mph": 15.1,
+    "corr_resid_speed": 0.14
+   },
+   "9 pm": {
+    "calm_pct_all": 5.2,
+    "calm_pct_above_2500": 0.8,
+    "cold_block_pct_above_2500": 0.7,
+    "resid_sd_f": 0.88,
+    "resid_mean_calm_f": -1.84,
+    "resid_mean_not_calm_f": 0.01,
+    "cold_blocks_that_are_calm_pct": 20.0,
+    "cold_blocks_under_5mph_pct": 46.7,
+    "median_speed_cold_blocks_mph": 5.1,
+    "median_speed_rest_mph": 16.5,
+    "corr_resid_speed": 0.06
+   },
+   "10 pm": {
+    "calm_pct_all": 6.1,
+    "calm_pct_above_2500": 1.0,
+    "cold_block_pct_above_2500": 0.2,
+    "resid_sd_f": 0.91,
+    "resid_mean_calm_f": -1.0,
+    "resid_mean_not_calm_f": 0.01,
+    "cold_blocks_that_are_calm_pct": 20.0,
+    "cold_blocks_under_5mph_pct": 53.3,
+    "median_speed_cold_blocks_mph": 4.7,
+    "median_speed_rest_mph": 14.6,
+    "corr_resid_speed": 0.15
+   },
+   "11 pm": {
+    "calm_pct_all": 5.0,
+    "calm_pct_above_2500": 1.4,
+    "cold_block_pct_above_2500": 1.6,
+    "resid_sd_f": 1.3,
+    "resid_mean_calm_f": -1.22,
+    "resid_mean_not_calm_f": 0.02,
+    "cold_blocks_that_are_calm_pct": 8.8,
+    "cold_blocks_under_5mph_pct": 43.1,
+    "median_speed_cold_blocks_mph": 5.4,
+    "median_speed_rest_mph": 14.5,
+    "corr_resid_speed": 0.16
+   },
+   "12 am": {
+    "calm_pct_all": 4.3,
+    "calm_pct_above_2500": 1.2,
+    "cold_block_pct_above_2500": 1.0,
+    "resid_sd_f": 1.05,
+    "resid_mean_calm_f": -0.92,
+    "resid_mean_not_calm_f": 0.01,
+    "cold_blocks_that_are_calm_pct": 12.9,
+    "cold_blocks_under_5mph_pct": 51.6,
+    "median_speed_cold_blocks_mph": 4.8,
+    "median_speed_rest_mph": 14.8,
+    "corr_resid_speed": 0.1
+   },
+   "1 am": {
+    "calm_pct_all": 4.4,
+    "calm_pct_above_2500": 1.1,
+    "cold_block_pct_above_2500": 1.3,
+    "resid_sd_f": 1.11,
+    "resid_mean_calm_f": -1.55,
+    "resid_mean_not_calm_f": 0.02,
+    "cold_blocks_that_are_calm_pct": 8.4,
+    "cold_blocks_under_5mph_pct": 36.1,
+    "median_speed_cold_blocks_mph": 5.8,
+    "median_speed_rest_mph": 14.6,
+    "corr_resid_speed": 0.18
+   },
+   "2 am": {
+    "calm_pct_all": 3.3,
+    "calm_pct_above_2500": 1.3,
+    "cold_block_pct_above_2500": 1.2,
+    "resid_sd_f": 1.02,
+    "resid_mean_calm_f": -0.6,
+    "resid_mean_not_calm_f": 0.01,
+    "cold_blocks_that_are_calm_pct": 10.0,
+    "cold_blocks_under_5mph_pct": 45.0,
+    "median_speed_cold_blocks_mph": 5.3,
+    "median_speed_rest_mph": 14.1,
+    "corr_resid_speed": 0.13
+   },
+   "3 am": {
+    "calm_pct_all": 3.4,
+    "calm_pct_above_2500": 1.6,
+    "cold_block_pct_above_2500": 2.9,
+    "resid_sd_f": 1.57,
+    "resid_mean_calm_f": -1.1,
+    "resid_mean_not_calm_f": 0.02,
+    "cold_blocks_that_are_calm_pct": 7.5,
+    "cold_blocks_under_5mph_pct": 38.2,
+    "median_speed_cold_blocks_mph": 5.7,
+    "median_speed_rest_mph": 12.9,
+    "corr_resid_speed": 0.23
+   },
+   "4 am": {
+    "calm_pct_all": 3.9,
+    "calm_pct_above_2500": 2.7,
+    "cold_block_pct_above_2500": 9.8,
+    "resid_sd_f": 3.11,
+    "resid_mean_calm_f": -3.39,
+    "resid_mean_not_calm_f": 0.09,
+    "cold_blocks_that_are_calm_pct": 6.9,
+    "cold_blocks_under_5mph_pct": 31.0,
+    "median_speed_cold_blocks_mph": 6.5,
+    "median_speed_rest_mph": 12.5,
+    "corr_resid_speed": 0.65
+   },
+   "5 am": {
+    "calm_pct_all": 4.7,
+    "calm_pct_above_2500": 2.7,
+    "cold_block_pct_above_2500": 9.9,
+    "resid_sd_f": 3.09,
+    "resid_mean_calm_f": -2.93,
+    "resid_mean_not_calm_f": 0.08,
+    "cold_blocks_that_are_calm_pct": 7.0,
+    "cold_blocks_under_5mph_pct": 29.8,
+    "median_speed_cold_blocks_mph": 6.8,
+    "median_speed_rest_mph": 12.2,
+    "corr_resid_speed": 0.6
+   },
+   "6 am": {
+    "calm_pct_all": 6.3,
+    "calm_pct_above_2500": 2.1,
+    "cold_block_pct_above_2500": 10.9,
+    "resid_sd_f": 3.27,
+    "resid_mean_calm_f": -3.88,
+    "resid_mean_not_calm_f": 0.08,
+    "cold_blocks_that_are_calm_pct": 6.5,
+    "cold_blocks_under_5mph_pct": 30.5,
+    "median_speed_cold_blocks_mph": 6.7,
+    "median_speed_rest_mph": 12.1,
+    "corr_resid_speed": 0.64
+   },
+   "7 am": {
+    "calm_pct_all": 7.7,
+    "calm_pct_above_2500": 2.3,
+    "cold_block_pct_above_2500": 12.8,
+    "resid_sd_f": 3.56,
+    "resid_mean_calm_f": -3.99,
+    "resid_mean_not_calm_f": 0.09,
+    "cold_blocks_that_are_calm_pct": 6.6,
+    "cold_blocks_under_5mph_pct": 33.5,
+    "median_speed_cold_blocks_mph": 6.4,
+    "median_speed_rest_mph": 10.7,
+    "corr_resid_speed": 0.68
+   },
+   "8 am": {
+    "calm_pct_all": 9.6,
+    "calm_pct_above_2500": 7.4,
+    "cold_block_pct_above_2500": 0.1,
+    "resid_sd_f": 1.35,
+    "resid_mean_calm_f": -0.57,
+    "resid_mean_not_calm_f": 0.05,
+    "cold_blocks_that_are_calm_pct": 40.0,
+    "cold_blocks_under_5mph_pct": 80.0,
+    "median_speed_cold_blocks_mph": 3.6,
+    "median_speed_rest_mph": 6.9,
+    "corr_resid_speed": 0.23
+   }
+  },
+  "cells": 6489
+ },
+ "scale": {
+  "p99_5": 31.89,
+  "lo": 0.0,
+  "hi": 35.0,
+  "max": 51.44,
+  "cells_above": 3085,
+  "cells": 1363716
+ },
+ "series": {
+  "domain_max_mph": [
+   29.45,
+   41.95,
+   45.07,
+   48.6,
+   51.44,
+   50.98,
+   45.68,
+   44.32,
+   43.86,
+   44.71,
+   46.38,
+   49.84,
+   49.62,
+   50.15,
+   50.56,
+   47.87,
+   47.3,
+   46.71,
+   42.94,
+   43.09,
+   43.63,
+   43.74,
+   42.68,
+   39.79,
+   39.73,
+   39.43,
+   39.5,
+   38.89,
+   38.66,
+   38.27,
+   39.77,
+   39.19,
+   37.66,
+   37.69,
+   36.25,
+   35.48,
+   35.42,
+   35.16,
+   34.39,
+   33.73,
+   32.98,
+   31.95,
+   30.82,
+   30.56,
+   31.57,
+   32.19,
+   31.97,
+   32.34,
+   32.31,
+   32.57,
+   31.99,
+   31.6,
+   31.3,
+   30.58,
+   29.64,
+   28.76,
+   27.92,
+   26.29,
+   24.31,
+   22.23,
+   20.08
+  ],
+  "domain_median_mph": [
+   10.62,
+   11.23,
+   11.68,
+   11.23,
+   10.19,
+   9.47,
+   9.41,
+   9.35,
+   9.27,
+   9.26,
+   9.06,
+   9.29,
+   9.51,
+   9.61,
+   9.44,
+   9.51,
+   9.4,
+   9.1,
+   8.95,
+   9.01,
+   9.27,
+   9.57,
+   9.56,
+   9.51,
+   9.58,
+   9.67,
+   9.54,
+   9.4,
+   9.45,
+   9.46,
+   9.3,
+   9.25,
+   9.33,
+   9.43,
+   9.69,
+   9.93,
+   10.1,
+   10.29,
+   10.34,
+   10.28,
+   9.98,
+   9.74,
+   9.47,
+   9.35,
+   9.01,
+   8.73,
+   8.45,
+   8.34,
+   8.35,
+   8.29,
+   8.19,
+   8.25,
+   8.33,
+   8.32,
+   8.19,
+   8.07,
+   7.91,
+   7.65,
+   7.08,
+   6.31,
+   6.03
+  ]
+ },
+ "verify_recolour": {
+  "sw": {
+   "width": 1200,
+   "geometry_s": 1.2,
+   "max_abs_diff": 1,
+   "mean_abs_diff": 0.0002,
+   "px_diff_gt1": 0,
+   "coverage_equal": true
+  },
+  "foothills": {
+   "width": 1200,
+   "geometry_s": 1.3,
+   "max_abs_diff": 1,
+   "mean_abs_diff": 0.0003,
+   "px_diff_gt1": 0,
+   "coverage_equal": true
+  }
+ },
+ "peak_still": {
+  "qa": {
+   "canvas_px": [
+    2400,
+    2195
+   ],
+   "text_artists": 22,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    2195
+   ]
+  },
+  "scale": [
+   0.0,
+   55.0
+  ],
+  "peak_mph": 53.6,
+  "peak_cell": [
+   93,
+   104
+  ],
+  "peak_output": 1,
+  "peak_label": "54 mph",
+  "missed": [],
+  "field": "max over outputs 1-60 of WSPD10MAX"
+ },
+ "resolution_still": {
+  "qa": {
+   "canvas_px": [
+    2400,
+    1049
+   ],
+   "text_artists": 25,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    1037
+   ]
+  },
+  "scale": [
+   0.0,
+   30.0
+  ],
+  "box_km": [
+   -9.0,
+   14.0,
+   -8.0,
+   14.0
+  ],
+  "panels": {
+   "HRRR 3 km": {
+    "min": 0.4,
+    "max": 19.3,
+    "median": 7.7,
+    "p90": 12.0,
+    "sd": 3.22,
+    "streaks": 334,
+    "cells_in_box": 75
+   },
+   "WOOF 1 km": {
+    "min": 0.4,
+    "max": 22.5,
+    "median": 9.7,
+    "p90": 14.6,
+    "sd": 4.13,
+    "streaks": 331,
+    "cells_in_box": 506
+   },
+   "WOOF 333 m": {
+    "min": 0.1,
+    "max": 26.2,
+    "median": 8.7,
+    "p90": 15.5,
+    "sd": 4.67,
+    "streaks": 319,
+    "cells_in_box": 4554
+   }
+  },
+  "hrrr": {
+   "rotation_check_max_ms": 0.0,
+   "rotation_deg": [
+    4.54,
+    6.11
+   ]
+  },
+  "seeds": 342,
+  "seed_spacing_km": 1.2,
+  "streak_seconds": 240,
+  "when": "7 am MST, Sun 6 Dec"
+ },
+ "foothills_box": {
+  "definition": "h_wind box; low: model height < 2,200 m; steep: slope > 8 deg",
+  "cells": {
+   "box": 4554,
+   "low": 1345,
+   "high": 698,
+   "steep": 1919
+  },
+  "by_time": {
+   "6 pm": {
+    "steep_cells_downslope_frac": 0.43,
+    "low_mean_wind_from_deg": 344,
+    "low_median_mph": 9.0,
+    "above_3000m_p50_p90_max_mph": [
+     23.5,
+     37.3,
+     51.4
+    ]
+   },
+   "9 pm": {
+    "steep_cells_downslope_frac": 0.37,
+    "low_mean_wind_from_deg": 347,
+    "low_median_mph": 8.2,
+    "above_3000m_p50_p90_max_mph": [
+     22.0,
+     34.2,
+     46.2
+    ]
+   },
+   "1 am": {
+    "steep_cells_downslope_frac": 0.49,
+    "low_mean_wind_from_deg": 31,
+    "low_median_mph": 11.2,
+    "above_3000m_p50_p90_max_mph": [
+     19.4,
+     29.6,
+     37.5
+    ]
+   },
+   "4 am": {
+    "steep_cells_downslope_frac": 0.6,
+    "low_mean_wind_from_deg": 22,
+    "low_median_mph": 11.9,
+    "above_3000m_p50_p90_max_mph": [
+     17.2,
+     25.4,
+     31.1
+    ]
+   },
+   "7 am": {
+    "steep_cells_downslope_frac": 0.62,
+    "low_mean_wind_from_deg": 349,
+    "low_median_mph": 6.8,
+    "above_3000m_p50_p90_max_mph": [
+     16.0,
+     21.0,
+     26.2
+    ]
+   },
+   "8 am": {
+    "steep_cells_downslope_frac": 0.55,
+    "low_mean_wind_from_deg": 346,
+    "low_median_mph": 6.4,
+    "above_3000m_p50_p90_max_mph": [
+     10.4,
+     15.3,
+     18.9
+    ]
+   }
+  }
+ },
+ "peak_still_nws": {
+  "qa": {
+   "canvas_px": [
+    2400,
+    2195
+   ],
+   "text_artists": 28,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    2195
+   ]
+  },
+  "scale": [
+   0.0,
+   55.0
+  ],
+  "peak_mph": 53.6,
+  "peak_cell": [
+   93,
+   104
+  ],
+  "peak_output": 1,
+  "peak_label": "54 mph",
+  "missed": [],
+  "field": "max over outputs 1-60 of WSPD10MAX"
+ },
+ "resolution_still_nws": {
+  "qa": {
+   "canvas_px": [
+    2400,
+    1049
+   ],
+   "text_artists": 25,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    1037
+   ]
+  },
+  "scale": [
+   0.0,
+   30.0
+  ],
+  "box_km": [
+   -9.0,
+   14.0,
+   -8.0,
+   14.0
+  ],
+  "panels": {
+   "HRRR 3 km": {
+    "min": 0.4,
+    "max": 19.3,
+    "median": 7.7,
+    "p90": 12.0,
+    "sd": 3.22,
+    "streaks": 334,
+    "cells_in_box": 75
+   },
+   "WOOF 1 km": {
+    "min": 0.4,
+    "max": 22.5,
+    "median": 9.7,
+    "p90": 14.6,
+    "sd": 4.13,
+    "streaks": 331,
+    "cells_in_box": 506
+   },
+   "WOOF 333 m": {
+    "min": 0.1,
+    "max": 26.2,
+    "median": 8.7,
+    "p90": 15.5,
+    "sd": 4.67,
+    "streaks": 319,
+    "cells_in_box": 4554
+   }
+  },
+  "hrrr": {
+   "rotation_check_max_ms": 0.0,
+   "rotation_deg": [
+    4.54,
+    6.11
+   ]
+  },
+  "seeds": 342,
+  "seed_spacing_km": 1.2,
+  "streak_seconds": 240,
+  "when": "7 am MST, Sun 6 Dec"
+ }
+}

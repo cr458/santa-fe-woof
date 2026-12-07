@@ -1,0 +1,369 @@
+{
+ "oblique": {
+  "qa": {
+   "canvas_px": [
+    2400,
+    1037
+   ],
+   "text_artists": 18,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    969
+   ]
+  },
+  "frame": 56,
+  "mst": "7 am MST, Sun 6 Dec",
+  "shown": [
+   "Santa Fe",
+   "Santa Fe Baldy",
+   "Lake Peak",
+   "Ski Santa Fe",
+   "Tesuque",
+   "Eldorado",
+   "La Cienega"
+  ],
+  "hidden": [],
+  "missed": [],
+  "camera": {
+   "look_az_deg": 40.0,
+   "dist_km": 110.0,
+   "height_km_exag": 30.0,
+   "vertical_exaggeration": 2.0,
+   "depth_steps": 4073,
+   "step_ratio": 0.00017137505686463207,
+   "north_screen_vector": [
+    -0.964,
+    -0.264
+   ]
+  }
+ },
+ "hero": {
+  "info": {
+   "frame": 56,
+   "utc": "2026-12-06T14:00:00",
+   "mst": "7 am MST, Sun 6 Dec",
+   "scale": [
+    -5.0,
+    31.0
+   ],
+   "mode": "viridis",
+   "has_32F": false,
+   "isolines": [
+    25.0
+   ],
+   "missed_labels": []
+  },
+  "qa": {
+   "canvas_px": [
+    2400,
+    2195
+   ],
+   "text_artists": 26,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    2195
+   ]
+  }
+ },
+ "hero_phone": {
+  "info": {
+   "frame": 56,
+   "utc": "2026-12-06T14:00:00",
+   "mst": "7 am MST, Sun 6 Dec",
+   "scale": [
+    -5.0,
+    31.0
+   ],
+   "mode": "viridis",
+   "has_32F": false,
+   "isolines": [
+    25.0
+   ],
+   "missed_labels": []
+  },
+  "qa": {
+   "canvas_px": [
+    1080,
+    1617
+   ],
+   "text_artists": 21,
+   "text_gate": "pass",
+   "saved_px": [
+    1080,
+    1535
+   ]
+  }
+ },
+ "hero_stepped": {
+  "info": {
+   "frame": 56,
+   "utc": "2026-12-06T14:00:00",
+   "mst": "7 am MST, Sun 6 Dec",
+   "scale": [
+    -5.0,
+    35.0
+   ],
+   "mode": "stepped",
+   "has_32F": false,
+   "isolines": [],
+   "missed_labels": []
+  },
+  "qa": {
+   "canvas_px": [
+    2400,
+    2195
+   ],
+   "text_artists": 25,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    2195
+   ]
+  }
+ },
+ "hero_stepped_phone": {
+  "info": {
+   "frame": 56,
+   "utc": "2026-12-06T14:00:00",
+   "mst": "7 am MST, Sun 6 Dec",
+   "scale": [
+    -5.0,
+    35.0
+   ],
+   "mode": "stepped",
+   "has_32F": false,
+   "isolines": [],
+   "missed_labels": []
+  },
+  "qa": {
+   "canvas_px": [
+    1080,
+    1617
+   ],
+   "text_artists": 20,
+   "text_gate": "pass",
+   "saved_px": [
+    1080,
+    1535
+   ]
+  }
+ },
+ "hero_nws": {
+  "info": {
+   "frame": 56,
+   "utc": "2026-12-06T14:00:00",
+   "mst": "7 am MST, Sun 6 Dec",
+   "scale": [
+    -5,
+    35
+   ],
+   "mode": "nws",
+   "has_32F": false,
+   "isolines": [],
+   "missed_labels": []
+  },
+  "qa": {
+   "canvas_px": [
+    2400,
+    2195
+   ],
+   "text_artists": 25,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    2195
+   ]
+  }
+ },
+ "hero_nws_phone": {
+  "info": {
+   "frame": 56,
+   "utc": "2026-12-06T14:00:00",
+   "mst": "7 am MST, Sun 6 Dec",
+   "scale": [
+    -5,
+    35
+   ],
+   "mode": "nws",
+   "has_32F": false,
+   "isolines": [],
+   "missed_labels": []
+  },
+  "qa": {
+   "canvas_px": [
+    1080,
+    1617
+   ],
+   "text_artists": 20,
+   "text_gate": "pass",
+   "saved_px": [
+    1080,
+    1535
+   ]
+  }
+ },
+ "resolution": {
+  "info": {
+   "hour_utc": "2026-12-06T14:00:00",
+   "mst": "7 am MST, Sun 6 Dec",
+   "hrrr_lead_h": 14,
+   "d01_index": 14,
+   "d02_index": 56,
+   "scale": [
+    -5.0,
+    32.0
+   ],
+   "panels": {
+    "HRRR 3 km": {
+     "min": 2.6,
+     "max": 31.7,
+     "p1": 8.6,
+     "p99": 31.4,
+     "sd": 5.58
+    },
+    "WOOF 1 km": {
+     "min": 0.2,
+     "max": 29.0,
+     "p1": 4.6,
+     "p99": 28.1,
+     "sd": 5.14
+    },
+    "WOOF 333 m": {
+     "min": -4.5,
+     "max": 30.8,
+     "p1": 1.7,
+     "p99": 28.9,
+     "sd": 5.84
+    }
+   }
+  },
+  "qa": {
+   "canvas_px": [
+    2400,
+    1216
+   ],
+   "text_artists": 20,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    1204
+   ]
+  }
+ },
+ "resolution_phone": {
+  "info": {
+   "hour_utc": "2026-12-06T14:00:00",
+   "mst": "7 am MST, Sun 6 Dec",
+   "hrrr_lead_h": 14,
+   "d01_index": 14,
+   "d02_index": 56,
+   "scale": [
+    -5.0,
+    32.0
+   ],
+   "panels": {
+    "HRRR 3 km": {
+     "min": 2.6,
+     "max": 31.7,
+     "p1": 8.6,
+     "p99": 31.4,
+     "sd": 5.58
+    },
+    "WOOF 1 km": {
+     "min": 0.2,
+     "max": 29.0,
+     "p1": 4.6,
+     "p99": 28.1,
+     "sd": 5.14
+    },
+    "WOOF 333 m": {
+     "min": -4.5,
+     "max": 30.8,
+     "p1": 1.7,
+     "p99": 28.9,
+     "sd": 5.84
+    }
+   }
+  },
+  "qa": {
+   "canvas_px": [
+    1080,
+    4321
+   ],
+   "text_artists": 20,
+   "text_gate": "pass",
+   "saved_px": [
+    1080,
+    4291
+   ]
+  }
+ },
+ "wind": {
+  "info": {
+   "scale": [
+    0.0,
+    35.0
+   ],
+   "saturated": true,
+   "panels": {
+    "windy": {
+     "frame": 5,
+     "utc": "2026-12-06T01:15:00",
+     "mst": "6:15 pm MST, Sat 5 Dec"
+    },
+    "cold": {
+     "frame": 56,
+     "utc": "2026-12-06T14:00:00",
+     "mst": "7 am MST, Sun 6 Dec"
+    }
+   }
+  },
+  "qa": {
+   "canvas_px": [
+    2400,
+    1689
+   ],
+   "text_artists": 21,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    1677
+   ]
+  }
+ },
+ "wind_phone": {
+  "info": {
+   "scale": [
+    0.0,
+    35.0
+   ],
+   "saturated": true,
+   "panels": {
+    "windy": {
+     "frame": 5,
+     "utc": "2026-12-06T01:15:00",
+     "mst": "6:15 pm MST, Sat 5 Dec"
+    },
+    "cold": {
+     "frame": 56,
+     "utc": "2026-12-06T14:00:00",
+     "mst": "7 am MST, Sun 6 Dec"
+    }
+   }
+  },
+  "qa": {
+   "canvas_px": [
+    1080,
+    2941
+   ],
+   "text_artists": 21,
+   "text_gate": "pass",
+   "saved_px": [
+    1080,
+    2911
+   ]
+  }
+ }
+}

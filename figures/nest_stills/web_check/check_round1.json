@@ -1,0 +1,146 @@
+{
+ "phone_375": {
+  "viewport": 375,
+  "scrollWidth": 375,
+  "bodyScroll": 375,
+  "wide": [],
+  "imgs": [
+   {
+    "src": "hero_phone.jpg",
+    "natural": [
+     1080,
+     1535
+    ],
+    "shown": [
+     338,
+     480
+    ],
+    "complete": true
+   },
+   {
+    "src": "b_west.jpg",
+    "natural": [
+     1600,
+     587
+    ],
+    "shown": [
+     375,
+     138
+    ],
+    "complete": true
+   },
+   {
+    "src": "city_w.jpg",
+    "natural": [
+     1600,
+     870
+    ],
+    "shown": [
+     375,
+     204
+    ],
+    "complete": true
+   },
+   {
+    "src": "downtown_lidar.jpg",
+    "natural": [
+     0,
+     0
+    ],
+    "shown": [
+     375,
+     92
+    ],
+    "complete": true
+   }
+  ],
+  "video": {
+   "paused": false,
+   "readyState": 4,
+   "t": 2.045704,
+   "shown": [
+    375,
+    165
+   ]
+  },
+  "fonts": [
+   "IBM Plex Mono 400",
+   "IBM Plex Mono 500",
+   "IBM Plex Mono 600"
+  ],
+  "screenshot": "/home/christopherren/santa_fe_woof/figures/nest_stills/web_check/nest_phone_375.png",
+  "screenshot_top": "/home/christopherren/santa_fe_woof/figures/nest_stills/web_check/nest_phone_375_top.png"
+ },
+ "laptop_1440": {
+  "viewport": 1440,
+  "scrollWidth": 1440,
+  "bodyScroll": 1440,
+  "wide": [],
+  "imgs": [
+   {
+    "src": "hero.jpg",
+    "natural": [
+     1600,
+     1463
+    ],
+    "shown": [
+     920,
+     841
+    ],
+    "complete": true
+   },
+   {
+    "src": "b_west.jpg",
+    "natural": [
+     1600,
+     587
+    ],
+    "shown": [
+     1120,
+     411
+    ],
+    "complete": true
+   },
+   {
+    "src": "city_w.jpg",
+    "natural": [
+     1600,
+     870
+    ],
+    "shown": [
+     1120,
+     609
+    ],
+    "complete": true
+   },
+   {
+    "src": "downtown_lidar.jpg",
+    "natural": [
+     0,
+     0
+    ],
+    "shown": [
+     1120,
+     46
+    ],
+    "complete": true
+   }
+  ],
+  "video": {
+   "paused": false,
+   "readyState": 4,
+   "t": 2.042813,
+   "shown": [
+    1120,
+    492
+   ]
+  },
+  "fonts": [
+   "IBM Plex Mono 400",
+   "IBM Plex Mono 500",
+   "IBM Plex Mono 600"
+  ],
+  "screenshot": "/home/christopherren/santa_fe_woof/figures/nest_stills/web_check/nest_laptop_1440.png",
+  "screenshot_top": "/home/christopherren/santa_fe_woof/figures/nest_stills/web_check/nest_laptop_1440_top.png"
+ }
+}

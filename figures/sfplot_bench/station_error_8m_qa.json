@@ -1,0 +1,35 @@
+{
+  "text_gate": "pass",
+  "canvas_px": [
+    2400,
+    1238
+  ],
+  "text_artists": 20,
+  "auto_fix_iters": 0,
+  "fixes": [],
+  "overflow": [],
+  "legend_overflow": [],
+  "overlaps": [],
+  "saved_px": [
+    2400,
+    1183
+  ],
+  "preset": "doc",
+  "figure": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/station_error_8m.png",
+  "meta": {
+    "groups": [
+      "Citizen stations",
+      "Santa Fe airport",
+      "Santa Fe SNOTEL",
+      "Elk Cabin SNOTEL"
+    ],
+    "series": [
+      "B, 2 m",
+      "MYJ, 2 m",
+      "B, 8 m air",
+      "MYJ, 8 m air",
+      "HRRR 3 km"
+    ]
+  },
+  "qa_sheet": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/station_error_8m_qa_sheet.png"
+}

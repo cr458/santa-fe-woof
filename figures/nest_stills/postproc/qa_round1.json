@@ -1,0 +1,168 @@
+{
+ "before_after": {
+  "info": {
+   "scale": [
+    -5.0,
+    31.0
+   ]
+  },
+  "qa": {
+   "canvas_px": [
+    2400,
+    1216
+   ],
+   "text_artists": 20,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    1204
+   ]
+  }
+ },
+ "before_after_phone": {
+  "info": {
+   "scale": [
+    -5.0,
+    31.0
+   ]
+  },
+  "qa": {
+   "canvas_px": [
+    1080,
+    4321
+   ],
+   "text_artists": 20,
+   "text_gate": "pass",
+   "saved_px": [
+    1080,
+    4291
+   ]
+  }
+ },
+ "zoom_basin": {
+  "info": {
+   "scale": [
+    -5.0,
+    24.0
+   ],
+   "extent": [
+    4.030159456688434,
+    16.030159456688434,
+    4.20636589944665,
+    16.206365899446652
+   ]
+  },
+  "qa": {
+   "canvas_px": [
+    2400,
+    1130
+   ],
+   "text_artists": 21,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    1130
+   ]
+  }
+ },
+ "removed": {
+  "info": {
+   "limit": 8.0,
+   "sat_lo": true,
+   "sat_hi": true,
+   "p995_abs": [
+    6.4,
+    7.45
+   ],
+   "max_abs": [
+    9.7,
+    11.38
+   ]
+  },
+  "qa": {
+   "canvas_px": [
+    2400,
+    1689
+   ],
+   "text_artists": 20,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    1677
+   ]
+  }
+ },
+ "downscaled_30m": {
+  "info": {
+   "scale": [
+    -5.0,
+    31.0
+   ],
+   "missed": [],
+   "has_32F": false
+  },
+  "qa": {
+   "canvas_px": [
+    2400,
+    2195
+   ],
+   "text_artists": 28,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    2195
+   ]
+  }
+ },
+ "downscaled_30m_phone": {
+  "info": {
+   "scale": [
+    -5.0,
+    31.0
+   ],
+   "missed": [],
+   "has_32F": false
+  },
+  "qa": {
+   "canvas_px": [
+    1080,
+    1617
+   ],
+   "text_artists": 21,
+   "text_gate": "pass",
+   "saved_px": [
+    1080,
+    1535
+   ]
+  }
+ },
+ "metrics": {
+  "info": {},
+  "qa": {
+   "text_gate": "FAIL [{'overflow': '5.2', 'bounds': [np.float64(2367.6764705551086), np.float64(299.3132324218749), np.float64(55.0), np.float64(45.37353515625)]}]",
+   "saved_px": [
+    2400,
+    557
+   ]
+  }
+ },
+ "stations": {
+  "info": {
+   "times": [
+    "2026-12-06T06Z"
+   ],
+   "n_rows": 4,
+   "xlim": [
+    4.0,
+    31.0
+   ]
+  },
+  "qa": {
+   "text_gate": "FAIL [{'first': 'Santa Fe Watershed RAWS', 'second': '+40 m', 'overlap_px': [25, 42]}]",
+   "saved_px": [
+    2400,
+    857
+   ]
+  }
+ }
+}

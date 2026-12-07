@@ -1,0 +1,6 @@
+{"ts_utc":"2026-12-07T06:47:56Z","ts_mst":"2026-12-06T23:47:56-07:00","gpu":"L4","session":"sf-opt-l4","ok":false,"duration_s":191,"error":"HTTP 503 Service Unavailable on POST /tun/m/assign"}
+{"ts_utc":"2026-12-07T06:51:26Z","ts_mst":"2026-12-06T23:51:26-07:00","gpu":"L4","session":"sf-opt-l4","ok":false,"duration_s":191,"error":"HTTP 503 Service Unavailable"}
+{"ts_utc":"2026-12-07T06:51:58Z","ts_mst":"2026-12-06T23:51:58-07:00","gpu":"T4-hm","session":"sf-opt-t4","ok":false,"duration_s":191,"error":"HTTP 503 Service Unavailable"}
+{"ts_utc":"2026-12-07T06:54:46Z","ts_mst":"2026-12-06T23:54:46-07:00","gpu":"T4-std","session":"sf-probe-t4","ok":true,"duration_s":14,"endpoint":"gpu-t4-s-euw4a0-2l2rv8p1ta0rf"}
+{"ts_utc":"2026-12-07T06:58:18Z","ts_mst":"2026-12-06T23:58:18-07:00","gpu":"L4","session":"sf-opt-l4","ok":false,"duration_s":60,"error":"timeout/503 cancelled"}
+{"ts_utc": "2026-12-07T07:26:05Z", "gpu": "L4", "shape": "standard", "rc": -124, "seconds": 45.0, "ok": false, "tail": "TIMEOUT_45S \n[colab] A new version of Colab CLI is available: 0.8.1 (current: 0.8.0)\n[colab] Run 'colab update' to update.\n[colab] To silence this check, set \"enable_update_check\": false in ~/.config/colab-cli/settings.json\n\n[colab] Creating session 'sf-l4'..."}

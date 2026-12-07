@@ -1,0 +1,57 @@
+{
+  "text_gate": "pass",
+  "canvas_px": [
+    2400,
+    990
+  ],
+  "text_artists": 20,
+  "auto_fix_iters": 0,
+  "fixes": [],
+  "overflow": [],
+  "legend_overflow": [],
+  "overlaps": [],
+  "saved_px": [
+    2400,
+    960
+  ],
+  "preset": "doc",
+  "figure": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/b_diff_4panel.png",
+  "meta": {
+    "scale": [
+      -10.0,
+      10.0
+    ],
+    "scale_kind": "div",
+    "scale_bar_km": 10.0,
+    "panels": {
+      "MYNN": {
+        "shown_min": -10.97,
+        "shown_max": 10.49,
+        "mean": 0.072,
+        "missed": []
+      },
+      "MYJ": {
+        "shown_min": -4.99,
+        "shown_max": 12.06,
+        "mean": 0.343,
+        "missed": []
+      },
+      "Standard 30″ land": {
+        "shown_min": -13.46,
+        "shown_max": 11.19,
+        "mean": -0.107,
+        "missed": []
+      },
+      "NLCD 30 m land": {
+        "shown_min": -11.61,
+        "shown_max": 10.63,
+        "mean": 0.079,
+        "missed": []
+      }
+    },
+    "limit": 10.0,
+    "p99_abs": 8.24,
+    "nws": "none (no NWS convention)"
+  },
+  "qa_sheet": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/b_diff_4panel_qa_sheet.png"
+}

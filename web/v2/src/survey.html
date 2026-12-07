@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Santa Fe Survey Sheet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE  work, in a survey's dress: exact, engraved, a sheet to keep
+   IDEA   an 1870s survey sheet / topographic quadrangle: the map is the page, its collar holds the rest
+   PICTURE the forecast sheet: brown contours, blue water, tinted towns, the forecast as a stepped wash under them
+   COLOUR paper #fbfaf4, ink, contour brown, water blue (cartographic convention); data colour only in the wash
+   TYPE   Old Standard TT: roman for towns and notes, italic for peaks and water, spaced capitals in the collar
+   LAYOUT desktop: sheet with the map (816) and marginal notes (268) inside a ruled border, collar below;
+          phone: collar title, map, one control line, notes */
+:root{color-scheme:light;--paper:#fbfaf4;--ink:#1d1b18;--mid:#5f5a52;--soft:#9b958b;--rule:#d8d3c7;--brown:#a0612e;--water:#3d6e99}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:#efede6;color:var(--ink)}
+body{font:16px/1.5 "Old Standard TT","Times New Roman",serif;-webkit-font-smoothing:antialiased;overflow-x:clip;font-variant-numeric:lining-nums tabular-nums}
+[hidden]{display:none!important}
+a,.lk{color:inherit;text-decoration:underline;text-decoration-thickness:.5px;text-underline-offset:3px;text-decoration-color:var(--soft)}
+a:hover,.lk:hover{text-decoration-color:var(--ink)}
+button.lk{font:inherit;background:none;border:0;padding:0;cursor:pointer;color:inherit}
+:focus-visible{outline:1px solid var(--ink);outline-offset:3px}
+.wrap{box-sizing:content-box;max-width:1160px;margin:0 auto;padding:40px max(4vw,16px,env(safe-area-inset-right,0px)) 64px max(4vw,16px,env(safe-area-inset-left,0px))}
+.caps{text-transform:uppercase;letter-spacing:.16em;font-size:12px}
+.sheet{background:var(--paper);border:1.5px solid var(--ink);box-shadow:0 0 0 5px var(--paper),0 0 0 6px var(--ink),0 18px 40px -24px rgba(0,0,0,.35);padding:20px 24px 24px}
+.collar-t{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 24px;align-items:baseline;padding-bottom:12px}
+.collar-t h1{margin:0;font-weight:700;font-size:15px;letter-spacing:.2em;text-transform:uppercase}
+.collar-t .r{text-align:right}
+.collar-t .sm{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mid)}
+.body{display:grid;grid-template-columns:minmax(0,1fr) 268px;gap:28px;align-items:start}
+.frame{position:relative;padding:22px}
+.neat{border:1px solid var(--ink)}
+.sfmap{position:relative;cursor:crosshair;touch-action:manipulation}
+.sfmap-c{display:block}
+.sfmap-l{position:absolute;inset:0;pointer-events:none}
+.sfl{position:absolute;white-space:nowrap;line-height:1.1;color:var(--ink);font-size:13px;text-shadow:0 0 2px var(--paper),0 0 2px var(--paper),0 0 3px var(--paper);transform-origin:50% 50%}
+.sfl.city{font-size:15px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.sfl.town{font-size:13px}
+.sfl.peak{font-style:italic;font-size:12.5px}
+.sfl.peak small{font-style:normal;font-size:10.5px;margin-left:4px;color:var(--mid)}
+.sfl.range{font-style:italic;text-transform:uppercase;letter-spacing:.42em;font-size:13px;color:var(--brown)}
+.sfl.river{font-style:italic;font-size:13px;color:var(--water)}
+.sfm{position:absolute;width:5px;height:5px;margin:-3px 0 0 -3px;border:1px solid var(--ink);border-radius:50%;background:var(--paper);box-sizing:content-box}
+.sfm.peak{width:0;height:0;border:0;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:7px solid var(--ink);border-radius:0;background:none;margin:-5px 0 0 -4px}
+.sfmap-sel{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;pointer-events:none}
+.sfmap-sel::before,.sfmap-sel::after{content:"";position:absolute;background:var(--ink)}
+.sfmap-sel::before{left:8.5px;top:0;width:1px;height:18px}
+.sfmap-sel::after{top:8.5px;left:0;height:1px;width:18px}
+.tick{position:absolute;background:var(--ink)}
+.tl{position:absolute;font-size:10.5px;color:var(--mid);white-space:nowrap;letter-spacing:.02em}
+.notes{font-size:14.5px;padding-top:22px}
+.notes h2{margin:0 0 10px;font-weight:700;font-size:11px;letter-spacing:.18em;text-transform:uppercase}
+.find{position:relative}
+.find input{width:100%;font:inherit;font-size:16px;font-style:italic;padding:6px 0;border:0;border-bottom:1px solid var(--ink);border-radius:0;background:transparent;color:var(--ink);outline:none}
+.find input::placeholder{color:var(--soft)}
+.hits{position:absolute;left:0;right:0;top:100%;z-index:5;background:var(--paper);border:1px solid var(--ink);margin:0;padding:0;list-style:none}
+.hits li+li{border-top:1px solid var(--rule)}
+.hits button{display:flex;justify-content:space-between;gap:10px;width:100%;font:inherit;font-size:14.5px;background:none;border:0;padding:8px 10px;cursor:pointer;color:var(--ink);text-align:left}
+.hits button:hover,.hits button.on{background:#f0ede2}
+.hits small{color:var(--soft);font-size:12px}
+.fline{margin-top:8px;font-size:13.5px;color:var(--mid)}
+.fline .sep{color:var(--soft);margin:0 6px}
+.ro{margin-top:26px}
+.ro .nm{font-style:italic;font-size:19px;line-height:1.2}
+.ro .sub{font-size:12px;color:var(--mid);margin-top:4px}
+.ro .when{font-size:11px;letter-spacing:.14em;text-transform:uppercase;margin:16px 0 6px}
+.ld{display:flex;align-items:baseline;gap:6px;padding:3px 0}
+.ld .f{flex:1;border-bottom:1px dotted var(--soft);transform:translateY(-4px)}
+.ld .v{white-space:nowrap}
+.ro .ground,.ro .vs{font-size:13px;color:var(--mid);margin-top:12px}
+.ro .acts{margin-top:14px;font-size:13.5px}
+.url{overflow-wrap:anywhere;font-size:12px;color:var(--mid)}
+.collar-b{display:grid;grid-template-columns:auto minmax(0,1.2fr) minmax(0,1.3fr) minmax(0,1fr);gap:28px;margin-top:6px;padding:16px 22px 0;border-top:1px solid var(--rule);align-items:start}
+.lbl{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--mid);margin-bottom:6px}
+.scale svg{display:block}
+.scale text{font:10.5px "Old Standard TT",serif;fill:var(--ink)}
+.north{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--mid)}
+.key{font-size:11.5px;color:var(--mid)}
+.key b{font-weight:700;color:var(--ink);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase}
+.ks-s{display:flex;height:9px;border:.5px solid var(--ink);margin-top:6px}
+.ks-s i{flex:1;display:block}
+.ks-l{position:relative;height:15px;margin-top:3px}
+.ks-top{margin:6px 0 3px}
+.ks-l span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.ks-l span.b0{transform:none}.ks-l span.bn{transform:translateX(-100%)}
+.key .n{margin-top:2px;font-style:italic}
+.fields{font-size:14px;line-height:1.65}
+.fields button{font:inherit;background:none;border:0;padding:0;cursor:pointer;color:var(--ink);text-decoration:underline;text-decoration-thickness:.5px;text-underline-offset:3px;text-decoration-color:var(--soft)}
+.fields button[aria-pressed=true]{text-decoration:none;font-weight:700;cursor:default}
+.fields .s{color:var(--soft);margin:0 5px}
+.fsel{display:none}
+.valid{margin-top:12px;font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+.ruler{position:relative;margin-top:4px;padding:0 5px}
+.ruler::before{content:"";position:absolute;left:5px;right:5px;top:14px;height:7px;background:repeating-linear-gradient(90deg,var(--ink) 0 1px,transparent 1px calc(100%/16)) bottom/100% 4px no-repeat,repeating-linear-gradient(90deg,var(--ink) 0 1px,transparent 1px calc(100%/2)) bottom/100% 7px no-repeat;pointer-events:none}
+.scrub{position:relative;width:100%;margin:0;height:28px;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer}
+.scrub::-webkit-slider-runnable-track{height:1px;background:var(--ink)}
+.scrub::-moz-range-track{height:1px;background:var(--ink)}
+.scrub::-webkit-slider-thumb{-webkit-appearance:none;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:9px solid var(--ink);margin-top:-9px;background:none}
+.scrub::-moz-range-thumb{width:10px;height:10px;background:var(--ink);border:0;border-radius:0;clip-path:polygon(0 0,100% 0,50% 100%)}
+.days{position:relative;height:14px;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--mid)}
+.days span{position:absolute;transform:translateX(-50%)}
+.legend .row{display:flex;align-items:center;gap:10px;font-size:13px;margin:4px 0}
+.legend svg{flex:none}
+.supp{margin-top:56px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px 56px}
+.supp section{background:var(--paper);border:1px solid var(--ink);padding:20px 24px 24px}
+.supp h3{margin:0 0 4px;font-weight:700;font-size:11px;letter-spacing:.18em;text-transform:uppercase}
+.supp .sub{margin:0 0 16px;font-size:13.5px;color:var(--mid);font-style:italic}
+.supp .wide{grid-column:1/-1}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-weight:400;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--mid);text-align:right;padding:5px 0 6px 12px;border-bottom:1px solid var(--ink);white-space:nowrap}
+td{padding:6px 0 6px 12px;border-bottom:1px dotted var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;padding-left:0;white-space:normal}
+td .lk{font-style:italic}
+tr.sel td{background:rgba(160,97,46,.08)}
+.chart svg{display:block;overflow:visible}
+.ch-grid{stroke:var(--rule);stroke-width:.75}
+.ch-base{stroke:var(--ink);stroke-width:.75}
+.ch-day{stroke:var(--soft);stroke-dasharray:1 3}
+.ch-32{stroke:var(--ink);stroke-width:.75;stroke-dasharray:4 3}
+.ch-t{fill:none;stroke:var(--ink);stroke-width:1.6}
+.ch-hrrr{fill:none;stroke:var(--soft);stroke-width:1;stroke-dasharray:3 2}
+.ch-gust{fill:none;stroke:var(--ink);stroke-width:1.3}
+.ch-wind{fill:none;stroke:var(--soft);stroke-width:1}
+.ch-now{stroke:var(--brown);stroke-width:1}
+.ch-tick,.ch-dayl,.ch-tot,.ch-dl{font:11px "Old Standard TT",serif;fill:var(--mid)}
+.ch-row{font:700 10.5px "Old Standard TT",serif;fill:var(--ink);letter-spacing:.14em;text-transform:uppercase}
+.dots{position:relative;height:14px;min-width:110px}
+.dots i{position:absolute;top:6px;height:1px}
+.dots b{position:absolute;top:3px;width:7px;height:7px;margin-left:-3.5px;border-radius:50%}
+.dots .w i,.dots .w b{background:var(--ink)}
+.dots .h i{background:var(--soft)}.dots .h b{background:var(--paper);border:1px solid var(--soft);width:5px;height:5px}
+footer{margin-top:40px;text-align:center;font-size:13px;color:var(--mid);font-style:italic}
+@media (max-width:1060px){
+  .body{grid-template-columns:minmax(0,1fr)}
+  .notes{padding-top:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+  .ro{margin-top:0}
+  .collar-b{grid-template-columns:auto minmax(0,1fr);}
+}
+@media (max-width:700px){
+  .wrap{padding:16px 10px 40px}
+  .sheet{padding:14px 12px 18px;box-shadow:0 0 0 3px var(--paper),0 0 0 4px var(--ink)}
+  .collar-t{grid-template-columns:minmax(0,1fr)}
+  .collar-t .r{text-align:left}
+  .collar-t h1{font-size:13px;letter-spacing:.14em}
+  .frame{padding:14px}
+  .tl{font-size:9px}
+  .notes{grid-template-columns:minmax(0,1fr);gap:20px;padding:0 4px}
+  .collar-b{grid-template-columns:minmax(0,1fr);gap:20px;padding:14px 4px 0}
+  .sheet{display:flex;flex-direction:column}
+  .body,.collar-b{display:contents}
+  .collar-t{order:1}.frame{order:2}.ctlcol{order:3;padding:0 4px}.key{order:4;padding:0 4px;margin-top:14px}.notes{order:5;margin-top:24px;padding-top:20px!important;border-top:1px solid var(--rule)}
+  .collar-b>div:first-child{order:6;margin-top:24px;padding:16px 4px 0;border-top:1px solid var(--rule)}.legend{order:7;padding:12px 4px 0}
+  .ctlcol .lbl{display:none}.valid{margin-top:8px}
+  .fields .list{display:none}
+  .fsel{display:inline-block;font:inherit;font-weight:700;font-size:15px;color:var(--ink);background:transparent;border:0;border-bottom:1px solid var(--ink);border-radius:0;padding:4px 18px 4px 0;-webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(135deg,var(--ink) 50%,transparent 50%);background-position:calc(100% - 7px) 55%,calc(100% - 3px) 55%;background-size:4px 4px;background-repeat:no-repeat}
+  .supp{grid-template-columns:minmax(0,1fr);gap:20px}
+  .supp section{padding:16px 14px 18px}
+  table{font-size:13px}
+  th,td{padding-left:8px}
+  .hide-s{display:none}
+  .sfl{font-size:11px}.sfl.city{font-size:12px}.sfl.peak{font-size:11px}.sfl.range{font-size:10.5px;letter-spacing:.3em}.sfl.river{font-size:11px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="sheet">
+    <div class="collar-t">
+      <h1>Santa Fe and the Southern Sangre de Cristo</h1>
+      <div class="r caps">New Mexico</div>
+      <div class="sm" id="runline"></div>
+      <div class="sm r">Sample data, not a forecast</div>
+    </div>
+    <div class="body">
+      <div class="frame" id="frame"><div class="neat"><div id="map" role="img" aria-label="Forecast sheet; tap anywhere for a reading"></div></div></div>
+      <div class="notes">
+        <div>
+          <h2>Find a point</h2>
+          <div class="find">
+            <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="peak, trailhead, town or 35.7, −105.9" aria-label="Find a place">
+            <ul class="hits" id="hits" hidden></ul>
+          </div>
+          <div class="fline"><button class="lk" id="loc" type="button">use my location</button><span id="savedline"></span></div>
+          <div class="fline" id="msg" hidden></div>
+        </div>
+        <div class="ro" id="ro" aria-live="polite"></div>
+      </div>
+    </div>
+    <div class="collar-b">
+      <div>
+        <div class="lbl">Scale</div>
+        <div class="scale" id="scale"></div>
+        <div class="north"><svg width="14" height="30" viewBox="0 0 14 30" aria-hidden="true"><path d="M7 0 L11 12 L7 9.5 L3 12 Z" fill="#1d1b18"/><line x1="7" y1="9" x2="7" y2="30" stroke="#1d1b18" stroke-width="1"/><path d="M7 1.5 l1.2 3.4 h3.5 l-2.9 2.1 1.1 3.4 -2.9 -2.1 -2.9 2.1 1.1 -3.4 -2.9 -2.1 h3.5 z" fill="none" stroke="none"/></svg>True north</div>
+      </div>
+      <div class="key" id="key"></div>
+      <div class="ctlcol">
+        <div class="lbl">Field</div>
+        <div class="fields"><span class="list" id="fields"></span><select class="fsel" id="fsel" aria-label="Map field"></select></div>
+        <div class="valid" id="valid"></div>
+        <div class="ruler"><div id="scrub"></div><div class="days" id="days" aria-hidden="true"></div></div>
+      </div>
+      <div class="legend">
+        <div class="lbl">Legend</div>
+        <div class="row"><svg width="34" height="10" aria-hidden="true"><path d="M0 7 C10 1,22 9,34 3" fill="none" stroke="#a0612e" stroke-width=".7"/></svg>Contour, 400 ft</div>
+        <div class="row"><svg width="34" height="10" aria-hidden="true"><path d="M0 7 C10 1,22 9,34 3" fill="none" stroke="#a0612e" stroke-width="1.4"/></svg>Index contour, 2,000 ft</div>
+        <div class="row"><svg width="34" height="10" aria-hidden="true"><path d="M0 7 C10 1,22 9,34 3" fill="none" stroke="#3d6e99" stroke-width="1.3"/></svg>River</div>
+        <div class="row"><svg width="34" height="12" aria-hidden="true"><rect x="2" y="1" width="30" height="10" fill="rgba(170,80,60,.16)" stroke="rgba(120,50,40,.7)" stroke-width=".7"/></svg>Town limits</div>
+        <div class="row"><svg width="34" height="12" aria-hidden="true"><path d="M13 11 L17 3 L21 11 Z" fill="#1d1b18"/></svg>Peak, spot height in feet</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="supp">
+    <section class="wide"><h3 id="chart-h">Forty-eight hours</h3><p class="sub">Temperature, new snow and wind at the selected point; dashed: HRRR.</p><div class="chart" id="chart"></div></section>
+    <section><h3>Gazetteer</h3><p class="sub" id="gz-sub"></p><div class="tbl"><table id="places"></table></div></section>
+    <section><h3>High country, 48 hours</h3><p class="sub">Lowest snow level, new snow, strongest gust, coldest wind chill.</p><div class="tbl"><table id="back"></table></div></section>
+    <section><h3>Against HRRR</h3><p class="sub" id="hrrr-sub"></p><div class="tbl"><table id="hrrr"></table></div></section>
+    <section><h3>Record</h3><p class="sub" id="rec-sub"></p><div class="tbl"><table id="scores"></table></div></section>
+  </div>
+  <footer>Not an official forecast. For watches and warnings: <a href="https://www.weather.gov/abq/">weather.gov/abq</a></footer>
+</div>
+<script src="palette.js"></script>
+<script>
+/*@include core.js*/
+{
+const $ = id => document.getElementById(id);
+const { fmt, TS, neg } = SF;
+SF.load('data/').then(D => {
+  const hrs = D.m.frame_hours, PAPER = '#fbfaf4', INK = '#1d1b18', BROWN = '#a0612e', WATER = '#3d6e99';
+  let rivers = null;
+  const style = {
+    paper: PAPER, order: ['fill', 'terrain', 'iso'], fill: { alpha: 0.62, blend: 'multiply' },
+    drawTerrain(ctx, M) {
+      const lv = SF.demLines(D, M, 400);
+      ctx.lineJoin = 'round';
+      for (const l of lv) {
+        const idx = l.level % 2000 === 0;
+        ctx.strokeStyle = BROWN; ctx.globalAlpha = idx ? 0.9 : 0.55; ctx.lineWidth = idx ? (M.W < 500 ? 0.9 : 1.15) : (M.W < 500 ? 0.35 : 0.45);
+        SF.strokeLines(ctx, l.lines);
+      }
+      ctx.globalAlpha = 1;
+      SF.labelLines(ctx, lv.filter(l => l.level % 2000 === 0), v => v.toLocaleString('en-US'), { font: `${M.W < 500 ? 9 : 10.5}px "Old Standard TT", serif`, halo: PAPER, haloW: 3, ink: BROWN, W: M.W, H: M.H, minLen: 120, perLevel: 2, minGap: 110 });
+      // towns
+      for (const t of SF.townPolys(D, M)) {
+        ctx.fillStyle = 'rgba(170,80,60,.16)'; ctx.strokeStyle = 'rgba(120,50,40,.7)'; ctx.lineWidth = 0.6;
+        for (const p of t.px) { ctx.beginPath(); p.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+      }
+      rivers = SF.riverLines(D, M);
+      ctx.strokeStyle = WATER; ctx.lineWidth = M.W < 500 ? 1 : 1.3; ctx.lineCap = 'round';
+      SF.strokeLines(ctx, rivers.map(r => r.line));
+    },
+    drawIso(ctx, M) {
+      const em = SF.emphasis(M.field);
+      if (!em) return;
+      const [le] = M.fieldLines([em.value]);
+      ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.lineJoin = 'round'; ctx.setLineDash(em.value === 32 ? [] : [4, 3]);
+      SF.strokeLines(ctx, le.lines); ctx.setLineDash([]);
+      SF.labelLines(ctx, [le], () => em.value === 32 ? '32°' : '0', { font: `italic ${M.W < 500 ? 11 : 12.5}px "Old Standard TT", serif`, halo: PAPER, ink: INK, W: M.W, H: M.H, minLen: 70, perLevel: 3, minGap: 140 });
+    },
+    labels(M) {
+      const out = [], tw = Object.fromEntries(D.towns.map(t => [t.name, t]));
+      const town = (n, pri, cls, minW) => tw[n] && out.push({ text: n, lat: tw[n].label[1], lon: tw[n].label[0], cls, pri, minW, center: true });
+      town('Santa Fe', 1, 'city'); town('Española', 3, 'town'); town('Los Alamos', 4, 'town'); town('Las Vegas', 6, 'town', 520); town('Pecos', 8, 'town', 520);
+      town('White Rock', 12, 'town', 760); town('Eldorado', 13, 'town', 760); town('Chimayó', 14, 'town', 980); town('Pojoaque', 15, 'town', 860);
+      const pk = (id, text, pri, minW) => { const p = D.byId[id]; out.push({ text, sub: String(p.elev_ft), lat: p.lat, lon: p.lon, cls: 'peak', pri, minW, mark: 'peak', gap: 6 }); };
+      pk('baldy', 'Santa Fe Baldy', 2); pk('truchas', 'Truchas Peak', 5, 460); pk('deception', 'Deception Peak', 9, 700); pk('tesuque', 'Tesuque Peak', 16, 900);
+      out.push({ text: 'Sangre de Cristo', lat: 35.84, lon: -105.30, cls: 'range', pri: 2.5, center: true, rot: -70, minW: 460 });
+      out.push({ text: 'Jemez Mountains', lat: 35.96, lon: -106.74, cls: 'range', pri: 7, center: true, rot: -64, minW: 460 });
+      if (rivers) {
+        const rg = rivers.filter(r => r.name === 'Rio Grande').sort((a, b) => SF.lineLength(b.line) - SF.lineLength(a.line))[0];
+        if (rg) { const g = SF.along(rg.line, 0.30); out.push({ text: 'Rio Grande', x: g.x + 9, y: g.y, cls: 'river', pri: 10, center: true, rot: g.a, minW: 460 }); }
+        const pc = rivers.filter(r => r.name === 'Pecos').sort((a, b) => SF.lineLength(b.line) - SF.lineLength(a.line))[0];
+        if (pc) { const g = SF.along(pc.line, 0.6); out.push({ text: 'Pecos River', x: g.x + 9, y: g.y, cls: 'river', pri: 11, center: true, rot: g.a, minW: 700 }); }
+      }
+      return out;
+    },
+  };
+  let A = null, api = null;
+
+  // collar ------------------------------------------------------------------------------------
+  const c0 = SF.clock(D, 0);
+  $('runline').textContent = `1-kilometre forecast sheet · run ${c0.date} Dec 2026, 12 UTC · WOOF-ArWen from HRRR`;
+  function dms(v, pos, neg2) { const a = Math.abs(v), d = Math.floor(a), m = Math.floor((a - d) * 60 + 1e-9), s = Math.round(((a - d) * 60 - m) * 60); return `${d}°${String(m).padStart(2, '0')}′${s ? String(s).padStart(2, '0') + '″' : ''}`; }
+  function graticule() {
+    const fr = $('frame'), M = A.M; if (!M.W) return;
+    fr.querySelectorAll('.tick,.tl').forEach(e => e.remove());
+    const pad = parseFloat(getComputedStyle(fr).paddingLeft), add = (cls, css, txt) => { const e = document.createElement('span'); e.className = cls; Object.assign(e.style, css); if (txt) e.textContent = txt; fr.appendChild(e); return e; };
+    const step = M.W < 500 ? 0.5 : 0.25, g = D.g;
+    for (let lon = Math.ceil(g.lon0 / step) * step; lon <= g.lon1 + 1e-9; lon += step) {
+      const [x] = M.project(g.lat0, lon), X = pad + 1 + x;
+      add('tick', { left: X + 'px', top: (pad - 7) + 'px', width: '1px', height: '7px' }); add('tick', { left: X + 'px', top: (pad + 2 + M.H) + 'px', width: '1px', height: '7px' });
+      const t = add('tl', { top: (pad - 20) + 'px', left: X + 'px', transform: 'translateX(-50%)' }, dms(lon));
+    }
+    for (let lat = Math.ceil(g.lat0 / step) * step; lat <= g.lat1 + 1e-9; lat += step) {
+      const [, y] = M.project(lat, g.lon0), Y = pad + 1 + y;
+      add('tick', { top: Y + 'px', left: (pad - 7) + 'px', height: '1px', width: '7px' }); add('tick', { top: Y + 'px', left: (pad + 2 + M.W) + 'px', height: '1px', width: '7px' });
+      add('tl', { left: (pad - 13) + 'px', top: Y + 'px', transform: 'translate(-50%,-50%) rotate(-90deg)' }, dms(lat));
+    }
+    // corners
+    add('tl', { left: pad + 'px', top: (pad + M.H + 9) + 'px' }, `${dms(g.lat0)} N  ${dms(g.lon0)} W`);
+  }
+  function scaleBar() {
+    const M = A.M; if (!M.W) return;
+    const pxKm = M.W / ((D.g.lon1 - D.g.lon0) * 111.195 * Math.cos(35.85 * Math.PI / 180)), km = M.W < 500 ? 50 : 30, mi = M.W < 500 ? 30 : 20;
+    const w1 = km * pxKm, w2 = mi * 1.609344 * pxKm, W = Math.max(w1, w2) + 30;
+    const seg = (y, n, w, lab, unit) => { let s = ''; for (let i = 0; i < n; i++) s += `<rect x="${(i * w / n).toFixed(1)}" y="${y}" width="${(w / n).toFixed(1)}" height="4" fill="${i % 2 ? PAPER : INK}" stroke="${INK}" stroke-width=".6"/>`; for (let i = 0; i <= n; i++) s += `<text x="${(i * w / n).toFixed(1)}" y="${y - 3}" text-anchor="middle">${i * lab / n}</text>`; return s + `<text x="${(w + 6).toFixed(1)}" y="${y + 5}">${unit}</text>`; };
+    const n1 = M.W < 500 ? 2 : 3;
+    $('scale').innerHTML = `<svg width="${(W + 40).toFixed(0)}" height="48" viewBox="-6 0 ${(W + 46).toFixed(0)} 48">${seg(14, n1, w1, km, 'km')}${seg(38, 2, w2, mi, 'mi')}</svg>`;
+  }
+
+  // fields and time ---------------------------------------------------------------------------
+  const ORDER = SF.FIELD_ORDER;
+  $('fields').innerHTML = ORDER.map((k, i) => `${i ? '<span class="s">·</span>' : ''}<button type="button" data-f="${k}" aria-pressed="false">${SF.FIELD_NAMES[k]}</button>`).join('');
+  $('fsel').innerHTML = ORDER.map(k => `<option value="${k}">${SF.FIELD_NAMES[k]}</option>`).join('');
+  $('fields').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (b) A.setField(b.dataset.f); });
+  $('fsel').addEventListener('change', e => A.setField(e.target.value));
+  const SC = SF.scrubber($('scrub'), D, i => A.setFrame(i));
+  const last = hrs[hrs.length - 1];
+  $('days').innerHTML = hrs.filter(h => SF.clock(D, h).hr === 11 || SF.clock(D, h).hr === 12).map(h => `<span style="left:${(h / last * 100).toFixed(2)}%">${SF.clock(D, h).dShort}</span>`).join('');
+
+  // finder ------------------------------------------------------------------------------------
+  let hits = [], hi = -1;
+  const showHits = () => { $('hits').hidden = !hits.length; $('hits').innerHTML = hits.map((h, i) => `<li><button type="button" data-i="${i}" class="${i === hi ? 'on' : ''}"><span>${SF.esc(h.name)}</span><small>${h.elev ? fmt.num(h.elev) : SF.esc(h.kind)}</small></button></li>`).join(''); };
+  $('q').addEventListener('input', e => { hits = SF.search(D, e.target.value); hi = hits.length ? 0 : -1; showHits(); });
+  $('q').addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' && hits.length) { hi = (hi + 1) % hits.length; showHits(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp' && hits.length) { hi = (hi - 1 + hits.length) % hits.length; showHits(); e.preventDefault(); }
+    else if (e.key === 'Enter' && hits.length) { pick(hits[Math.max(0, hi)]); e.preventDefault(); }
+    else if (e.key === 'Escape') { hits = []; showHits(); }
+  });
+  $('hits').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) pick(hits[+b.dataset.i]); });
+  document.addEventListener('click', e => { if (!e.target.closest('.find')) { hits = []; showHits(); } });
+  function pick(h) { hits = []; showHits(); $('q').value = ''; A.select(h); }
+  $('loc').onclick = () => api.useLocation();
+
+  // render ------------------------------------------------------------------------------------
+  let lastSel = null, lastFrame = null;
+  function render(st, ro, a) {
+    api = a;
+    const h = hrs[st.frame], c = SF.clock(D, h);
+    document.querySelectorAll('#fields button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === st.field)));
+    $('fsel').value = st.field;
+    $('valid').textContent = `Valid ${c.dLong} ${c.date} Dec, ${c.h12} ${c.am ? 'a.m.' : 'p.m.'} ${c.tz}`;
+    SC.set(st.frame);
+    const name = { t2: 'Temperature at 2 m', wchill: 'Wind chill', snow: 'New snow since run start', precip: 'Water since run start', gust: 'Gusts at 10 m', wspd: 'Wind at 10 m', snowlvl: 'Snow level', rh: 'Relative humidity', dt2: 'Temperature, model minus HRRR', dsnow: 'New snow, model minus HRRR' }[st.field];
+    const em = SF.emphasis(st.field);
+    const note = st.field === 'snow' ? 'No tint under 0.1 in.' : st.field === 'precip' ? 'No tint under 0.01 in.' : em && em.value === 32 ? 'Heavy line: freezing, 32 °F.' : em ? 'Dashed line: no difference.' : '';
+    $('key').innerHTML = `<b>${SF.esc(name)}, ${SF.esc(D.m.fields[st.field].units)}</b>` + SF.keyStrip(D, st.field, $('key').clientWidth || 300, { minPer: 30 }) + (note ? `<div class="n">${note}</div>` : '');
+    $('msg').hidden = !st.msg; $('msg').textContent = st.msg;
+    $('savedline').innerHTML = st.saved.length ? '<span class="sep">·</span>saved: ' + st.saved.map((s, i) => `<button class="lk" type="button" data-s="${i}">${SF.esc(s.name || 'a point')}</button>`).join(', ') : '';
+    $('savedline').querySelectorAll('[data-s]').forEach(b => b.onclick = () => a.select(st.saved[+b.dataset.s]));
+    renderReadout(st, ro, a);
+    if (lastFrame !== st.frame || lastSel !== st.sel) { renderChart(st); renderPlaces(st); lastFrame = st.frame; lastSel = st.sel; }
+  }
+  const ld = (k, v) => `<div class="ld"><span>${k}</span><span class="f"></span><span class="v">${v}</span></div>`;
+  function renderReadout(st, ro, a) {
+    if (!ro) return;
+    const s = ro.sel, name = s.name || 'Selected point';
+    if (!ro.inside) {
+      const u = SF.nwsLink(s.lat, s.lon);
+      $('ro').innerHTML = `<div class="nm">${SF.esc(name)}</div><div class="sub">${fmt.lat(s.lat)}, ${fmt.lon(s.lon)}</div><div class="ground">Off this sheet, which covers 35°18′36″ to 36°23′24″ N and 105°04′12″ to 107°00′ W. The National Weather Service forecast for the point: <a href="${u}">forecast.weather.gov</a></div><div class="url">${SF.esc(u)}</div>`;
+      return;
+    }
+    const c = SF.clock(D, ro.h);
+    const ground = Math.abs(ro.real - ro.model) >= 50 ? `Model ground ${fmt.ft(ro.model)}; true ground ${fmt.ft(ro.real)}. Temperatures reduced to the true ground (${fmt.signed(ro.adjust, 1, '°F')}).` : `Model and true ground agree (${fmt.ft(ro.model)}).`;
+    $('ro').innerHTML = `<div class="nm">${SF.esc(name)}</div><div class="sub">${Number.isFinite(ro.real) ? fmt.ft(ro.real) + ' · ' : ''}${fmt.lat(s.lat)}, ${fmt.lon(s.lon)}</div>
+      <div class="when">${c.dShort} ${c.date} Dec, ${c.h12} ${c.am ? 'a.m.' : 'p.m.'}</div>
+      ${ld('Temperature', fmt.temp(ro.t2))}${ld('Wind', `${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}`)}${ld('Gusts', fmt.mph(ro.gust))}${ld('Wind chill', fmt.temp(ro.wchill))}${ld('New snow', fmt.inch(ro.snow))}${ld('Water', fmt.water(ro.precip))}${ld('Snow level', fmt.ft(Math.round(ro.snowlvl / 50) * 50))}${ld('Humidity', fmt.pct(ro.rh))}
+      <div class="vs">HRRR at the point: ${fmt.temp(ro.hrrr_t)}; ${fmt.inch(ro.hrrr_snow)} new snow.</div>
+      <div class="ground">${ground}</div>
+      <div class="acts"><button class="lk" type="button" id="save">${a.isSaved(s) ? 'remove from saved' : 'save point'}</button>${s.slug ? ` · <a href="#${s.slug}">link</a>` : ''} · <a href="${SF.nwsLink(s.lat, s.lon)}">weather.gov</a></div>`;
+    $('save').onclick = () => a.toggleSave();
+  }
+  function renderChart(st) {
+    if (!st.sel || !SF.inGrid(D, st.sel.lat, st.sel.lon)) { $('chart').innerHTML = ''; return; }
+    const nm = st.sel.name || 'the selected point';
+    $('chart-h').textContent = `Forty-eight hours at ${nm}`;
+    SF.chart($('chart'), D, SF.series(D, st.sel), hrs[st.frame], { label: `48 hour forecast at ${nm}`, tLabel: 'Temperature, °F', sLabel: 'New snow, in', wLabel: 'Wind and gusts, mph', dayName: c => c.dLong, modelName: 'model' });
+  }
+  const PL = ['plaza', 'espanola', 'losalamos', 'pecos', 'vallegrande', 'skibase', 'snotel922', 'tesuque', 'deception', 'lake', 'baldy', 'truchas'];
+  const short = n => n.replace(' (Aspen Vista)', '').replace(' (Valles Caldera)', '');
+  function renderPlaces(st) {
+    const h = hrs[st.frame], c = SF.clock(D, h);
+    $('gz-sub').textContent = `Named points; temperature at ${c.dShort} ${c.h12} ${c.am ? 'a.m.' : 'p.m.'}, then the next 24 hours.`;
+    $('places').innerHTML = `<thead><tr><th>Point</th><th class="hide-s">Feet</th><th>Temp</th><th>Range</th><th>Snow</th></tr></thead><tbody>` + PL.map(id => {
+      const p = D.byId[id], s = SF.summary(p, h, Math.min(48, h + 24)), all = SF.summary(p);
+      return `<tr class="${st.sel && st.sel.point === id ? 'sel' : ''}"><td><button class="lk" type="button" data-p="${id}">${SF.esc(short(p.name))}</button></td><td class="hide-s">${p.elev_ft}</td><td>${neg(Math.round(p.series.t[h]))}°</td><td>${neg(Math.round(s.tmin))}° to ${neg(Math.round(s.tmax))}°</td><td>${fmt.inch(all.snow)}</td></tr>`;
+    }).join('') + '</tbody>';
+    $('places').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = D.byId[b.dataset.p]; api.select(SF.bySlug(D, D.places.find(q => q.point === p.id).slug)); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  }
+
+  A = SF.app(D, { mapEl: $('map'), mapStyle: style, render, defaultSlug: 'deception-peak' });
+  const redo = () => { graticule(); scaleBar(); };
+  new ResizeObserver(redo).observe($('frame'));
+  if (document.fonts) document.fonts.ready.then(redo);
+  let cw = 0;
+  new ResizeObserver(() => { const w = $('chart').clientWidth; if (w !== cw && A.st.sel) { cw = w; renderChart(A.st); } }).observe($('chart'));
+
+  // static tables -------------------------------------------------------------------------------
+  const PEAKS = ['skibase', 'snotel922', 'tesuque', 'deception', 'lake', 'baldy', 'truchas'];
+  $('back').innerHTML = `<thead><tr><th>Point</th><th>Snow lvl</th><th>Snow</th><th>Gust</th><th class="hide-s">Chill</th></tr></thead><tbody>` +
+    PEAKS.map(id => { const p = D.byId[id], s = SF.summary(p); return `<tr><td>${SF.esc(short(p.name))}</td><td>${fmt.num(Math.round(s.snowlvl / 100) * 100)}</td><td>${fmt.inch(s.snow)}</td><td>${Math.round(s.gust)} ${SF.dir16(s.gustDir)}</td><td class="hide-s">${neg(Math.round(s.chill))}°</td></tr>`; }).join('') + '</tbody>';
+  const d = SF.summary(D.byId.deception), pz = SF.summary(D.byId.plaza);
+  $('hrrr-sub').textContent = `Same cycle, same points. Deception Peak: ${fmt.inch(d.snow)} against ${fmt.inch(d.hrrrSnow)} of new snow. Plaza low: ${neg(Math.round(pz.tmin))}° against ${neg(Math.round(pz.hrrrTmin))}°.`;
+  const cmp = ['plaza', 'losalamos', 'skibase', 'deception', 'baldy', 'truchas'];
+  $('hrrr').innerHTML = `<thead><tr><th>Point</th><th>Snow</th><th>HRRR</th><th>Low</th><th>HRRR</th></tr></thead><tbody>` +
+    cmp.map(id => { const p = D.byId[id], s = SF.summary(p); return `<tr><td>${SF.esc(short(p.name))}</td><td>${fmt.inch(s.snow)}</td><td style="color:var(--mid)">${fmt.inch(s.hrrrSnow)}</td><td>${neg(Math.round(s.tmin))}°</td><td style="color:var(--mid)">${neg(Math.round(s.hrrrTmin))}°</td></tr>`; }).join('') + '</tbody>';
+  const V = D.ver, mx = 6, pos = v => `${(v / mx * 100).toFixed(1)}%`;
+  $('rec-sub').textContent = 'Temperature error, last 30 days, with 90% intervals; black: model, grey: HRRR. Sample figures; nothing scored yet.';
+  $('scores').innerHTML = `<thead><tr><th>Station</th><th>Model</th><th>HRRR</th><th style="text-align:left;padding-left:16px">0–6 °F</th></tr></thead><tbody>` +
+    V.rows.map(r => `<tr><td>${SF.esc(r.name)}</td><td>${r.woof.toFixed(1)}</td><td style="color:var(--mid)">${r.hrrr.toFixed(1)}</td><td style="padding-left:16px;width:38%"><div class="dots"><span class="h"><i style="left:${pos(r.hrrr_ci[0])};width:calc(${pos(r.hrrr_ci[1])} - ${pos(r.hrrr_ci[0])})"></i><b style="left:${pos(r.hrrr)}"></b></span><span class="w"><i style="left:${pos(r.woof_ci[0])};width:calc(${pos(r.woof_ci[1])} - ${pos(r.woof_ci[0])})"></i><b style="left:${pos(r.woof)}"></b></span></div></td></tr>`).join('') + '</tbody>';
+}).catch(e => { console.error(e); document.body.insertAdjacentHTML('beforeend', '<p style="padding:16px">The forecast data could not be loaded.</p>'); });
+}
+</script>
+</body>
+</html>

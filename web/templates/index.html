@@ -1,0 +1,42 @@
+<title>Santa Fe Forecast Templates</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a contact sheet for choosing a direction
+   IDEA a print-shop proof sheet: four phone screens pinned in a row, each with its caption
+   PICTURE the four real phone renders at true proportion, side by side
+   COLOUR white sheet, black ink, one revision purple for links; night: blue-black sheet
+   TYPE Overpass 800 + Overpass
+   LAYOUT laptop: title and note across the top, four proofs in a row; phone: two by two */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10161b);--ink:light-dark(#1b1f22,#e8e5dc);--muted:light-dark(#5b6166,#a3a9ad);--hair:light-dark(#d9dcdf,#2b343b);--acc:light-dark(#9b1d84,#ff6fd2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+.band{max-width:1240px;margin:0 auto;padding-block:clamp(22px,3vw,40px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+h1{font-weight:800;font-size:clamp(32px,4.6vw,48px);line-height:1.03;letter-spacing:-.02em;margin:0 0 8px}
+.lede{max-width:68ch;color:var(--muted);margin:0}
+.lede b{color:var(--ink);font-weight:600}
+.sheet{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(14px,2.2vw,28px);margin-top:24px;border-top:3px solid var(--ink);padding-top:22px}
+.proof{display:flex;flex-direction:column;gap:10px;color:inherit;text-decoration:none}
+.shot{display:block;aspect-ratio:390/700;overflow:hidden;border:1.5px solid var(--ink);background:var(--hair)}
+.shot img{display:block;width:100%;height:auto}
+.proof h2{font-size:20px;font-weight:800;letter-spacing:-.01em;margin:0;line-height:1.15}
+.proof p{margin:0;color:var(--muted);font-size:15px;line-height:1.4}
+.proof span{color:var(--acc);font-weight:600;font-size:15px}
+.proof:hover h2,.proof:focus-visible h2{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.proof:focus-visible{outline:2px solid var(--acc);outline-offset:4px}
+.foot{border-top:1.5px solid var(--hair);margin-top:26px;padding-top:14px;font-size:14px;color:var(--muted);max-width:110ch}
+@media (max-width:760px){.sheet{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div class="band">
+  <h1>Santa Fe forecast templates</h1>
+  <p class="lede">Four directions for the public 1 km Santa Fe mountain forecast. Every one has the map with time and field controls and a tap-anywhere readout, the named places now and next, a 48 hour chart, a backcountry view, a comparison with HRRR and a scoreboard. They all read <b>one shared data contract</b>, so the forecast pipeline does not care which one wins. <b>Sample data, not a forecast.</b></p>
+  <div class="sheet">
+    <a class="proof" href="quad.html"><span class="shot"><img src="data/thumbs/quad.jpg" alt="Quadrangle template on a phone" loading="lazy"></span><h2>Quadrangle</h2><p>A 1970s topographic sheet: hillshade, brown contours, benchmarks, place search with saved places. The cleanest; the production base.</p><span>Open →</span></a>
+    <a class="proof" href="fax.html"><span class="shot"><img src="data/thumbs/fax.jpg" alt="Fax chart template on a phone" loading="lazy"></span><h2>Fax chart</h2><p>A forecaster's prog on thermal paper: isolines, hatched snow, dithered terrain, station plots and teleprinter readouts.</p><span>Open →</span></a>
+    <a class="proof" href="teletext.html"><span class="shot"><img src="data/thumbs/teletext.jpg" alt="Teletext template on a phone" loading="lazy"></span><h2>Teletext</h2><p>Forty columns, eight colours, a mosaic-block map and three-digit pages, with coloured keys underneath.</p><span>Open →</span></a>
+    <a class="proof" href="flap.html"><span class="shot"><img src="data/thumbs/flap.jpg" alt="Split-flap board template on a phone" loading="lazy"></span><h2>Flap board</h2><p>A bilingual split-flap conditions board, peaks as departures, with an LED dot-matrix map and meteogram.</p><span>Open →</span></a>
+  </div>
+  <p class="foot">Terrain is real (Terrarium elevation tiles); the 48 hour storm is made up to exercise the layouts. Colours follow one rule everywhere: temperature diverges at 32°F, snow and water are blue, wind is viridis, and differences from HRRR diverge at zero.</p>
+</div>

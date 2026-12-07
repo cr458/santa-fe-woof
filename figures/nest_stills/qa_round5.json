@@ -1,0 +1,68 @@
+{
+ "wind": {
+  "info": {
+   "scale": [
+    0.0,
+    35.0
+   ],
+   "saturated": true,
+   "panels": {
+    "windy": {
+     "frame": 5,
+     "utc": "2026-12-06T01:15:00",
+     "mst": "6:15 pm MST, Sat 5 Dec"
+    },
+    "cold": {
+     "frame": 56,
+     "utc": "2026-12-06T14:00:00",
+     "mst": "7 am MST, Sun 6 Dec"
+    }
+   }
+  },
+  "qa": {
+   "canvas_px": [
+    2400,
+    1689
+   ],
+   "text_artists": 21,
+   "text_gate": "pass",
+   "saved_px": [
+    2400,
+    1677
+   ]
+  }
+ },
+ "wind_phone": {
+  "info": {
+   "scale": [
+    0.0,
+    35.0
+   ],
+   "saturated": true,
+   "panels": {
+    "windy": {
+     "frame": 5,
+     "utc": "2026-12-06T01:15:00",
+     "mst": "6:15 pm MST, Sat 5 Dec"
+    },
+    "cold": {
+     "frame": 56,
+     "utc": "2026-12-06T14:00:00",
+     "mst": "7 am MST, Sun 6 Dec"
+    }
+   }
+  },
+  "qa": {
+   "canvas_px": [
+    1080,
+    2941
+   ],
+   "text_artists": 21,
+   "text_gate": "pass",
+   "saved_px": [
+    1080,
+    2911
+   ]
+  }
+ }
+}

@@ -1,0 +1,197 @@
+{
+ "cells": {
+  "calm": {
+   "cell": [
+    110,
+    96
+   ],
+   "xy_km": [
+    9.166667620213076,
+    9.833333008951342
+   ],
+   "hgt_m": 3331,
+   "where": "1.6 km NE of Ski Santa Fe",
+   "resid_7am_f": -8.25,
+   "n_candidates": 3,
+   "n_calm_both": 64,
+   "block_onset_mst": "4 am"
+  },
+  "ridge": {
+   "cell": [
+    100,
+    101
+   ],
+   "xy_km": [
+    10.83333428687974,
+    6.499999675618007
+   ],
+   "hgt_m": 3477,
+   "where": "2.4 km S of Lake Peak",
+   "tpi_m": 90.5,
+   "dist_km": 3.73,
+   "mean_wind_3to7_ms": 12.81,
+   "n_candidates": 104,
+   "candidates_blocked_7am_ysu": 0.019,
+   "resid_7am_f": 4.59
+  }
+ },
+ "class_means_7am": {
+  "t1-bref": {
+   "n_calm": 182,
+   "calm_gap_f": -6.301703432369648,
+   "windy_gap_f": -2.0163444793071275,
+   "resid_sd_f": 3.558148311420846,
+   "r_wind": 0.6810725608454195
+  },
+  "t3-bmyj": {
+   "n_calm": 330,
+   "calm_gap_f": -1.4641044397974408,
+   "windy_gap_f": -0.9072885403884078,
+   "resid_sd_f": 1.4270925264085172,
+   "r_wind": 0.45764831457003424
+  }
+ },
+ "cell_numbers": {
+  "t1-bref calm": {
+   "7am": {
+    "t2_f": -0.3,
+    "air8m_f": 11.2,
+    "gap_f": -11.5,
+    "tsk_f": -12.9,
+    "wind_mph": 1.8,
+    "z1_agl_m": 7.8
+   },
+   "3am": {
+    "t2_f": 11.4,
+    "air8m_f": 11.1,
+    "gap_f": 0.2,
+    "wind_mph": 12.1
+   },
+   "air8m_range_3to7_f": [
+    9.7,
+    11.2
+   ],
+   "t2_min_3to7_f": -0.8
+  },
+  "t1-bref ridge": {
+   "7am": {
+    "t2_f": 10.3,
+    "air8m_f": 10.7,
+    "gap_f": -0.5,
+    "tsk_f": 6.1,
+    "wind_mph": 26.0,
+    "z1_agl_m": 7.8
+   },
+   "3am": {
+    "t2_f": 8.8,
+    "air8m_f": 8.6,
+    "gap_f": 0.2,
+    "wind_mph": 30.3
+   },
+   "air8m_range_3to7_f": [
+    8.1,
+    10.7
+   ],
+   "t2_min_3to7_f": 8.2
+  },
+  "t3-bmyj calm": {
+   "7am": {
+    "t2_f": 7.4,
+    "air8m_f": 11.4,
+    "gap_f": -4.0,
+    "tsk_f": -20.3,
+    "wind_mph": 1.4,
+    "z1_agl_m": 7.8
+   },
+   "3am": {
+    "t2_f": 11.6,
+    "air8m_f": 11.3,
+    "gap_f": 0.3,
+    "wind_mph": 13.9
+   },
+   "air8m_range_3to7_f": [
+    9.9,
+    11.4
+   ],
+   "t2_min_3to7_f": 6.5
+  },
+  "t3-bmyj ridge": {
+   "7am": {
+    "t2_f": 9.7,
+    "air8m_f": 10.2,
+    "gap_f": -0.5,
+    "tsk_f": 5.8,
+    "wind_mph": 24.3,
+    "z1_agl_m": 7.8
+   },
+   "3am": {
+    "t2_f": 9.4,
+    "air8m_f": 9.1,
+    "gap_f": 0.2,
+    "wind_mph": 28.3
+   },
+   "air8m_range_3to7_f": [
+    7.6,
+    10.2
+   ],
+   "t2_min_3to7_f": 7.6
+  }
+ },
+ "limits": {
+  "temp_f": [
+   -25.0,
+   20.0
+  ],
+  "z_top_m": 115.0,
+  "gap_f": [
+   -13.0,
+   2.0
+  ]
+ },
+ "keys": {
+  "k1_2am": {
+   "model_frame": 36.0,
+   "mst": "2 am",
+   "file": "/home/christopherren/santa_fe_woof/figures/explainers/decouple_k1_2am.png",
+   "gate": {
+    "canvas_px": [
+     2400,
+     1350
+    ],
+    "text_artists": 58
+   }
+  },
+  "k2_415am": {
+   "model_frame": 45.0,
+   "mst": "4:15 am",
+   "file": "/home/christopherren/santa_fe_woof/figures/explainers/decouple_k2_415am.png",
+   "gate": {
+    "canvas_px": [
+     2400,
+     1350
+    ],
+    "text_artists": 58
+   }
+  },
+  "k3_7am": {
+   "model_frame": 56.0,
+   "mst": "7 am",
+   "file": "/home/christopherren/santa_fe_woof/figures/explainers/decouple_k3_7am.png",
+   "gate": {
+    "canvas_px": [
+     2400,
+     1350
+    ],
+    "text_artists": 58
+   }
+  }
+ },
+ "video": {
+  "file": "/home/christopherren/santa_fe_woof/figures/explainers/decouple.mp4",
+  "frames": 627,
+  "fps": 30,
+  "seconds": 20.9,
+  "mb": 1.1,
+  "wall_s": 20
+ }
+}

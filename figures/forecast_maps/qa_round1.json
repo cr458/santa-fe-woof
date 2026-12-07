@@ -1,0 +1,67 @@
+{
+ "stats": {
+  "temperature_f": [
+   7.2,
+   41.7
+  ],
+  "wind_mph_max": 39.3,
+  "snow_in_max_1km": 13.1,
+  "hrrr_t2_f": [
+   7.9,
+   36.7
+  ],
+  "diff_f_p01_p99": [
+   -2.7,
+   5.8
+  ],
+  "diff_f_mean": 0.61
+ },
+ "A_snow": {
+  "canvas_px": [
+   2400,
+   1999
+  ],
+  "text_artists": 27,
+  "saved_px": [
+   2400,
+   1954
+  ],
+  "missed_labels": []
+ },
+ "A_snow_phone": {
+  "canvas_px": [
+   1080,
+   1049
+  ],
+  "text_artists": 19,
+  "saved_px": [
+   1080,
+   997
+  ],
+  "missed_labels": []
+ },
+ "A_temperature": {
+  "canvas_px": [
+   2400,
+   1999
+  ],
+  "text_artists": 32,
+  "saved_px": [
+   2400,
+   1954
+  ],
+  "missed_labels": []
+ },
+ "A_temperature_phone": {
+  "canvas_px": [
+   1080,
+   1049
+  ],
+  "text_artists": 22,
+  "saved_px": [
+   1080,
+   997
+  ],
+  "missed_labels": []
+ }
+}

@@ -1,0 +1,356 @@
+{
+  "generated_utc": "2026-12-07T06:41:09.047472+00:00",
+  "source_coop": {
+    "sts_exchange": {
+      "ok": true,
+      "expiration": "2026-12-07T07:41:10.288000+00:00",
+      "has_ak": true,
+      "has_sk": true,
+      "has_token": true
+    },
+    "http_serving": {
+      "json_status": 200,
+      "cors_origin": "*",
+      "json_cache_control": "private, no-cache, no-transform",
+      "json_content_type": "application/json",
+      "cf_cache_status_first": "DYNAMIC",
+      "overwrite_v2_immediate": true,
+      "overwrite_v2_after_7s": true,
+      "cf_cache_status_7s": "DYNAMIC",
+      "html_status": 200,
+      "html_content_type": "text/html; charset=utf-8",
+      "html_content_disposition": null,
+      "range_status": 206,
+      "range_body": "{\"v\":2,",
+      "range_content_range": "bytes 0-6/48"
+    },
+    "conditional_writes": {
+      "if_none_match_create_ok": true,
+      "if_none_match_create_err": "",
+      "etag1": "\"eb260e9ae827821beceeed4104f0ad89\"",
+      "if_none_match_rejects_dup": true,
+      "if_none_match_dup_err": "\nAn error occurred (PreconditionFailed) when calling the PutObject operation: At least one of the pre-conditions you specified did not hold\n",
+      "if_match_rejects_wrong_etag": true,
+      "if_match_bad_err": "\nAn error occurred (PreconditionFailed) when calling the PutObject operation: At least one of the pre-conditions you specified did not hold\n",
+      "if_match_accepts_right_etag": true,
+      "if_match_ok_err": ""
+    }
+  },
+  "archives": {
+    "hrrrv4_12z": {
+      "start": "2020-12-02",
+      "end": "2026-12-06",
+      "total_days": 2196,
+      "probe_seconds": 168.9,
+      "complete_24h": 2196,
+      "complete_48h": 2196,
+      "missing_wrfnat_f00_count": 0,
+      "missing_wrfnat_f00_sample": [],
+      "missing_wrfnat_f24_count": 0,
+      "missing_wrfnat_f24_sample": [],
+      "missing_wrfnat_f48_count": 0,
+      "missing_wrfnat_f48_sample": [],
+      "missing_wrfprs_f00_count": 0,
+      "missing_wrfprs_f00_sample": []
+    },
+    "gcs_hrrr_mirror_spot": {
+      "20201202": {
+        "f00": 200,
+        "f48": 200
+      },
+      "20210615": {
+        "f00": 200,
+        "f48": 200
+      },
+      "20220115": {
+        "f00": 200,
+        "f48": 200
+      },
+      "20230715": {
+        "f00": 200,
+        "f48": 200
+      },
+      "20240115": {
+        "f00": 200,
+        "f48": 200
+      },
+      "20250115": {
+        "f00": 200,
+        "f48": 200
+      },
+      "20260115": {
+        "f00": 200,
+        "f48": 200
+      },
+      "20261206": {
+        "f00": 200,
+        "f48": 200
+      }
+    },
+    "pre_hrrrv4_spot": {
+      "20140730": {
+        "nat_f00_idx": 404,
+        "nat_f00_grib": 404,
+        "nat_f18": 404,
+        "nat_f24": 404,
+        "nat_f36": 404,
+        "prs_f00": 404
+      },
+      "20141001": {
+        "nat_f00_idx": 200,
+        "nat_f00_grib": 200,
+        "nat_f18": 404,
+        "nat_f24": 404,
+        "nat_f36": 404,
+        "prs_f00": 200
+      },
+      "20150115": {
+        "nat_f00_idx": 200,
+        "nat_f00_grib": 200,
+        "nat_f18": 404,
+        "nat_f24": 404,
+        "nat_f36": 404,
+        "prs_f00": 200
+      },
+      "20150715": {
+        "nat_f00_idx": 200,
+        "nat_f00_grib": 200,
+        "nat_f18": 404,
+        "nat_f24": 404,
+        "nat_f36": 404,
+        "prs_f00": 200
+      },
+      "20160115": {
+        "nat_f00_idx": 200,
+        "nat_f00_grib": 200,
+        "nat_f18": 404,
+        "nat_f24": 404,
+        "nat_f36": 404,
+        "prs_f00": 200
+      },
+      "20160901": {
+        "nat_f00_idx": 404,
+        "nat_f00_grib": 404,
+        "nat_f18": 404,
+        "nat_f24": 404,
+        "nat_f36": 404,
+        "prs_f00": 200
+      },
+      "20170115": {
+        "nat_f00_idx": 200,
+        "nat_f00_grib": 200,
+        "nat_f18": 200,
+        "nat_f24": 404,
+        "nat_f36": 404,
+        "prs_f00": 200
+      },
+      "20170715": {
+        "nat_f00_idx": 200,
+        "nat_f00_grib": 200,
+        "nat_f18": 200,
+        "nat_f24": 404,
+        "nat_f36": 404,
+        "prs_f00": 200
+      },
+      "20180115": {
+        "nat_f00_idx": 200,
+        "nat_f00_grib": 200,
+        "nat_f18": 200,
+        "nat_f24": 404,
+        "nat_f36": 404,
+        "prs_f00": 200
+      },
+      "20180715": {
+        "nat_f00_idx": 200,
+        "nat_f00_grib": 200,
+        "nat_f18": 200,
+        "nat_f24": 200,
+        "nat_f36": 200,
+        "prs_f00": 200
+      },
+      "20190115": {
+        "nat_f00_idx": 200,
+        "nat_f00_grib": 200,
+        "nat_f18": 200,
+        "nat_f24": 200,
+        "nat_f36": 200,
+        "prs_f00": 200
+      },
+      "20190715": {
+        "nat_f00_idx": 200,
+        "nat_f00_grib": 200,
+        "nat_f18": 200,
+        "nat_f24": 200,
+        "nat_f36": 200,
+        "prs_f00": 200
+      },
+      "20200115": {
+        "nat_f00_idx": 200,
+        "nat_f00_grib": 200,
+        "nat_f18": 200,
+        "nat_f24": 200,
+        "nat_f36": 200,
+        "prs_f00": 200
+      },
+      "20200715": {
+        "nat_f00_idx": 200,
+        "nat_f00_grib": 200,
+        "nat_f18": 200,
+        "nat_f24": 200,
+        "nat_f36": 200,
+        "prs_f00": 200
+      },
+      "20201115": {
+        "nat_f00_idx": 200,
+        "nat_f00_grib": 200,
+        "nat_f18": 200,
+        "nat_f24": 200,
+        "nat_f36": 200,
+        "prs_f00": 200
+      }
+    },
+    "nbm_snodas_spot": {
+      "20201202": {
+        "nbm_f24_idx": 200,
+        "snodas_tar": 200
+      },
+      "20210115": {
+        "nbm_f24_idx": 200,
+        "snodas_tar": 200
+      },
+      "20220115": {
+        "nbm_f24_idx": 200,
+        "snodas_tar": 200
+      },
+      "20230115": {
+        "nbm_f24_idx": 200,
+        "snodas_tar": 200
+      },
+      "20240115": {
+        "nbm_f24_idx": 200,
+        "snodas_tar": 200
+      },
+      "20250115": {
+        "nbm_f24_idx": 200,
+        "snodas_tar": 200
+      },
+      "20260115": {
+        "nbm_f24_idx": 200,
+        "snodas_tar": 200
+      },
+      "20261205": {
+        "nbm_f24_idx": 200,
+        "snodas_tar": 200
+      }
+    }
+  },
+  "sfwn5": {
+    "iem_NM_DCP": [
+      {
+        "type": "Feature",
+        "id": "SFWN5",
+        "properties": {
+          "elevation": 2600.0,
+          "sname": "SANTA FE WATERSHED RAWS",
+          "time_domain": "(2010-Now)",
+          "archive_begin": "2010-12-07",
+          "archive_end": null,
+          "state": "NM",
+          "country": "US",
+          "climate_site": "NM8085",
+          "wfo": "ABQ",
+          "tzname": "America/Denver",
+          "ncdc81": "USC00298088",
+          "ncei91": "USC00298088",
+          "ugc_county": "NMC049",
+          "ugc_zone": "NMZ103",
+          "county": "Santa Fe",
+          "sid": "SFWN5",
+          "network": "NM_DCP",
+          "online": true,
+          "synop": null,
+          "attributes": {
+            "HAS_PHOUR": "1"
+          }
+        },
+        "geometry": {
+          "type": "Point",
+          "coordinates": [
+            -105.8664,
+            35.6739
+          ]
+        }
+      }
+    ],
+    "nws_api_SFWN5": {
+      "@context": [
+        "https://geojson.org/geojson-ld/geojson-context.jsonld",
+        {
+          "@version": "1.1",
+          "wx": "https://api.weather.gov/ontology#",
+          "s": "https://schema.org/",
+          "geo": "http://www.opengis.net/ont/geosparql#",
+          "unit": "http://codes.wmo.int/common/unit/",
+          "@vocab": "https://api.weather.gov/ontology#",
+          "geometry": {
+            "@id": "s:GeoCoordinates",
+            "@type": "geo:wktLiteral"
+          },
+          "city": "s:addressLocality",
+          "state": "s:addressRegion",
+          "distance": {
+            "@id": "s:Distance",
+            "@type": "s:QuantitativeValue"
+          },
+          "bearing": {
+            "@type": "s:QuantitativeValue"
+          },
+          "value": {
+            "@id": "s:value"
+          },
+          "unitCode": {
+            "@id": "s:unitCode",
+            "@type": "@id"
+          },
+          "forecastOffice": {
+            "@type": "@id"
+          },
+          "forecastGridData": {
+            "@type": "@id"
+          },
+          "publicZone": {
+            "@type": "@id"
+          },
+          "county": {
+            "@type": "@id"
+          }
+        }
+      ],
+      "id": "https://api.weather.gov/stations/SFWN5",
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -105.86031,
+          35.68686
+        ]
+      },
+      "properties": {
+        "@id": "https://api.weather.gov/stations/SFWN5",
+        "@type": "wx:ObservationStation",
+        "elevation": {
+          "unitCode": "wmoUnit:m",
+          "value": 2361.8952
+        },
+        "stationIdentifier": "SFWN5",
+        "name": "SANTA FE WATERSHED",
+        "timeZone": "America/Denver",
+        "provider": "RAWS",
+        "subProvider": "",
+        "forecast": "https://api.weather.gov/zones/forecast/NMZ214",
+        "county": "https://api.weather.gov/zones/county/NMC049",
+        "fireWeatherZone": "https://api.weather.gov/zones/fire/NMZ122"
+      }
+    }
+  }
+}

@@ -1,0 +1,315 @@
+{
+ "setup_s": 7.6,
+ "glw": {
+  "clear_fit_w_per_km": -36.33,
+  "clear_fit_at_0km": 275.0,
+  "clear_fit_frames": "5:00-8:00 am MST",
+  "raw": {
+   "p0_5": 150.4,
+   "p99_5": 296.3,
+   "lo": 150.0,
+   "hi": 300.0,
+   "min": 141.0,
+   "max": 310.1,
+   "below": 6187,
+   "above": 2948
+  },
+  "rel": {
+   "p0_5": -4.0,
+   "p99_5": 115.7,
+   "lo": -20.0,
+   "hi": 120.0,
+   "min": -8.5,
+   "max": 119.1,
+   "below": 0,
+   "above": 0
+  }
+ },
+ "prefs": {
+  "Santa Fe": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "Santa Fe Baldy": [
+   -9.0,
+   0.0,
+   "right",
+   "center"
+  ],
+  "Lake Peak": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "Ski Santa Fe": [
+   -9.0,
+   0.0,
+   "right",
+   "center"
+  ],
+  "Tesuque": [
+   -9.0,
+   0.0,
+   "right",
+   "center"
+  ],
+  "Eldorado": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "La Cienega": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "Pojoaque": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "_scale_side": 1
+ },
+ "crop": [
+  17,
+  1111
+ ],
+ "6pm_sat": {
+  "t": 4.0,
+  "seconds_all_videos": 4.7,
+  "sun_el": -13.93,
+  "sun_az": 252.1,
+  "qa": {
+   "night_sw_nws": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1152
+     ],
+     "text_artists": 27
+    },
+    "band": {
+     "canvas_px": [
+      2400,
+      256
+     ],
+     "text_artists": 22
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   }
+  }
+ },
+ "9pm_sat": {
+  "t": 16.0,
+  "seconds_all_videos": 4.68,
+  "sun_el": -50.0,
+  "sun_az": 277.1,
+  "qa": {
+   "night_sw_nws": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1152
+     ],
+     "text_artists": 27
+    },
+    "band": {
+     "canvas_px": [
+      2400,
+      256
+     ],
+     "text_artists": 22
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   }
+  }
+ },
+ "1am_sun": {
+  "t": 32.0,
+  "seconds_all_videos": 4.56,
+  "sun_el": -70.63,
+  "sun_az": 51.5,
+  "qa": {
+   "night_sw_nws": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1152
+     ],
+     "text_artists": 27
+    },
+    "band": {
+     "canvas_px": [
+      2400,
+      256
+     ],
+     "text_artists": 22
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   }
+  }
+ },
+ "3_30am_sun": {
+  "t": 42.0,
+  "seconds_all_videos": 4.68,
+  "sun_el": -41.79,
+  "sun_az": 89.4,
+  "qa": {
+   "night_sw_nws": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1152
+     ],
+     "text_artists": 27
+    },
+    "band": {
+     "canvas_px": [
+      2400,
+      256
+     ],
+     "text_artists": 22
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   }
+  }
+ },
+ "4am_sun": {
+  "t": 44.0,
+  "seconds_all_videos": 4.61,
+  "sun_el": -35.71,
+  "sun_az": 93.7,
+  "qa": {
+   "night_sw_nws": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1152
+     ],
+     "text_artists": 27
+    },
+    "band": {
+     "canvas_px": [
+      2400,
+      256
+     ],
+     "text_artists": 22
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   }
+  }
+ },
+ "6am_sun": {
+  "t": 52.0,
+  "seconds_all_videos": 4.55,
+  "sun_el": -11.92,
+  "sun_az": 109.3,
+  "qa": {
+   "night_sw_nws": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1152
+     ],
+     "text_artists": 27
+    },
+    "band": {
+     "canvas_px": [
+      2400,
+      256
+     ],
+     "text_artists": 22
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   }
+  }
+ },
+ "7am_sun": {
+  "t": 56.0,
+  "seconds_all_videos": 4.64,
+  "sun_el": -0.75,
+  "sun_az": 117.5,
+  "qa": {
+   "night_sw_nws": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1152
+     ],
+     "text_artists": 27
+    },
+    "band": {
+     "canvas_px": [
+      2400,
+      256
+     ],
+     "text_artists": 22
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   }
+  }
+ },
+ "7_30am_sun": {
+  "t": 58.0,
+  "seconds_all_videos": 4.79,
+  "sun_el": 4.54,
+  "sun_az": 122.0,
+  "qa": {
+   "night_sw_nws": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1152
+     ],
+     "text_artists": 27
+    },
+    "band": {
+     "canvas_px": [
+      2400,
+      256
+     ],
+     "text_artists": 22
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,292 @@
+{
+ "setup_s": 7.6,
+ "prefs": {
+  "Santa Fe": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "Santa Fe Baldy": [
+   -9.0,
+   0.0,
+   "right",
+   "center"
+  ],
+  "Lake Peak": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "Ski Santa Fe": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "Tesuque": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "Eldorado": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "La Cienega": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "Pojoaque": [
+   9.0,
+   0.0,
+   "left",
+   "center"
+  ],
+  "_scale_side": 1
+ },
+ "6pm_sat": {
+  "t": 4.0,
+  "seconds_both": 8.32,
+  "qa": {
+   "night_sw_nws": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1350
+     ],
+     "text_artists": 27
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   },
+   "night_sw": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1350
+     ],
+     "text_artists": 26
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   }
+  }
+ },
+ "9pm_sat": {
+  "t": 16.0,
+  "seconds_both": 8.3,
+  "qa": {
+   "night_sw_nws": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1350
+     ],
+     "text_artists": 27
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   },
+   "night_sw": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1350
+     ],
+     "text_artists": 26
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   }
+  }
+ },
+ "1am_sun": {
+  "t": 32.0,
+  "seconds_both": 8.25,
+  "qa": {
+   "night_sw_nws": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1350
+     ],
+     "text_artists": 27
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   },
+   "night_sw": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1350
+     ],
+     "text_artists": 26
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   }
+  }
+ },
+ "4am_sun": {
+  "t": 44.0,
+  "seconds_both": 8.1,
+  "qa": {
+   "night_sw_nws": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1350
+     ],
+     "text_artists": 27
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   },
+   "night_sw": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1350
+     ],
+     "text_artists": 26
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   }
+  }
+ },
+ "6_30am_sun": {
+  "t": 54.0,
+  "seconds_both": 7.97,
+  "qa": {
+   "night_sw_nws": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1350
+     ],
+     "text_artists": 27
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   },
+   "night_sw": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1350
+     ],
+     "text_artists": 26
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   }
+  }
+ },
+ "7am_sun": {
+  "t": 56.0,
+  "seconds_both": 8.12,
+  "qa": {
+   "night_sw_nws": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1350
+     ],
+     "text_artists": 27
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   },
+   "night_sw": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1350
+     ],
+     "text_artists": 26
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   }
+  }
+ },
+ "7_30am_sun": {
+  "t": 58.0,
+  "seconds_both": 8.08,
+  "qa": {
+   "night_sw_nws": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1350
+     ],
+     "text_artists": 27
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   },
+   "night_sw": {
+    "overlay": {
+     "canvas_px": [
+      2400,
+      1350
+     ],
+     "text_artists": 26
+    },
+    "scale_bar": {
+     "km": 5.0,
+     "ground_km": 5.0,
+     "side": 1
+    }
+   }
+  }
+ }
+}

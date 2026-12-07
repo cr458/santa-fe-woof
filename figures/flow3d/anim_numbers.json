@@ -1,0 +1,15 @@
+{
+ "released": 85000,
+ "risers": 2022,
+ "drawn": 450,
+ "rise_m": 3000.0,
+ "riser_fraction": 0.023788235294117648,
+ "mean_on_screen": 188.78085991678225,
+ "max_on_screen": 396,
+ "top_height_m": 11470.9326171875,
+ "dt_s": 7.5,
+ "storm_motion_ms": [
+  3.0599999999999996,
+  14.83
+ ]
+}

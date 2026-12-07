@@ -1,0 +1,105 @@
+{
+ "start_hold": {
+  "video_frame": 10,
+  "source_frame": 0,
+  "shape": [
+   1324,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 0.85,
+  "p99_abs_diff": 8.0,
+  "neighbours_mean_abs_diff": [
+   1.56
+  ]
+ },
+ "6pm": {
+  "video_frame": 62,
+  "source_frame": 32,
+  "shape": [
+   1324,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 1.5,
+  "p99_abs_diff": 16.0,
+  "neighbours_mean_abs_diff": [
+   1.93,
+   1.97
+  ]
+ },
+ "9pm": {
+  "video_frame": 158,
+  "source_frame": 128,
+  "shape": [
+   1324,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 1.4,
+  "p99_abs_diff": 15.0,
+  "neighbours_mean_abs_diff": [
+   1.77,
+   1.79
+  ]
+ },
+ "1am": {
+  "video_frame": 286,
+  "source_frame": 256,
+  "shape": [
+   1324,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 1.37,
+  "p99_abs_diff": 15.0,
+  "neighbours_mean_abs_diff": [
+   1.69,
+   1.7
+  ]
+ },
+ "4am": {
+  "video_frame": 382,
+  "source_frame": 352,
+  "shape": [
+   1324,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 1.41,
+  "p99_abs_diff": 16.0,
+  "neighbours_mean_abs_diff": [
+   1.74,
+   1.78
+  ]
+ },
+ "7am": {
+  "video_frame": 478,
+  "source_frame": 448,
+  "shape": [
+   1324,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 1.31,
+  "p99_abs_diff": 14.0,
+  "neighbours_mean_abs_diff": [
+   1.52,
+   1.6
+  ]
+ },
+ "8am_end": {
+  "video_frame": 510,
+  "source_frame": 480,
+  "shape": [
+   1324,
+   1920,
+   3
+  ],
+  "mean_abs_diff": 1.05,
+  "p99_abs_diff": 11.0,
+  "neighbours_mean_abs_diff": [
+   1.27
+  ]
+ }
+}

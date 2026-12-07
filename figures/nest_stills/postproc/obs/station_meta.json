@@ -1,0 +1,16 @@
+{
+ "KSAF": {
+  "latitude": 35.61711,
+  "longitude": -106.08942,
+  "elevation": 1934.0,
+  "src": "IEM NM_ASOS station table",
+  "name": "SANTA FE CO. MUNI"
+ },
+ "SFWN5": {
+  "latitude": 35.6739,
+  "longitude": -105.8664,
+  "elevation": 2600.0,
+  "src": "IEM NM_DCP station table",
+  "name": "SANTA FE WATERSHED RAWS"
+ }
+}

@@ -1,0 +1,35 @@
+{
+  "text_gate": "pass",
+  "canvas_px": [
+    2400,
+    2195
+  ],
+  "text_artists": 21,
+  "auto_fix_iters": 0,
+  "fixes": [],
+  "overflow": [],
+  "legend_overflow": [],
+  "overlaps": [],
+  "saved_px": [
+    2400,
+    2195
+  ],
+  "preset": "doc",
+  "figure": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/myj_minus_b.png",
+  "meta": {
+    "scale": [
+      -10.0,
+      10.0
+    ],
+    "scale_kind": "div",
+    "units": "°F",
+    "when": "7 am MST, Sun 6 Dec",
+    "scale_bar_km": 5.0,
+    "has_32F": false,
+    "isolines": [],
+    "missed_labels": [],
+    "shown_min": -4.99,
+    "shown_max": 12.06
+  },
+  "qa_sheet": "/home/christopherren/santa_fe_woof/figures/sfplot_bench/myj_minus_b_qa_sheet.png"
+}
