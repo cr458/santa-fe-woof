@@ -14,3 +14,12 @@
 
 /data/dem_*.png
   Cache-Control: public, max-age=604800
+
+/data/places.json
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/data/rivers.json
+  Cache-Control: public, max-age=604800
+
+/data/towns.json
+  Cache-Control: public, max-age=604800

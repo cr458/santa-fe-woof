@@ -1,0 +1,100 @@
+{
+ "schema": "sfwx.verify/v1",
+ "sample": true,
+ "note": "Sample numbers to show the layout; no forecast has been scored yet",
+ "window": "last 30 days",
+ "metric": "2 m temperature MAE",
+ "units": "\u00b0F",
+ "rows": [
+  {
+   "id": "KSAF",
+   "name": "Santa Fe airport",
+   "elev_ft": 6345,
+   "woof": 2.6,
+   "hrrr": 2.7,
+   "woof_ci": [
+    2.3,
+    2.9
+   ],
+   "hrrr_ci": [
+    2.4,
+    3.0
+   ]
+  },
+  {
+   "id": "KLAM",
+   "name": "Los Alamos",
+   "elev_ft": 7149,
+   "woof": 2.9,
+   "hrrr": 3.4,
+   "woof_ci": [
+    2.6,
+    3.3
+   ],
+   "hrrr_ci": [
+    3.0,
+    3.8
+   ]
+  },
+  {
+   "id": "922:NM:SNTL",
+   "name": "Santa Fe SNOTEL",
+   "elev_ft": 11480,
+   "woof": 3.1,
+   "hrrr": 4.6,
+   "woof_ci": [
+    2.7,
+    3.6
+   ],
+   "hrrr_ci": [
+    4.0,
+    5.2
+   ]
+  },
+  {
+   "id": "921:NM:SNTL",
+   "name": "Elk Cabin SNOTEL",
+   "elev_ft": 8220,
+   "woof": 3.4,
+   "hrrr": 3.9,
+   "woof_ci": [
+    3.0,
+    3.9
+   ],
+   "hrrr_ci": [
+    3.4,
+    4.4
+   ]
+  },
+  {
+   "id": "854:NM:SNTL",
+   "name": "Wesner Springs SNOTEL",
+   "elev_ft": 11110,
+   "woof": 3.0,
+   "hrrr": 4.1,
+   "woof_ci": [
+    2.6,
+    3.5
+   ],
+   "hrrr_ci": [
+    3.6,
+    4.7
+   ]
+  },
+  {
+   "id": "708:NM:SNTL",
+   "name": "Quemazon SNOTEL",
+   "elev_ft": 9500,
+   "woof": 3.3,
+   "hrrr": 3.2,
+   "woof_ci": [
+    2.9,
+    3.8
+   ],
+   "hrrr_ci": [
+    2.8,
+    3.6
+   ]
+  }
+ ]
+}

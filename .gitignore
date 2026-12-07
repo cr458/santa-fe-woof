@@ -46,10 +46,11 @@ env/
 *.hdf5
 
 # Heavy local working directories
-pilot/
-cache/
-data/
-results/
+/pilot/
+/cache/
+/data/
+/results/
+web/templates/data/
 figures/_rounds/
 figures/**/previous/
 figures/overnight/obs/
