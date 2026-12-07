@@ -12,7 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-DEFAULT_ENV = Path("/home/christopherren/.config/source-coop/env")
+DEFAULT_ENV = Path.home() / ".config" / "source-coop" / "env"
 
 
 def load_env_file(path: Path) -> dict[str, str]:
@@ -43,26 +43,31 @@ def mint_sts(session_name: str = "sf-woof-worker", env_file: Path = DEFAULT_ENV)
     sts_ep = env.get("AWS_ENDPOINT_URL_STS", "https://data.source.coop/.sts")
     if not role or not tok:
         raise RuntimeError(f"Missing AWS_ROLE_ARN or AWS_WEB_IDENTITY_TOKEN_FILE in {env_file}")
-    p = subprocess.run(
-        [
-            "aws", "sts", "assume-role-with-web-identity",
-            "--role-arn", role,
-            "--role-session-name", session_name,
-            "--web-identity-token", f"file://{tok}",
-            "--endpoint-url", sts_ep,
-            "--region", env.get("AWS_REGION", "us-west-2"),
-            "--output", "json",
-        ],
-        env=env, capture_output=True, text=True, check=True, timeout=30,
+    tok_val = Path(tok).read_text().strip()
+    import boto3
+    from botocore import UNSIGNED
+    from botocore.config import Config
+
+    sts = boto3.client(
+        "sts",
+        endpoint_url=sts_ep,
+        region_name=env.get("AWS_REGION", "us-west-2"),
+        config=Config(signature_version=UNSIGNED),
     )
-    creds = json.loads(p.stdout)["Credentials"]
+    creds = sts.assume_role_with_web_identity(
+        RoleArn=role,
+        RoleSessionName=session_name,
+        WebIdentityToken=tok_val,
+    )["Credentials"]
+    exp = creds["Expiration"]
+    exp_str = exp.isoformat() if hasattr(exp, "isoformat") else str(exp)
     return {
         "AWS_ACCESS_KEY_ID": creds["AccessKeyId"],
         "AWS_SECRET_ACCESS_KEY": creds["SecretAccessKey"],
         "AWS_SESSION_TOKEN": creds["SessionToken"],
         "AWS_ENDPOINT_URL_S3": env.get("AWS_ENDPOINT_URL_S3", "https://data.source.coop"),
         "AWS_REGION": env.get("AWS_REGION", "us-west-2"),
-        "EXPIRATION": creds["Expiration"],
+        "EXPIRATION": exp_str,
     }
 
 

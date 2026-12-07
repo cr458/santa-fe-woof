@@ -76,22 +76,52 @@ def colab_balance(colab_bin: str) -> float:
 
 
 def mint_fresh_sts(session_name: str = "sf-woof-live") -> dict[str, str]:
-    """Mint a brand-new 1-hour Source Cooperative STS token via GitHub OIDC or local SA key."""
+    """Mint a brand-new 1-hour Source Cooperative STS token via GitHub OIDC (preferred) or scoped SA key."""
+    import boto3
+    from botocore import UNSIGNED
+    from botocore.config import Config
+
+    safe_name = re.sub(r"[^A-Za-z0-9_=,.@-]", "-", session_name)[:64]
+    sts_client = boto3.client(
+        "sts",
+        endpoint_url="https://data.source.coop/.sts",
+        region_name="us-west-2",
+        config=Config(signature_version=UNSIGNED),
+    )
+
     oidc_url = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL")
     oidc_tok = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
     if oidc_url and oidc_tok:
-        req = urllib.request.Request(
-            f"{oidc_url}&audience=https://data.source.coop",
-            headers={"Authorization": f"bearer {oidc_tok}"},
-        )
-        jwt_tok = json.loads(urllib.request.urlopen(req, timeout=20).read())["value"]
-        import boto3
-        sts = boto3.client("sts", endpoint_url="https://data.source.coop/.sts", region_name="us-west-2")
-        resp = sts.assume_role_with_web_identity(
+        try:
+            req = urllib.request.Request(
+                f"{oidc_url}&audience=https://data.source.coop",
+                headers={"Authorization": f"bearer {oidc_tok}"},
+            )
+            jwt_tok = json.loads(urllib.request.urlopen(req, timeout=20).read())["value"]
+            resp = sts_client.assume_role_with_web_identity(
+                RoleArn=DEFAULT_ROLE_ARN,
+                RoleSessionName=safe_name,
+                WebIdentityToken=jwt_tok,
+            )["Credentials"]
+            log(f"Minted fresh 1-h STS token via GitHub OIDC ({safe_name})")
+            return {
+                "AWS_ACCESS_KEY_ID": resp["AccessKeyId"],
+                "AWS_SECRET_ACCESS_KEY": resp["SecretAccessKey"],
+                "AWS_SESSION_TOKEN": resp["SessionToken"],
+                "AWS_ENDPOINT_URL_S3": "https://data.source.coop",
+                "AWS_REGION": "us-west-2",
+            }
+        except Exception as e:
+            log(f"GitHub OIDC STS unavailable ({type(e).__name__}: {str(e)[:120]}); trying scoped SA fallback")
+
+    sa_tok = os.environ.get("SOURCE_COOP_SA_TOKEN", "").strip()
+    if sa_tok:
+        resp = sts_client.assume_role_with_web_identity(
             RoleArn=DEFAULT_ROLE_ARN,
-            RoleSessionName=re.sub(r"[^A-Za-z0-9_=,.@-]", "-", session_name)[:64],
-            WebIdentityToken=jwt_tok,
+            RoleSessionName=safe_name,
+            WebIdentityToken=sa_tok,
         )["Credentials"]
+        log(f"Minted fresh 1-h STS token via scoped SA secret ({safe_name})")
         return {
             "AWS_ACCESS_KEY_ID": resp["AccessKeyId"],
             "AWS_SECRET_ACCESS_KEY": resp["SecretAccessKey"],
@@ -99,11 +129,13 @@ def mint_fresh_sts(session_name: str = "sf-woof-live") -> dict[str, str]:
             "AWS_ENDPOINT_URL_S3": "https://data.source.coop",
             "AWS_REGION": "us-west-2",
         }
+
     sa_env = Path.home() / ".config" / "source-coop" / "env"
     if sa_env.exists():
         sys.path.insert(0, str(ROOT / "ops"))
         from mint_source_coop_sts import mint_sts
-        c = mint_sts(session_name=session_name)
+        c = mint_sts(session_name=safe_name)
+        log(f"Minted fresh 1-h STS token via local SA env ({safe_name})")
         return {
             "AWS_ACCESS_KEY_ID": c["AWS_ACCESS_KEY_ID"],
             "AWS_SECRET_ACCESS_KEY": c["AWS_SECRET_ACCESS_KEY"],
