@@ -109,11 +109,17 @@ def restore_cache(work: Path, need_wif: bool = False, sm_arch: str | None = None
                     tf.extractall(rdir, filter="data")
                 arc.unlink(missing_ok=True)
                 report["restored"].append({"file": fname, "s": round(dt_s, 1), "mb": round(info["bytes"] / 1e6, 1)})
-        # Optional pre-compiled fast-libm kernel cache per SM arch
+        # Optional pre-compiled fast-libm kernel cache per SM arch (accepts sm75 or sm_75 key)
         if sm_arch and fast_libm:
-            kname = f"cupy_kernels_{sm_arch}_fwdspeed.tar.gz"
-            if kname in manifest.get("kernel_packs", {}):
-                kinfo = manifest["kernel_packs"][kname]
+            kpacks = manifest.get("kernel_packs", {})
+            sm_compact = sm_arch.replace("_", "")
+            kname = next(
+                (cand for cand in (f"cupy_kernels_{sm_compact}_fwdspeed.tar.gz", f"cupy_kernels_{sm_arch}_fwdspeed.tar.gz")
+                 if cand in kpacks),
+                None,
+            )
+            if kname is not None:
+                kinfo = kpacks[kname]
                 arc = staging / kname
                 dt_s = download_file(f"{CACHE_URL}/{kname}", arc, kinfo.get("sha256"))
                 kdir = Path("/root/.cupy/kernel_cache")
@@ -280,7 +286,12 @@ def main() -> None:
     ap.add_argument("--hours", type=int, default=48)
     ap.add_argument("--profile", default=DEFAULT_PROFILE)
     ap.add_argument("--physics-choices", default="")
-    ap.add_argument("--clock", choices=("auto", "adaptive", "fixed"), default="adaptive")
+    ap.add_argument("--clock", choices=("auto", "adaptive", "fixed"), default="fixed")
+    ap.add_argument("--speed-tier", choices=("stock", "near-exact", "balanced", "fast", "turbo"), default="balanced",
+                    help="Verified optimization tier (requires --patch-script for nested GPUWM_FWD_SPEED=1!)")
+    ap.add_argument("--use-graph", action="store_true", help="Enable full-step d02+force CUDA Graph capture (SF_PATCH_GRAPH_D02=1)")
+    ap.add_argument("--d02-end-hours", type=float, default=0.0,
+                    help="Optional early-stop hour for 333 m child nest (e.g. 24 for Day-1 333 m / Day-2 1 km)")
     ap.add_argument("--buffer-km", default="50,0")
     ap.add_argument("--d02-history-s", type=int, default=3600)
     ap.add_argument("--restart-interval-s", type=int, default=21600)
@@ -309,7 +320,7 @@ def main() -> None:
     log(f"WOOF install ready ({inst_rep['install_s']}s)")
 
     if args.patch_script and args.patch_script.exists():
-        subprocess.run([str(venv / "bin" / "python"), str(args.patch_script)], check=True)
+        subprocess.run([str(venv / "bin" / "python"), str(args.patch_script), "apply"], check=True)
 
     poly = args.work_dir / "sf_nest333_box.geojson"
     poly.write_text(json.dumps(NEST_POLYGON_GEOJSON) + "\n")
@@ -318,9 +329,33 @@ def main() -> None:
     env["PATH"] = f"{venv}/bin:" + env["PATH"]
     for k in ("PYTHON_CPU_COUNT", "OMP_NUM_THREADS", "RAYON_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
         env[k] = str(ncpu)
-    if args.fwd_speed:
-        env["GPUWM_FWD_SPEED"] = "1"
+    env["WOOF_VERIFY_VISUALS"] = "0"
     env["GPUWM_HISTORY_COMPRESSION"] = "none"
+    env["GPUWM_HISTORY_PRESET"] = "minimal"
+    if args.fwd_speed and args.speed_tier != "stock":
+        env.update({
+            "GPUWM_FWD_SPEED": "1",
+            "GPUWM_SMAG_W_STRESS_CACHE": "1",
+            "SF_PATCH_ALL": "1",
+            "SF_PATCH_SMAG_FAST": "1",
+            "SF_PATCH_DIFF6_FAST": "1",
+            "SF_PATCH_THOMPSON_FAST": "1",
+            "SF_PATCH_NWP_HAIL_FP32": "1",
+            "SF_PATCH_FAST_DIV": "1",
+            "SF_PATCH_PD_FAST": "1",
+            "SF_PATCH_ACOUSTIC_JOIN": "1",
+            "SF_PATCH_FMA_RN": "1",
+        })
+    if args.speed_tier in ("balanced", "fast", "turbo"):
+        env["SF_D02_DIFF_EVERY"] = "3"
+    if args.speed_tier == "turbo":
+        env["SF_D01_DIFF_EVERY"] = "3"
+        env["SF_D02_MP_EVERY"] = "3"
+    if args.use_graph and args.clock == "fixed":
+        env["SF_PATCH_GRAPH_D02"] = "1"
+        env["SF_PATCH_GRAPH_FORCE"] = "1"
+    if args.d02_end_hours > 0:
+        env["SF_D02_END_SECONDS"] = str(args.d02_end_hours * 3600.0)
 
     woof_bin = str(venv / "bin" / "woof")
     dcmd = [
@@ -334,9 +369,22 @@ def main() -> None:
         dcmd += ["--physics-choices", args.physics_choices]
     subprocess.run(dcmd, env=env, check=True)
 
-    # Apply restart_interval_s and d02 history_interval_s cleanly inside TOML + namelists
+    # Apply speed-tier dt / nsound / bldt / restart / history cleanly inside TOML + namelists
     txt = toml.read_text()
     import re
+    tier_cfg = {
+        "balanced": (8, 6, 0.0, None),
+        "fast":     (10, 6, 0.0, None),
+        "turbo":    (10, 6, 0.5, 3),
+    }.get(args.speed_tier)
+    if tier_cfg and args.clock == "fixed":
+        t_dt, t_ns, t_bldt, t_adv = tier_cfg
+        txt = re.sub(r"^time_step\s*=.*$", f"time_step = {t_dt}", txt, flags=re.M)
+        txt = re.sub(r"^time_step_sound\s*=.*$", f"time_step_sound = {t_ns}", txt, flags=re.M)
+        txt = re.sub(r"^bldt\s*=.*$", f"bldt = {t_bldt}", txt, flags=re.M)
+        if t_adv is not None:
+            txt = re.sub(r"^h_sca_adv_order\s*=.*$", f"h_sca_adv_order = {t_adv}", txt, flags=re.M)
+            txt = re.sub(r"^v_sca_adv_order\s*=.*$", f"v_sca_adv_order = {t_adv}", txt, flags=re.M)
     txt = re.sub(r"^restart_interval_s\s*=.*$", f"restart_interval_s = {float(args.restart_interval_s)}", txt, flags=re.M)
     if args.d02_history_s != 900:
         hist_vals = iter(["3600.0", f"{float(args.d02_history_s)}"])
@@ -391,6 +439,9 @@ def main() -> None:
         "profile": args.profile,
         "physics_choices": args.physics_choices,
         "clock": args.clock,
+        "speed_tier": args.speed_tier,
+        "use_graph": args.use_graph,
+        "d02_end_hours": args.d02_end_hours,
         "fwd_speed": args.fwd_speed,
         "woof_version": WOOF_VERSION,
         "gpu": gpu,

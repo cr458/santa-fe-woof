@@ -1,0 +1,69 @@
+{
+  "domain_s": 5.9,
+  "check_s": 6.0,
+  "go_cold_3h_s": 1819.1,
+  "run_dir": "/content/sf_o0-go/run-20261207-070943Z_i202612060000Z",
+  "mirror_bench": {
+    "aws_s3_100mb": {
+      "ok": true,
+      "bytes": 104857600,
+      "seconds": 3.37,
+      "mib_per_s": 29.6
+    },
+    "gcs_100mb": {
+      "ok": true,
+      "bytes": 104857600,
+      "seconds": 4.15,
+      "mib_per_s": 24.1
+    }
+  },
+  "cache_bundle_manifest": {
+    "woof_version": "1.2.2",
+    "files": {
+      "CGLC_MODIS_LCZ.tif": {
+        "restore_path": "/root/.cache/woof/highres-cache/cglc_modis_lcz/CGLC_MODIS_LCZ.tif",
+        "bytes": 2281913068,
+        "sha256": "4f8ea602a84ffc45ce82ee61d55970da22323618f9e8ece3b15c91de91942b01",
+        "licence": "CC-BY-4.0 (Demuzere et al. 2023, doi:10.5281/zenodo.7670653)"
+      },
+      "soilgrids_d02.tar.gz": {
+        "restore_dir": "/root/.cache/woof/highres-cache",
+        "bytes": 4527629,
+        "sha256": "9aaa30cf74bef17c559f231f0c132b2209146ed731484f23442ddae8a19989c1",
+        "licence": "CC-BY-4.0 (ISRIC SoilGrids v2)"
+      },
+      "wps_geog_sf_subset.tar.gz": {
+        "restore_dir": "/root/.local/share/woof/WPS_GEOG",
+        "bytes": 26470345,
+        "sha256": "31f1524c6d0b91c6876ec084e8673f92a6b5b0c975c0e8b3545b7e82b2c6da79",
+        "tile_and_index_count": 23,
+        "licence": "Open WRF WPS static datasets (NCAR/MODIS/GMTED2010/SoilGrids CC-BY-4.0/ERA5 Copernicus)"
+      },
+      "thompson_tables.tar.gz": {
+        "restore_dir": "/root/.woof/tables",
+        "bytes": 289677401,
+        "sha256": "563c15add9202fc9462c294d297e043e8a96a9125ebb23094d5abde92f22cf69",
+        "licence": "Apache-2.0 / WRF public tables (recastsystems/woof v1.0.0)"
+      },
+      "thompson_wif.tar.gz": {
+        "restore_dir": "/root/.woof",
+        "bytes": 149128396,
+        "sha256": "aa90aa50098291fb21e06ab20d010d16b0e18998e96dfad3cd768d5f89cb5c1f",
+        "licence": "NCAR WRF public aerosol climatology"
+      },
+      "woof_bridges_1.2.2.tar.gz": {
+        "restore_dir": "/root/.woof",
+        "bytes": 13581848,
+        "sha256": "0a0291d1752c61f163afaa5ac736fa3bb4b21504b48752cfc3cc855da53e8139",
+        "licence": "Apache-2.0 (recastsystems/woof 1.2.2)"
+      }
+    }
+  },
+  "cache_inventory_totals_mb": {
+    "highres_cache": 2801.72,
+    "woof_root": 635.38,
+    "cupy_cache": 96.47
+  },
+  "step_timing": null,
+  "timing_tail": "  # is cycle + the lead, and every stage derives it.\nwarning: rw_soundings is fetched on demand: the platform wheel does not carry it, so its pinned copy is being staged from this release's bundle into /root/.woof/bridges/v1.2.2-059d78dd1806 before this run continues\nwoof fetch-bridges: staged rw_soundings by partial download\nStep timing (WOOF_STEP_TIMING=25): 86 of 2160 outer steps timed, 44.346 s card time (44.518 s host wall)\n  dom  stage                                                                 seconds   share    ms/step\n  all  host time between steps                                                 0.745   1.68%           \nwoof: SUCCESS COMPLETE SIMULATION, 8640 steps, 1154.9 wall seconds"
+}

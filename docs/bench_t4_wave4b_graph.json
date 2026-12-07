@@ -1,0 +1,70 @@
+{
+  "provenance": "Recorded directly from sf-probe-t4 Batch 5 Wave 4b stdout at 2026-12-07T10:30:17Z before Colab ~20-min Jupyter idle reap (cycle 2026-12-06T00, run_seconds=1800, ref=/content/ref_t4_1800s.npz unpatched O0, o0_baseline_s=198.40).",
+  "cycle": "2026-12-06T00",
+  "run_seconds": 1800.0,
+  "o0_baseline_s": 198.4,
+  "results": [
+    {
+      "tag": "t3_graph_d02",
+      "category": "near-exact-graph",
+      "ok": true,
+      "sim_s": 136.2,
+      "cli_s": 163.53,
+      "speedup_vs_o0": 1.457,
+      "d01_med_ms": 322.7,
+      "d02_med_ms": 1.0,
+      "d02_t2_rmse_k": 0.071866,
+      "d02_t2_max_k": 4.215149,
+      "d02_u10_rmse_ms": 0.054958,
+      "d02_rain_max_mm": 0.000105,
+      "matches_eager_w2_fastdiv_warm_to_6dp": true,
+      "graph_stats": {"hits_d01": 0, "hits_d02": 1055, "hits_force": 357, "captures": 10, "fallbacks": 367, "errors": []}
+    },
+    {
+      "tag": "t3_graph_both",
+      "category": "near-exact-graph",
+      "ok": true,
+      "sim_s": 143.4,
+      "cli_s": 169.49,
+      "speedup_vs_o0": 1.384,
+      "d01_med_ms": 75.3,
+      "d02_med_ms": 88.1,
+      "d02_t2_rmse_k": 0.071866,
+      "d02_t2_max_k": 4.215149,
+      "d02_u10_rmse_ms": 0.054958,
+      "d02_rain_max_mm": 0.000105,
+      "matches_eager_w2_fastdiv_warm_to_6dp": true,
+      "graph_stats": {"hits_d01": 347, "hits_d02": 1055, "hits_force": 357, "captures": 13, "fallbacks": 14, "errors": []}
+    },
+    {
+      "tag": "t3_graph_dt8",
+      "category": "approx-dt-graph",
+      "ok": true,
+      "sim_s": 98.5,
+      "cli_s": 125.11,
+      "speedup_vs_o0": 2.014,
+      "d01_med_ms": 83.2,
+      "d02_med_ms": 85.0,
+      "d02_t2_rmse_k": 0.291384,
+      "d02_t2_max_k": 5.916107,
+      "d02_u10_rmse_ms": 0.367688,
+      "d02_rain_max_mm": 0.00385,
+      "graph_stats": {"hits_d01": 206, "hits_d02": 644, "hits_force": 222, "captures": 19, "fallbacks": 14, "errors": []}
+    },
+    {
+      "tag": "t3_dt10_b0_both",
+      "category": "tradeoff-dt-diff",
+      "ok": true,
+      "sim_s": 71.7,
+      "cli_s": 97.61,
+      "speedup_vs_o0": 2.767,
+      "d01_med_ms": 67.2,
+      "d02_med_ms": 38.9,
+      "d02_t2_rmse_k": 0.221356,
+      "d02_t2_max_k": 4.695007,
+      "d02_u10_rmse_ms": 0.283692,
+      "d02_rain_max_mm": 0.003917,
+      "graph_stats": {"hits_d01": 0, "hits_d02": 0, "hits_force": 0, "captures": 0, "fallbacks": 0, "errors": []}
+    }
+  ]
+}

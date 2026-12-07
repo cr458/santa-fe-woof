@@ -1,0 +1,12 @@
+{
+  "myj_eta": {
+    "rc": 2,
+    "s": 2.2,
+    "err": "sim: /content/tornado_prep/chain/hrrr-hierarchy -- gpuwm-native-hrrr-hierarchy-direct-v1 (source hrrr, domain tree), no fetch; pass --render-products to draw each output frame as it lands\n\nwoof sim: woof 1.2.2 -- installed wheel at /content/woof-env/lib/python3.13/site-packages/woof\nprepared_domain_tree_forecast: refused: native NWP idump requires a positive whole-minute history interval at least dt; a zero idump would divide the native window mean by zero\n"
+  },
+  "shinhong": {
+    "rc": 2,
+    "s": 2.3,
+    "err": "sim: /content/tornado_prep/chain/hrrr-hierarchy -- gpuwm-native-hrrr-hierarchy-direct-v1 (source hrrr, domain tree), no fetch; pass --render-products to draw each output frame as it lands\n\nwoof sim: woof 1.2.2 -- installed wheel at /content/woof-env/lib/python3.13/site-packages/woof\nprepared_domain_tree_forecast: refused: native NWP idump requires a positive whole-minute history interval at least dt; a zero idump would divide the native window mean by zero\n"
+  }
+}

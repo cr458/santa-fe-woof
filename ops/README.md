@@ -22,11 +22,11 @@ cache/woof-1.2.2/              # Open-licensed static cache + kernel_warm_pack (
   manifest.json                # SHA-256 checksums + restore paths + licence citations
   CGLC_MODIS_LCZ.tif           # 2.28 GB (CC BY 4.0)
   soilgrids_d02.tar.gz         # bbox subset (CC BY 4.0)
-  wps_geog_sf_subset.tar.gz    # Minimal Santa Fe WPS_GEOG tiles (~63 MB vs 26 GB global!)
-  thompson_tables.tar.gz       # Classic Thompson mp8 tables
-  thompson_wif.tar.gz          # Optional aerosol climatology (mp28 only)
-  woof_bridges_1.2.2.tar.gz    # Pinned rw_zarr / rw_soundings bridges
-  cupy_kernels_<sm>_*.tar.gz   # Optional pre-compiled fast-libm NVRTC kernels per GPU arch
+  wps_geog_sf_subset.tar.gz    # Minimal Santa Fe WPS_GEOG subset (26.47 MB / 23 files vs 26 GB global!)
+  thompson_tables.tar.gz       # Classic Thompson mp8 tables (289.68 MB)
+  thompson_wif.tar.gz          # Optional aerosol climatology, mp28 only (149.13 MB)
+  woof_bridges_1.2.2.tar.gz    # Pinned rw_zarr / rw_soundings bridges (13.58 MB)
+  cupy_kernels_sm75_fwdspeed.tar.gz  # Pre-compiled T4 sm_75 fast-libm NVRTC kernels (7.35 MB, 272 files)
 live/
   latest.json                  # Atomic pointer overwritten LAST (Cache-Control: public, max-age=60)
   runs/YYYY/MM/<cycle>/        # Immutable site sprites, nest/ sprites, points.json, slim npz, provenance
@@ -100,4 +100,15 @@ python3 ops/backfill_orchestrator.py run --gpu L4 --min-cu-balance 500 --max-run
 - **SNOTEL 08 UTC drop:** drop the 08 UTC value (daily mean, not instantaneous).
 - **NBM GRIB2 scanning:** odd rows are boustrophedon-flipped and must be reversed when decoding.
 - **`SNOWFALLAC` units:** WRF/WOOF writes accumulated snowfall in **`mm`** (not meters).
-- **Detached Colab execution:** always launch long `woof go` jobs via `Popen(..., start_new_session=True)` and poll logs, since long `colab exec` websockets can drop.
+- **Detached Colab execution & `≤10 min` heartbeat:** always launch long `woof go` jobs via `Popen(..., start_new_session=True)` (gzip+base64 script uploads), **AND** issue a lightweight `colab exec` heartbeat at least every **8–10 minutes**. Colab's idle reaper terminates runtimes after ~20–25 min without Jupyter kernel activity even when a detached background process holds the GPU at 100%.
+- **Verified fresh-VM bootstrap:** parallel `uv` install of `recast-woof[all-cu12]==1.2.2` (`71.6 s`) overlapped with public Source Coop cache restore (`65.1 s`, SHA-256 verified) + `apply_woof_speed_patches.py apply` + `woof check` (`14.2 s`) completes in **`87.4 s`** (`8.5×` faster than `~738 s` cold setup, no Zenodo dependency, no raw GLO-30 tiles).
+- **Upstream WOOF 1.2.2 nested crash fix:** stock `GPUWM_FWD_SPEED=1` (`WOOF_REGIONAL_PHY_PREP_REUSE=1`) crashes nested runs at step 0 with `KeyError: "scratch slot 'physics_prep_layer' has no lifetime audit row"` (`woof/core/preflight.py:9320`). Always pass `--patch-script patches/apply_woof_speed_patches.py` to `ops/live_job.py`.
+- **Verified `--speed-tier` presets (`ops/live_job.py`, measured on Colab T4 `1.32 CU/hr`):**
+  - `near-exact` (`dt=5/1.67 s, ns=4, bldt=0`, `GPUWM_FWD_SPEED=1 + GPUWM_SMAG_W_STRESS_CACHE=1 + SF_PATCH_*`): `1.38×` calm (`1.46×` with `--use-graph` bit-exact!) / `1.40×` tornado (`T2 r=0.9994`, `UH 0.0 km` shift).
+  - `balanced` (**recommended default**, `dt=8/2.67 s, ns=6, bldt=0, SF_D02_DIFF_EVERY=3`): `2.24×` calm (`T2 RMSE 0.127 K`) / `2.78×` tornado (`T2 RMSE 0.375 K`, `UH 1.69 km` shift).
+  - `fast` (`dt=10/3.33 s, ns=6, bldt=0, SF_D02_DIFF_EVERY=3`): `2.66×` calm (`T2 RMSE 0.169 K`) / `3.43×` tornado (`T2 RMSE 0.482 K`, `UH −1.6%, 2.73 km` shift).
+  - `turbo` (`dt=10/3.33 s, ns=6, bldt=0.5, d01+d02 diff/3, d02 mp/3, adv=3`): `3.08×` calm (`T2 RMSE 0.444 K`) / `3.83×` tornado (damps peak `UH` by `−29.8%` — avoid on severe days).
+  - **Keep `bldt = 0.0`:** raising `bldt` to `0.25–0.50` min saves only `~2%` wall time while degrading calm `T2 RMSE` `2.1–2.9×` and `U10 RMSE` `3.1–5.0×`.
+  - **Day-1 333 m / Day-2 1 km (`1.60×` extra 48 h speedup):** WOOF 1.2.2 `clock.py:1066` requires periodic interior schedules (rejecting mid-run `SF_D02_END_SECONDS`); implement as a clean 2-stage restart (`0–24 h` nested → `24–48 h` `d01`-only).
+- **HRRR mirror:** AWS S3 (`--transport s3`, `29.6 MiB/s`) is 23% faster than GCS (`24.1 MiB/s`) from Colab `euw4a0`.
+- **IEM ASOS / HADS rate limit:** batch all ASOS stations (`SAF, LAM, LVS, AXX`) into a single request and sleep `≥2.5 s` before hitting `hads.py` to avoid `HTTP 429`.

@@ -1,0 +1,584 @@
+{
+  "o0_clean_3h": {
+    "header": "Step timing (WOOF_STEP_TIMING=25): 86 of 2160 outer steps timed, 44.346 s card time (44.518 s host wall)",
+    "rows": [
+      {
+        "dom": "d02",
+        "stage": "diffusion and large-eddy closure",
+        "seconds": 14.909,
+        "share_pct": 33.62,
+        "ms_per_step": 57.786
+      },
+      {
+        "dom": "d01",
+        "stage": "diffusion and large-eddy closure",
+        "seconds": 4.538,
+        "share_pct": 10.23,
+        "ms_per_step": 52.767
+      },
+      {
+        "dom": "d02",
+        "stage": "acoustic sub-steps",
+        "seconds": 4.495,
+        "share_pct": 10.14,
+        "ms_per_step": 17.424
+      },
+      {
+        "dom": "d02",
+        "stage": "scalar advection (theta, moisture, TKE)",
+        "seconds": 3.902,
+        "share_pct": 8.8,
+        "ms_per_step": 15.126
+      },
+      {
+        "dom": "d02",
+        "stage": "microphysics",
+        "seconds": 1.879,
+        "share_pct": 4.24,
+        "ms_per_step": 7.284
+      },
+      {
+        "dom": "d02",
+        "stage": "boundary-layer scheme",
+        "seconds": 1.73,
+        "share_pct": 3.9,
+        "ms_per_step": 6.705
+      },
+      {
+        "dom": "d02",
+        "stage": "Runge-Kutta large steps (pressure gradient, buoyancy, fluxes, othe",
+        "seconds": 1.604,
+        "share_pct": 3.62,
+        "ms_per_step": 6.217
+      },
+      {
+        "dom": "d01",
+        "stage": "acoustic sub-steps",
+        "seconds": 1.555,
+        "share_pct": 3.51,
+        "ms_per_step": 18.084
+      },
+      {
+        "dom": "d01",
+        "stage": "scalar advection (theta, moisture, TKE)",
+        "seconds": 1.339,
+        "share_pct": 3.02,
+        "ms_per_step": 15.565
+      },
+      {
+        "dom": "d02",
+        "stage": "lateral boundaries",
+        "seconds": 1.027,
+        "share_pct": 2.32,
+        "ms_per_step": 3.979
+      },
+      {
+        "dom": "d02",
+        "stage": "momentum advection",
+        "seconds": 0.668,
+        "share_pct": 1.51,
+        "ms_per_step": 2.589
+      },
+      {
+        "dom": "d01",
+        "stage": "microphysics",
+        "seconds": 0.633,
+        "share_pct": 1.43,
+        "ms_per_step": 7.364
+      },
+      {
+        "dom": "d01",
+        "stage": "boundary-layer scheme",
+        "seconds": 0.566,
+        "share_pct": 1.28,
+        "ms_per_step": 6.58
+      },
+      {
+        "dom": "d01",
+        "stage": "Runge-Kutta large steps (pressure gradient, buoyancy, fluxes, othe",
+        "seconds": 0.534,
+        "share_pct": 1.2,
+        "ms_per_step": 6.211
+      },
+      {
+        "dom": "d02",
+        "stage": "surface layer, land and ocean",
+        "seconds": 0.529,
+        "share_pct": 1.19,
+        "ms_per_step": 2.05
+      },
+      {
+        "dom": "d02",
+        "stage": "physics, other (preparation, folding)",
+        "seconds": 0.461,
+        "share_pct": 1.04,
+        "ms_per_step": 1.785
+      },
+      {
+        "dom": "d02",
+        "stage": "step end (boundary values, surface w, products)",
+        "seconds": 0.444,
+        "share_pct": 1.0,
+        "ms_per_step": 1.723
+      },
+      {
+        "dom": "d02",
+        "stage": "nest forcing from the parent",
+        "seconds": 0.424,
+        "share_pct": 0.96,
+        "ms_per_step": 1.643
+      },
+      {
+        "dom": "d02",
+        "stage": "per-step checks and bookkeeping",
+        "seconds": 0.416,
+        "share_pct": 0.94,
+        "ms_per_step": 1.612
+      },
+      {
+        "dom": "d02",
+        "stage": "pressure and density diagnostics",
+        "seconds": 0.389,
+        "share_pct": 0.88,
+        "ms_per_step": 1.509
+      },
+      {
+        "dom": "d02",
+        "stage": "halo and copy work (time-level copies, tendency zeroing)",
+        "seconds": 0.247,
+        "share_pct": 0.56,
+        "ms_per_step": 0.956
+      },
+      {
+        "dom": "d01",
+        "stage": "lateral boundaries",
+        "seconds": 0.228,
+        "share_pct": 0.51,
+        "ms_per_step": 2.654
+      },
+      {
+        "dom": "d01",
+        "stage": "momentum advection",
+        "seconds": 0.218,
+        "share_pct": 0.49,
+        "ms_per_step": 2.535
+      },
+      {
+        "dom": "d01",
+        "stage": "surface layer, land and ocean",
+        "seconds": 0.189,
+        "share_pct": 0.43,
+        "ms_per_step": 2.195
+      },
+      {
+        "dom": "d01",
+        "stage": "physics, other (preparation, folding)",
+        "seconds": 0.177,
+        "share_pct": 0.4,
+        "ms_per_step": 2.059
+      },
+      {
+        "dom": "d01",
+        "stage": "step end (boundary values, surface w, products)",
+        "seconds": 0.145,
+        "share_pct": 0.33,
+        "ms_per_step": 1.685
+      },
+      {
+        "dom": "d01",
+        "stage": "per-step checks and bookkeeping",
+        "seconds": 0.141,
+        "share_pct": 0.32,
+        "ms_per_step": 1.638
+      },
+      {
+        "dom": "d01",
+        "stage": "pressure and density diagnostics",
+        "seconds": 0.133,
+        "share_pct": 0.3,
+        "ms_per_step": 1.544
+      },
+      {
+        "dom": "d01",
+        "stage": "halo and copy work (time-level copies, tendency zeroing)",
+        "seconds": 0.082,
+        "share_pct": 0.18,
+        "ms_per_step": 0.953
+      }
+    ]
+  },
+  "t2_kernels_900s": {
+    "header": "Step timing (WOOF_STEP_TIMING=25): 7 of 180 outer steps timed, 2.589 s card time (2.897 s host wall)",
+    "rows": [
+      {
+        "dom": "d02",
+        "stage": "diffusion and large-eddy closure",
+        "seconds": 0.616,
+        "share_pct": 23.78,
+        "ms_per_step": 29.321
+      },
+      {
+        "dom": "d02",
+        "stage": "acoustic sub-steps",
+        "seconds": 0.368,
+        "share_pct": 14.23,
+        "ms_per_step": 17.543
+      },
+      {
+        "dom": "d02",
+        "stage": "scalar advection (theta, moisture, TKE)",
+        "seconds": 0.326,
+        "share_pct": 12.6,
+        "ms_per_step": 15.529
+      },
+      {
+        "dom": "d01",
+        "stage": "diffusion and large-eddy closure",
+        "seconds": 0.19,
+        "share_pct": 7.33,
+        "ms_per_step": 27.123
+      },
+      {
+        "dom": "d02",
+        "stage": "microphysics",
+        "seconds": 0.141,
+        "share_pct": 5.46,
+        "ms_per_step": 6.726
+      },
+      {
+        "dom": "d02",
+        "stage": "Runge-Kutta large steps (pressure gradient, buoyancy, fluxes, othe",
+        "seconds": 0.134,
+        "share_pct": 5.18,
+        "ms_per_step": 6.38
+      },
+      {
+        "dom": "d02",
+        "stage": "boundary-layer scheme",
+        "seconds": 0.132,
+        "share_pct": 5.1,
+        "ms_per_step": 6.285
+      },
+      {
+        "dom": "d01",
+        "stage": "acoustic sub-steps",
+        "seconds": 0.127,
+        "share_pct": 4.92,
+        "ms_per_step": 18.2
+      },
+      {
+        "dom": "d01",
+        "stage": "scalar advection (theta, moisture, TKE)",
+        "seconds": 0.111,
+        "share_pct": 4.3,
+        "ms_per_step": 15.919
+      },
+      {
+        "dom": "d02",
+        "stage": "momentum advection",
+        "seconds": 0.059,
+        "share_pct": 2.29,
+        "ms_per_step": 2.818
+      },
+      {
+        "dom": "d01",
+        "stage": "microphysics",
+        "seconds": 0.047,
+        "share_pct": 1.8,
+        "ms_per_step": 6.643
+      },
+      {
+        "dom": "d01",
+        "stage": "boundary-layer scheme",
+        "seconds": 0.045,
+        "share_pct": 1.74,
+        "ms_per_step": 6.425
+      },
+      {
+        "dom": "d01",
+        "stage": "Runge-Kutta large steps (pressure gradient, buoyancy, fluxes, othe",
+        "seconds": 0.045,
+        "share_pct": 1.73,
+        "ms_per_step": 6.391
+      },
+      {
+        "dom": "d02",
+        "stage": "lateral boundaries",
+        "seconds": 0.038,
+        "share_pct": 1.45,
+        "ms_per_step": 1.793
+      },
+      {
+        "dom": "d02",
+        "stage": "step end (boundary values, surface w, products)",
+        "seconds": 0.034,
+        "share_pct": 1.3,
+        "ms_per_step": 1.602
+      },
+      {
+        "dom": "d02",
+        "stage": "physics, other (preparation, folding)",
+        "seconds": 0.025,
+        "share_pct": 0.96,
+        "ms_per_step": 1.187
+      },
+      {
+        "dom": "d01",
+        "stage": "momentum advection",
+        "seconds": 0.019,
+        "share_pct": 0.75,
+        "ms_per_step": 2.767
+      },
+      {
+        "dom": "d02",
+        "stage": "pressure and density diagnostics",
+        "seconds": 0.018,
+        "share_pct": 0.7,
+        "ms_per_step": 0.861
+      },
+      {
+        "dom": "d02",
+        "stage": "halo and copy work (time-level copies, tendency zeroing)",
+        "seconds": 0.016,
+        "share_pct": 0.61,
+        "ms_per_step": 0.758
+      },
+      {
+        "dom": "d01",
+        "stage": "step end (boundary values, surface w, products)",
+        "seconds": 0.011,
+        "share_pct": 0.43,
+        "ms_per_step": 1.573
+      },
+      {
+        "dom": "d01",
+        "stage": "lateral boundaries",
+        "seconds": 0.01,
+        "share_pct": 0.4,
+        "ms_per_step": 1.484
+      },
+      {
+        "dom": "d01",
+        "stage": "physics, other (preparation, folding)",
+        "seconds": 0.01,
+        "share_pct": 0.37,
+        "ms_per_step": 1.381
+      },
+      {
+        "dom": "d02",
+        "stage": "surface layer, land and ocean",
+        "seconds": 0.009,
+        "share_pct": 0.36,
+        "ms_per_step": 0.445
+      },
+      {
+        "dom": "d02",
+        "stage": "nest forcing from the parent",
+        "seconds": 0.009,
+        "share_pct": 0.33,
+        "ms_per_step": 0.407
+      },
+      {
+        "dom": "d01",
+        "stage": "pressure and density diagnostics",
+        "seconds": 0.006,
+        "share_pct": 0.23,
+        "ms_per_step": 0.866
+      },
+      {
+        "dom": "d01",
+        "stage": "halo and copy work (time-level copies, tendency zeroing)",
+        "seconds": 0.006,
+        "share_pct": 0.21,
+        "ms_per_step": 0.787
+      },
+      {
+        "dom": "d02",
+        "stage": "per-step checks and bookkeeping",
+        "seconds": 0.005,
+        "share_pct": 0.18,
+        "ms_per_step": 0.227
+      },
+      {
+        "dom": "d01",
+        "stage": "surface layer, land and ocean",
+        "seconds": 0.004,
+        "share_pct": 0.17,
+        "ms_per_step": 0.622
+      }
+    ]
+  },
+  "w2_fastdiv_1800s": {
+    "header": "Step timing (WOOF_STEP_TIMING=25): 14 of 360 outer steps timed, 5.177 s card time (5.698 s host wall)",
+    "rows": [
+      {
+        "dom": "d02",
+        "stage": "diffusion and large-eddy closure",
+        "seconds": 1.256,
+        "share_pct": 24.26,
+        "ms_per_step": 29.904
+      },
+      {
+        "dom": "d02",
+        "stage": "acoustic sub-steps",
+        "seconds": 0.735,
+        "share_pct": 14.19,
+        "ms_per_step": 17.491
+      },
+      {
+        "dom": "d02",
+        "stage": "scalar advection (theta, moisture, TKE)",
+        "seconds": 0.615,
+        "share_pct": 11.88,
+        "ms_per_step": 14.651
+      },
+      {
+        "dom": "d01",
+        "stage": "diffusion and large-eddy closure",
+        "seconds": 0.397,
+        "share_pct": 7.66,
+        "ms_per_step": 28.346
+      },
+      {
+        "dom": "d02",
+        "stage": "microphysics",
+        "seconds": 0.285,
+        "share_pct": 5.51,
+        "ms_per_step": 6.791
+      },
+      {
+        "dom": "d02",
+        "stage": "Runge-Kutta large steps (pressure gradient, buoyancy, fluxes, othe",
+        "seconds": 0.27,
+        "share_pct": 5.22,
+        "ms_per_step": 6.439
+      },
+      {
+        "dom": "d02",
+        "stage": "boundary-layer scheme",
+        "seconds": 0.267,
+        "share_pct": 5.16,
+        "ms_per_step": 6.364
+      },
+      {
+        "dom": "d01",
+        "stage": "acoustic sub-steps",
+        "seconds": 0.25,
+        "share_pct": 4.82,
+        "ms_per_step": 17.826
+      },
+      {
+        "dom": "d01",
+        "stage": "scalar advection (theta, moisture, TKE)",
+        "seconds": 0.208,
+        "share_pct": 4.03,
+        "ms_per_step": 14.892
+      },
+      {
+        "dom": "d02",
+        "stage": "momentum advection",
+        "seconds": 0.116,
+        "share_pct": 2.24,
+        "ms_per_step": 2.765
+      },
+      {
+        "dom": "d01",
+        "stage": "microphysics",
+        "seconds": 0.094,
+        "share_pct": 1.82,
+        "ms_per_step": 6.731
+      },
+      {
+        "dom": "d01",
+        "stage": "boundary-layer scheme",
+        "seconds": 0.091,
+        "share_pct": 1.76,
+        "ms_per_step": 6.517
+      },
+      {
+        "dom": "d01",
+        "stage": "Runge-Kutta large steps (pressure gradient, buoyancy, fluxes, othe",
+        "seconds": 0.09,
+        "share_pct": 1.75,
+        "ms_per_step": 6.455
+      },
+      {
+        "dom": "d02",
+        "stage": "lateral boundaries",
+        "seconds": 0.076,
+        "share_pct": 1.47,
+        "ms_per_step": 1.808
+      },
+      {
+        "dom": "d02",
+        "stage": "step end (boundary values, surface w, products)",
+        "seconds": 0.068,
+        "share_pct": 1.32,
+        "ms_per_step": 1.624
+      },
+      {
+        "dom": "d02",
+        "stage": "physics, other (preparation, folding)",
+        "seconds": 0.053,
+        "share_pct": 1.02,
+        "ms_per_step": 1.252
+      },
+      {
+        "dom": "d01",
+        "stage": "momentum advection",
+        "seconds": 0.038,
+        "share_pct": 0.73,
+        "ms_per_step": 2.714
+      },
+      {
+        "dom": "d02",
+        "stage": "pressure and density diagnostics",
+        "seconds": 0.036,
+        "share_pct": 0.7,
+        "ms_per_step": 0.863
+      },
+      {
+        "dom": "d02",
+        "stage": "halo and copy work (time-level copies, tendency zeroing)",
+        "seconds": 0.032,
+        "share_pct": 0.62,
+        "ms_per_step": 0.763
+      },
+      {
+        "dom": "d01",
+        "stage": "step end (boundary values, surface w, products)",
+        "seconds": 0.022,
+        "share_pct": 0.43,
+        "ms_per_step": 1.596
+      },
+      {
+        "dom": "d01",
+        "stage": "lateral boundaries",
+        "seconds": 0.021,
+        "share_pct": 0.41,
+        "ms_per_step": 1.525
+      },
+      {
+        "dom": "d01",
+        "stage": "physics, other (preparation, folding)",
+        "seconds": 0.021,
+        "share_pct": 0.41,
+        "ms_per_step": 1.511
+      },
+      {
+        "dom": "d02",
+        "stage": "nest forcing from the parent",
+        "seconds": 0.02,
+        "share_pct": 0.39,
+        "ms_per_step": 0.482
+      },
+      {
+        "dom": "d02",
+        "stage": "surface layer, land and ocean",
+        "seconds": 0.02,
+        "share_pct": 0.39,
+        "ms_per_step": 0.476
+      }
+    ]
+  }
+}

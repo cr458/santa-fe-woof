@@ -1,0 +1,2346 @@
+{
+  "cycle": "2026-10-24T21",
+  "hours": 3,
+  "prep": {
+    "rc": 0,
+    "wall_s": 1005.8,
+    "notes": [
+      "fetch hrrr: f00 atmosphere: hrrr.t21z.wrfnatf00.grib2 starting (noaa-hrrr-bdp-pds.s3.amazonaws.com)",
+      "fetch hrrr: f00 soil: hrrr.t21z.soilf00.grib2 starting (noaa-hrrr-bdp-pds.s3.amazonaws.com)",
+      "fetch hrrr: f01 atmosphere: hrrr.t21z.wrfnatf01.grib2 starting (noaa-hrrr-bdp-pds.s3.amazonaws.com)",
+      "fetch hrrr: f01 soil: hrrr.t21z.soilf01.grib2 starting (noaa-hrrr-bdp-pds.s3.amazonaws.com)",
+      "fetch hrrr: f02 atmosphere: hrrr.t21z.wrfnatf02.grib2 starting (noaa-hrrr-bdp-pds.s3.amazonaws.com)",
+      "fetch hrrr: f02 soil: hrrr.t21z.soilf02.grib2 starting (noaa-hrrr-bdp-pds.s3.amazonaws.com)",
+      "fetch hrrr: f03 soil: hrrr.t21z.soilf03.grib2 starting (noaa-hrrr-bdp-pds.s3.amazonaws.com)",
+      "fetch hrrr: f03 atmosphere: hrrr.t21z.wrfnatf03.grib2 starting (noaa-hrrr-bdp-pds.s3.amazonaws.com)",
+      "note: snow: snodas-conus 2026-10-24 06Z on 22354 of 22354 land cell(s); mean SWE 0.1 -> 0.0 kg/m2 (woof/data/snow/snow-analysis.v1.json)",
+      "{\"experiment_config\": \"/content/sf_tornado.toml\", \"prepared_root\": \"/content/tornado_prep/chain/hrrr-hierarchy\", \"status\": \"PREPARED\", \"wps_namelist\": null}",
+      "Forecasts this preparation and renders its maps; nothing is fetched or prepared again."
+    ]
+  },
+  "runs": [
+    {
+      "tag": "o0_clean",
+      "category": "baseline",
+      "ok": true,
+      "dt": 5,
+      "ns": 4,
+      "bldt": 0.0,
+      "cli_s": 1633.32,
+      "sim_s": 1627.1,
+      "speedup": 1.0,
+      "launch": {
+        "total_steps": 8640,
+        "total_wall_s": 1627.1,
+        "d01_med_ms": 148.71,
+        "d02_med_ms": 146.02,
+        "graph_stats": null
+      },
+      "storm": {
+        "d01": {
+          "REFD_MAX": {
+            "hr_max": [
+              0.0,
+              59.4466,
+              59.4466,
+              59.6381
+            ],
+            "peak_val": 59.6381,
+            "peak_fhr": 3,
+            "peak_lat": 35.79058,
+            "peak_lon": -105.18625,
+            "peak_ji": [
+              85,
+              135
+            ]
+          },
+          "UP_HELI_MAX": {
+            "hr_max": [
+              0.0,
+              157.0477,
+              326.922,
+              324.1978
+            ],
+            "peak_val": 326.922,
+            "peak_fhr": 2,
+            "peak_lat": 35.92962,
+            "peak_lon": -105.95204,
+            "peak_ji": [
+              100,
+              67
+            ]
+          },
+          "W_UP_MAX": {
+            "hr_max": [
+              0.0,
+              20.0416,
+              19.284,
+              17.9482
+            ],
+            "peak_val": 20.0416,
+            "peak_fhr": 1,
+            "peak_lat": 35.3899,
+            "peak_lon": -106.34373,
+            "peak_ji": [
+              41,
+              32
+            ]
+          },
+          "WSPD10MAX": {
+            "hr_max": [
+              0.0,
+              20.9148,
+              21.6282,
+              29.5753
+            ],
+            "peak_val": 29.5753,
+            "peak_fhr": 3,
+            "peak_lat": 36.23103,
+            "peak_lon": -105.8164,
+            "peak_ji": [
+              133,
+              79
+            ]
+          },
+          "RAINNC": {
+            "hr_max": [
+              0.0,
+              17.1834,
+              50.2343,
+              70.4005
+            ],
+            "peak_val": 70.4005,
+            "peak_fhr": 3,
+            "peak_lat": 35.26241,
+            "peak_lon": -106.23116,
+            "peak_ji": [
+              27,
+              42
+            ]
+          }
+        },
+        "d02": {
+          "REFD_MAX": {
+            "hr_max": [
+              0.0,
+              40.0912,
+              55.9056,
+              55.9056
+            ],
+            "peak_val": 55.9056,
+            "peak_fhr": 2,
+            "peak_lat": 35.89305,
+            "peak_lon": -106.00838,
+            "peak_ji": [
+              139,
+              37
+            ]
+          },
+          "UP_HELI_MAX": {
+            "hr_max": [
+              0.0,
+              146.7598,
+              1155.5305,
+              654.9611
+            ],
+            "peak_val": 1155.5305,
+            "peak_fhr": 2,
+            "peak_lat": 35.65848,
+            "peak_lon": -106.10545,
+            "peak_ji": [
+              62,
+              11
+            ]
+          },
+          "W_UP_MAX": {
+            "hr_max": [
+              0.0,
+              10.4837,
+              22.7437,
+              18.4287
+            ],
+            "peak_val": 22.7437,
+            "peak_fhr": 2,
+            "peak_lat": 35.60974,
+            "peak_lon": -106.12405,
+            "peak_ji": [
+              46,
+              6
+            ]
+          },
+          "WSPD10MAX": {
+            "hr_max": [
+              0.0,
+              23.8049,
+              26.9836,
+              31.1436
+            ],
+            "peak_val": 31.1436,
+            "peak_fhr": 3,
+            "peak_lat": 35.94791,
+            "peak_lon": -105.89188,
+            "peak_ji": [
+              157,
+              68
+            ]
+          },
+          "RAINNC": {
+            "hr_max": [
+              0.0,
+              1.8683,
+              38.0859,
+              43.5623
+            ],
+            "peak_val": 43.5623,
+            "peak_fhr": 3,
+            "peak_lat": 35.68282,
+            "peak_lon": -106.11677,
+            "peak_ji": [
+              70,
+              8
+            ]
+          }
+        }
+      },
+      "diffs": {
+        "note": "reference"
+      }
+    },
+    {
+      "tag": "w2_fastdiv",
+      "category": "near-exact-patch",
+      "ok": true,
+      "dt": 5,
+      "ns": 4,
+      "bldt": 0.0,
+      "cli_s": 1194.95,
+      "sim_s": 1166.2,
+      "speedup": 1.395,
+      "launch": {
+        "total_steps": 8640,
+        "total_wall_s": 1166.2,
+        "d01_med_ms": 102.09,
+        "d02_med_ms": 106.6,
+        "graph_stats": null
+      },
+      "storm": {
+        "d01": {
+          "REFD_MAX": {
+            "hr_max": [
+              0.0,
+              59.5211,
+              59.5211,
+              59.4519
+            ],
+            "peak_val": 59.5211,
+            "peak_fhr": 1,
+            "peak_lat": 35.77303,
+            "peak_lon": -106.4585,
+            "peak_ji": [
+              83,
+              22
+            ]
+          },
+          "UP_HELI_MAX": {
+            "hr_max": [
+              0.0,
+              155.2801,
+              323.4849,
+              323.6871
+            ],
+            "peak_val": 323.6871,
+            "peak_fhr": 3,
+            "peak_lat": 35.95704,
+            "peak_lon": -105.92949,
+            "peak_ji": [
+              103,
+              69
+            ]
+          },
+          "W_UP_MAX": {
+            "hr_max": [
+              0.0,
+              20.0501,
+              19.3641,
+              18.1039
+            ],
+            "peak_val": 20.0501,
+            "peak_fhr": 1,
+            "peak_lat": 35.3899,
+            "peak_lon": -106.34373,
+            "peak_ji": [
+              41,
+              32
+            ]
+          },
+          "WSPD10MAX": {
+            "hr_max": [
+              0.0,
+              20.8907,
+              21.5474,
+              28.7973
+            ],
+            "peak_val": 28.7973,
+            "peak_fhr": 3,
+            "peak_lat": 36.23103,
+            "peak_lon": -105.8164,
+            "peak_ji": [
+              133,
+              79
+            ]
+          },
+          "RAINNC": {
+            "hr_max": [
+              0.0,
+              17.2083,
+              50.2501,
+              70.4092
+            ],
+            "peak_val": 70.4092,
+            "peak_fhr": 3,
+            "peak_lat": 35.26241,
+            "peak_lon": -106.23116,
+            "peak_ji": [
+              27,
+              42
+            ]
+          }
+        },
+        "d02": {
+          "REFD_MAX": {
+            "hr_max": [
+              0.0,
+              40.1167,
+              55.8044,
+              55.8044
+            ],
+            "peak_val": 55.8044,
+            "peak_fhr": 2,
+            "peak_lat": 35.957,
+            "peak_lon": -105.98591,
+            "peak_ji": [
+              160,
+              43
+            ]
+          },
+          "UP_HELI_MAX": {
+            "hr_max": [
+              0.0,
+              147.4732,
+              1172.183,
+              621.476
+            ],
+            "peak_val": 1172.183,
+            "peak_fhr": 2,
+            "peak_lat": 35.65848,
+            "peak_lon": -106.10545,
+            "peak_ji": [
+              62,
+              11
+            ]
+          },
+          "W_UP_MAX": {
+            "hr_max": [
+              0.0,
+              10.4897,
+              22.808,
+              18.3606
+            ],
+            "peak_val": 22.808,
+            "peak_fhr": 2,
+            "peak_lat": 35.65543,
+            "peak_lon": -106.10919,
+            "peak_ji": [
+              61,
+              10
+            ]
+          },
+          "WSPD10MAX": {
+            "hr_max": [
+              0.0,
+              23.795,
+              27.1141,
+              31.6537
+            ],
+            "peak_val": 31.6537,
+            "peak_fhr": 3,
+            "peak_lat": 35.94791,
+            "peak_lon": -105.89188,
+            "peak_ji": [
+              157,
+              68
+            ]
+          },
+          "RAINNC": {
+            "hr_max": [
+              0.0,
+              1.8723,
+              38.0952,
+              43.648
+            ],
+            "peak_val": 43.648,
+            "peak_fhr": 3,
+            "peak_lat": 35.68282,
+            "peak_lon": -106.11677,
+            "peak_ji": [
+              70,
+              8
+            ]
+          }
+        }
+      },
+      "diffs": {
+        "d01": {
+          "PSFC": {
+            "rmse": 4.79355,
+            "bias": -0.29675,
+            "p99_abs": 23.06016,
+            "max_abs": 60.42969,
+            "ref_max": 84784.8984,
+            "cur_max": 84784.8984,
+            "corr": 1.0
+          },
+          "Q2": {
+            "rmse": 3e-05,
+            "bias": -0.0,
+            "p99_abs": 0.00013,
+            "max_abs": 0.00057,
+            "ref_max": 0.0117,
+            "cur_max": 0.0117,
+            "corr": 0.99977
+          },
+          "RAINNC": {
+            "rmse": 0.10088,
+            "bias": 0.00291,
+            "p99_abs": 0.44922,
+            "max_abs": 1.83318,
+            "ref_max": 70.4005,
+            "cur_max": 70.4092,
+            "corr": 0.99989
+          },
+          "REFD_MAX": {
+            "rmse": 1.44874,
+            "bias": 0.01774,
+            "p99_abs": 7.03564,
+            "max_abs": 24.9638,
+            "ref_max": 59.6381,
+            "cur_max": 59.4519,
+            "corr": 0.99567
+          },
+          "REFD_MAX_SWATH": {
+            "rmse": 1.32072,
+            "bias": 0.00811,
+            "p99_abs": 6.51325,
+            "max_abs": 24.9638,
+            "ref_max": 59.6381,
+            "cur_max": 59.5211,
+            "corr": 0.99684
+          },
+          "T2": {
+            "rmse": 0.05645,
+            "bias": 0.00123,
+            "p99_abs": 0.23198,
+            "max_abs": 1.11319,
+            "ref_max": 294.5758,
+            "cur_max": 294.5758,
+            "corr": 0.99988
+          },
+          "TSK": {
+            "rmse": 0.12345,
+            "bias": 0.00161,
+            "p99_abs": 0.62233,
+            "max_abs": 2.30063,
+            "ref_max": 294.8907,
+            "cur_max": 294.8907,
+            "corr": 0.99942
+          },
+          "U10": {
+            "rmse": 0.23497,
+            "bias": 0.00244,
+            "p99_abs": 0.99785,
+            "max_abs": 3.94209,
+            "ref_max": 13.3989,
+            "cur_max": 13.3595,
+            "corr": 0.99741
+          },
+          "UP_HELI_MAX": {
+            "rmse": 2.25071,
+            "bias": -0.01936,
+            "p99_abs": 11.58135,
+            "max_abs": 61.06011,
+            "ref_max": 324.1978,
+            "cur_max": 323.6871,
+            "corr": 0.99523
+          },
+          "UP_HELI_MAX_SWATH": {
+            "rmse": 2.03587,
+            "bias": -0.04715,
+            "p99_abs": 10.73684,
+            "max_abs": 35.14766,
+            "ref_max": 326.922,
+            "cur_max": 323.6871,
+            "corr": 0.9982
+          },
+          "V10": {
+            "rmse": 0.22769,
+            "bias": -0.00279,
+            "p99_abs": 1.03348,
+            "max_abs": 2.988,
+            "ref_max": 13.6129,
+            "cur_max": 13.6096,
+            "corr": 0.99811
+          },
+          "WSPD10MAX": {
+            "rmse": 0.20655,
+            "bias": 0.00363,
+            "p99_abs": 0.82859,
+            "max_abs": 5.36271,
+            "ref_max": 29.5753,
+            "cur_max": 28.7973,
+            "corr": 0.99721
+          },
+          "WSPD10MAX_SWATH": {
+            "rmse": 0.13539,
+            "bias": 0.0047,
+            "p99_abs": 0.46711,
+            "max_abs": 4.53528,
+            "ref_max": 29.5753,
+            "cur_max": 28.7973,
+            "corr": 0.99894
+          },
+          "W_UP_MAX": {
+            "rmse": 0.36821,
+            "bias": 0.0218,
+            "p99_abs": 1.76306,
+            "max_abs": 7.07301,
+            "ref_max": 17.9482,
+            "cur_max": 18.1039,
+            "corr": 0.99259
+          },
+          "W_UP_MAX_SWATH": {
+            "rmse": 0.25083,
+            "bias": 0.01011,
+            "p99_abs": 1.0743,
+            "max_abs": 5.31368,
+            "ref_max": 20.0416,
+            "cur_max": 20.0501,
+            "corr": 0.99793
+          },
+          "_storm_shifts": {
+            "REFD_MAX": {
+              "ref_peak": 59.6381,
+              "cur_peak": 59.5211,
+              "rel_err_pct": -0.2,
+              "shift_km": 114.78,
+              "fhr_delta": -2
+            },
+            "UP_HELI_MAX": {
+              "ref_peak": 326.922,
+              "cur_peak": 323.6871,
+              "rel_err_pct": -0.99,
+              "shift_km": 3.66,
+              "fhr_delta": 1
+            },
+            "W_UP_MAX": {
+              "ref_peak": 20.0416,
+              "cur_peak": 20.0501,
+              "rel_err_pct": 0.04,
+              "shift_km": 0.0,
+              "fhr_delta": 0
+            },
+            "WSPD10MAX": {
+              "ref_peak": 29.5753,
+              "cur_peak": 28.7973,
+              "rel_err_pct": -2.63,
+              "shift_km": 0.0,
+              "fhr_delta": 0
+            },
+            "RAINNC": {
+              "ref_peak": 70.4005,
+              "cur_peak": 70.4092,
+              "rel_err_pct": 0.01,
+              "shift_km": 0.0,
+              "fhr_delta": 0
+            }
+          }
+        },
+        "d02": {
+          "PSFC": {
+            "rmse": 2.10595,
+            "bias": 0.01211,
+            "p99_abs": 9.35859,
+            "max_abs": 21.78125,
+            "ref_max": 83239.5469,
+            "cur_max": 83236.5547,
+            "corr": 1.0
+          },
+          "Q2": {
+            "rmse": 4e-05,
+            "bias": -0.0,
+            "p99_abs": 0.00016,
+            "max_abs": 0.0008,
+            "ref_max": 0.0097,
+            "cur_max": 0.0097,
+            "corr": 0.99906
+          },
+          "RAINNC": {
+            "rmse": 0.13344,
+            "bias": -0.00145,
+            "p99_abs": 0.60803,
+            "max_abs": 1.23945,
+            "ref_max": 43.5623,
+            "cur_max": 43.648,
+            "corr": 0.99976
+          },
+          "REFD_MAX": {
+            "rmse": 0.74263,
+            "bias": -0.01825,
+            "p99_abs": 3.10087,
+            "max_abs": 12.14797,
+            "ref_max": 55.9056,
+            "cur_max": 55.8044,
+            "corr": 0.99873
+          },
+          "REFD_MAX_SWATH": {
+            "rmse": 0.72909,
+            "bias": -0.021,
+            "p99_abs": 3.09265,
+            "max_abs": 12.14797,
+            "ref_max": 55.9056,
+            "cur_max": 55.8044,
+            "corr": 0.99875
+          },
+          "T2": {
+            "rmse": 0.10966,
+            "bias": 0.00455,
+            "p99_abs": 0.42604,
+            "max_abs": 3.12259,
+            "ref_max": 289.1508,
+            "cur_max": 289.1677,
+            "corr": 0.99938
+          },
+          "TSK": {
+            "rmse": 0.10386,
+            "bias": 0.00334,
+            "p99_abs": 0.44206,
+            "max_abs": 2.28543,
+            "ref_max": 290.3743,
+            "cur_max": 290.3743,
+            "corr": 0.99939
+          },
+          "U10": {
+            "rmse": 0.36312,
+            "bias": -0.00265,
+            "p99_abs": 1.27622,
+            "max_abs": 14.96881,
+            "ref_max": 7.5683,
+            "cur_max": 6.768,
+            "corr": 0.99399
+          },
+          "UP_HELI_MAX": {
+            "rmse": 7.86918,
+            "bias": 0.22326,
+            "p99_abs": 35.08112,
+            "max_abs": 177.24214,
+            "ref_max": 654.9611,
+            "cur_max": 621.476,
+            "corr": 0.98312
+          },
+          "UP_HELI_MAX_SWATH": {
+            "rmse": 14.82453,
+            "bias": -0.62071,
+            "p99_abs": 74.24374,
+            "max_abs": 189.6431,
+            "ref_max": 1155.5305,
+            "cur_max": 1172.183,
+            "corr": 0.99178
+          },
+          "V10": {
+            "rmse": 0.36008,
+            "bias": 0.01541,
+            "p99_abs": 1.68608,
+            "max_abs": 7.47334,
+            "ref_max": 15.7625,
+            "cur_max": 15.7127,
+            "corr": 0.99359
+          },
+          "WSPD10MAX": {
+            "rmse": 0.34093,
+            "bias": 0.00012,
+            "p99_abs": 1.55706,
+            "max_abs": 6.85726,
+            "ref_max": 31.1436,
+            "cur_max": 31.6537,
+            "corr": 0.99252
+          },
+          "WSPD10MAX_SWATH": {
+            "rmse": 0.1817,
+            "bias": 0.00134,
+            "p99_abs": 0.77499,
+            "max_abs": 3.44959,
+            "ref_max": 31.1436,
+            "cur_max": 31.6537,
+            "corr": 0.99837
+          },
+          "W_UP_MAX": {
+            "rmse": 0.46745,
+            "bias": -0.00784,
+            "p99_abs": 2.1555,
+            "max_abs": 4.93972,
+            "ref_max": 18.4287,
+            "cur_max": 18.3606,
+            "corr": 0.98682
+          },
+          "W_UP_MAX_SWATH": {
+            "rmse": 0.40794,
+            "bias": -0.03667,
+            "p99_abs": 1.90227,
+            "max_abs": 4.64224,
+            "ref_max": 22.7437,
+            "cur_max": 22.808,
+            "corr": 0.99633
+          },
+          "_storm_shifts": {
+            "REFD_MAX": {
+              "ref_peak": 55.9056,
+              "cur_peak": 55.8044,
+              "rel_err_pct": -0.18,
+              "shift_km": 7.39,
+              "fhr_delta": 0
+            },
+            "UP_HELI_MAX": {
+              "ref_peak": 1155.5305,
+              "cur_peak": 1172.183,
+              "rel_err_pct": 1.44,
+              "shift_km": 0.0,
+              "fhr_delta": 0
+            },
+            "W_UP_MAX": {
+              "ref_peak": 22.7437,
+              "cur_peak": 22.808,
+              "rel_err_pct": 0.28,
+              "shift_km": 5.26,
+              "fhr_delta": 0
+            },
+            "WSPD10MAX": {
+              "ref_peak": 31.1436,
+              "cur_peak": 31.6537,
+              "rel_err_pct": 1.64,
+              "shift_km": 0.0,
+              "fhr_delta": 0
+            },
+            "RAINNC": {
+              "ref_peak": 43.5623,
+              "cur_peak": 43.648,
+              "rel_err_pct": 0.2,
+              "shift_km": 0.0,
+              "fhr_delta": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "tag": "t3_dt8_b0_diff3",
+      "category": "approx-dt-diff",
+      "ok": true,
+      "dt": 8,
+      "ns": 6,
+      "bldt": 0.0,
+      "cli_s": 612.8,
+      "sim_s": 584.6,
+      "speedup": 2.783,
+      "launch": {
+        "total_steps": 5400,
+        "total_wall_s": 584.6,
+        "d01_med_ms": 196.68,
+        "d02_med_ms": 46.83,
+        "graph_stats": null
+      },
+      "storm": {
+        "d01": {
+          "REFD_MAX": {
+            "hr_max": [
+              0.0,
+              61.1653,
+              61.1653,
+              60.1521
+            ],
+            "peak_val": 61.1653,
+            "peak_fhr": 1,
+            "peak_lat": 35.78216,
+            "peak_lon": -106.45857,
+            "peak_ji": [
+              84,
+              22
+            ]
+          },
+          "UP_HELI_MAX": {
+            "hr_max": [
+              0.0,
+              190.1361,
+              302.8897,
+              242.0032
+            ],
+            "peak_val": 302.8897,
+            "peak_fhr": 2,
+            "peak_lat": 35.62801,
+            "peak_lon": -106.12035,
+            "peak_ji": [
+              67,
+              52
+            ]
+          },
+          "W_UP_MAX": {
+            "hr_max": [
+              0.0,
+              20.6004,
+              21.5588,
+              18.0184
+            ],
+            "peak_val": 21.5588,
+            "peak_fhr": 2,
+            "peak_lat": 35.61885,
+            "peak_lon": -106.13156,
+            "peak_ji": [
+              66,
+              51
+            ]
+          },
+          "WSPD10MAX": {
+            "hr_max": [
+              0.0,
+              20.0601,
+              18.5735,
+              21.3689
+            ],
+            "peak_val": 21.3689,
+            "peak_fhr": 3,
+            "peak_lat": 36.23103,
+            "peak_lon": -105.8164,
+            "peak_ji": [
+              133,
+              79
+            ]
+          },
+          "RAINNC": {
+            "hr_max": [
+              0.0,
+              17.49,
+              58.6728,
+              84.2268
+            ],
+            "peak_val": 84.2268,
+            "peak_fhr": 3,
+            "peak_lat": 35.26241,
+            "peak_lon": -106.23116,
+            "peak_ji": [
+              27,
+              42
+            ]
+          }
+        },
+        "d02": {
+          "REFD_MAX": {
+            "hr_max": [
+              0.0,
+              40.7159,
+              54.3477,
+              54.3477
+            ],
+            "peak_val": 54.3477,
+            "peak_fhr": 2,
+            "peak_lat": 35.93871,
+            "peak_lon": -106.01597,
+            "peak_ji": [
+              154,
+              35
+            ]
+          },
+          "UP_HELI_MAX": {
+            "hr_max": [
+              0.0,
+              228.4576,
+              1381.5541,
+              677.4144
+            ],
+            "peak_val": 1381.5541,
+            "peak_fhr": 2,
+            "peak_lat": 35.64326,
+            "peak_lon": -106.10542,
+            "peak_ji": [
+              57,
+              11
+            ]
+          },
+          "W_UP_MAX": {
+            "hr_max": [
+              0.0,
+              11.9451,
+              27.4624,
+              21.6767
+            ],
+            "peak_val": 27.4624,
+            "peak_fhr": 2,
+            "peak_lat": 35.64325,
+            "peak_lon": -106.10916,
+            "peak_ji": [
+              57,
+              10
+            ]
+          },
+          "WSPD10MAX": {
+            "hr_max": [
+              0.0,
+              23.8227,
+              25.6725,
+              24.3309
+            ],
+            "peak_val": 25.6725,
+            "peak_fhr": 2,
+            "peak_lat": 35.84436,
+            "peak_lon": -105.8055,
+            "peak_ji": [
+              123,
+              91
+            ]
+          },
+          "RAINNC": {
+            "hr_max": [
+              0.0,
+              1.7866,
+              28.8829,
+              35.612
+            ],
+            "peak_val": 35.612,
+            "peak_fhr": 3,
+            "peak_lat": 35.70412,
+            "peak_lon": -106.12433,
+            "peak_ji": [
+              77,
+              6
+            ]
+          }
+        }
+      },
+      "diffs": {
+        "d01": {
+          "PSFC": {
+            "rmse": 17.60091,
+            "bias": 4.36307,
+            "p99_abs": 62.10039,
+            "max_abs": 119.6875,
+            "ref_max": 84784.8984,
+            "cur_max": 84784.9531,
+            "corr": 0.99999
+          },
+          "Q2": {
+            "rmse": 0.00019,
+            "bias": -4e-05,
+            "p99_abs": 0.0008,
+            "max_abs": 0.00283,
+            "ref_max": 0.0117,
+            "cur_max": 0.0117,
+            "corr": 0.99023
+          },
+          "RAINNC": {
+            "rmse": 1.4927,
+            "bias": 0.03824,
+            "p99_abs": 6.69541,
+            "max_abs": 16.54799,
+            "ref_max": 70.4005,
+            "cur_max": 84.2268,
+            "corr": 0.97829
+          },
+          "REFD_MAX": {
+            "rmse": 6.12424,
+            "bias": -0.19904,
+            "p99_abs": 25.08122,
+            "max_abs": 41.56679,
+            "ref_max": 59.6381,
+            "cur_max": 60.1521,
+            "corr": 0.92275
+          },
+          "REFD_MAX_SWATH": {
+            "rmse": 5.48988,
+            "bias": -0.14843,
+            "p99_abs": 22.81371,
+            "max_abs": 41.56679,
+            "ref_max": 59.6381,
+            "cur_max": 61.1653,
+            "corr": 0.94512
+          },
+          "T2": {
+            "rmse": 0.30058,
+            "bias": -0.00345,
+            "p99_abs": 1.24964,
+            "max_abs": 3.89609,
+            "ref_max": 294.5758,
+            "cur_max": 294.6145,
+            "corr": 0.99667
+          },
+          "TSK": {
+            "rmse": 0.3982,
+            "bias": -0.0114,
+            "p99_abs": 1.59156,
+            "max_abs": 3.18307,
+            "ref_max": 294.8907,
+            "cur_max": 294.9016,
+            "corr": 0.99403
+          },
+          "U10": {
+            "rmse": 1.19703,
+            "bias": -0.04469,
+            "p99_abs": 4.32475,
+            "max_abs": 12.23736,
+            "ref_max": 13.3989,
+            "cur_max": 14.0767,
+            "corr": 0.93561
+          },
+          "UP_HELI_MAX": {
+            "rmse": 15.24211,
+            "bias": -0.36436,
+            "p99_abs": 64.29829,
+            "max_abs": 321.75664,
+            "ref_max": 324.1978,
+            "cur_max": 242.0032,
+            "corr": 0.76314
+          },
+          "UP_HELI_MAX_SWATH": {
+            "rmse": 19.24612,
+            "bias": -0.63167,
+            "p99_abs": 80.32142,
+            "max_abs": 317.69649,
+            "ref_max": 326.922,
+            "cur_max": 302.8897,
+            "corr": 0.82952
+          },
+          "V10": {
+            "rmse": 1.07716,
+            "bias": -0.0819,
+            "p99_abs": 4.02129,
+            "max_abs": 10.92198,
+            "ref_max": 13.6129,
+            "cur_max": 17.9392,
+            "corr": 0.95886
+          },
+          "WSPD10MAX": {
+            "rmse": 1.04549,
+            "bias": 0.03235,
+            "p99_abs": 4.19183,
+            "max_abs": 12.18577,
+            "ref_max": 29.5753,
+            "cur_max": 21.3689,
+            "corr": 0.92517
+          },
+          "WSPD10MAX_SWATH": {
+            "rmse": 0.93451,
+            "bias": -0.04328,
+            "p99_abs": 4.13696,
+            "max_abs": 12.18577,
+            "ref_max": 29.5753,
+            "cur_max": 21.3689,
+            "corr": 0.94849
+          },
+          "W_UP_MAX": {
+            "rmse": 1.45908,
+            "bias": 0.01523,
+            "p99_abs": 5.83445,
+            "max_abs": 11.20115,
+            "ref_max": 17.9482,
+            "cur_max": 18.0184,
+            "corr": 0.88267
+          },
+          "W_UP_MAX_SWATH": {
+            "rmse": 1.33265,
+            "bias": 0.07369,
+            "p99_abs": 5.15595,
+            "max_abs": 11.20115,
+            "ref_max": 20.0416,
+            "cur_max": 21.5588,
+            "corr": 0.94208
+          },
+          "_storm_shifts": {
+            "REFD_MAX": {
+              "ref_peak": 59.6381,
+              "cur_peak": 61.1653,
+              "rel_err_pct": 2.56,
+              "shift_km": 114.77,
+              "fhr_delta": -2
+            },
+            "UP_HELI_MAX": {
+              "ref_peak": 326.922,
+              "cur_peak": 302.8897,
+              "rel_err_pct": -7.35,
+              "shift_km": 36.81,
+              "fhr_delta": 0
+            },
+            "W_UP_MAX": {
+              "ref_peak": 20.0416,
+              "cur_peak": 21.5588,
+              "rel_err_pct": 7.57,
+              "shift_km": 31.89,
+              "fhr_delta": 1
+            },
+            "WSPD10MAX": {
+              "ref_peak": 29.5753,
+              "cur_peak": 21.3689,
+              "rel_err_pct": -27.75,
+              "shift_km": 0.0,
+              "fhr_delta": 0
+            },
+            "RAINNC": {
+              "ref_peak": 70.4005,
+              "cur_peak": 84.2268,
+              "rel_err_pct": 19.64,
+              "shift_km": 0.0,
+              "fhr_delta": 0
+            }
+          }
+        },
+        "d02": {
+          "PSFC": {
+            "rmse": 18.06455,
+            "bias": 3.64616,
+            "p99_abs": 64.73711,
+            "max_abs": 97.1875,
+            "ref_max": 83239.5469,
+            "cur_max": 83266.8281,
+            "corr": 0.99999
+          },
+          "Q2": {
+            "rmse": 0.00029,
+            "bias": -9e-05,
+            "p99_abs": 0.0009,
+            "max_abs": 0.00153,
+            "ref_max": 0.0097,
+            "cur_max": 0.0095,
+            "corr": 0.95235
+          },
+          "RAINNC": {
+            "rmse": 2.93715,
+            "bias": -0.3615,
+            "p99_abs": 15.34693,
+            "max_abs": 21.52985,
+            "ref_max": 43.5623,
+            "cur_max": 35.612,
+            "corr": 0.8791
+          },
+          "REFD_MAX": {
+            "rmse": 7.28016,
+            "bias": -0.74037,
+            "p99_abs": 31.25983,
+            "max_abs": 43.71959,
+            "ref_max": 55.9056,
+            "cur_max": 54.3477,
+            "corr": 0.87639
+          },
+          "REFD_MAX_SWATH": {
+            "rmse": 6.9242,
+            "bias": -0.62646,
+            "p99_abs": 31.02177,
+            "max_abs": 43.21673,
+            "ref_max": 55.9056,
+            "cur_max": 54.3477,
+            "corr": 0.88564
+          },
+          "T2": {
+            "rmse": 0.37511,
+            "bias": 0.06008,
+            "p99_abs": 1.45042,
+            "max_abs": 3.72922,
+            "ref_max": 289.1508,
+            "cur_max": 288.9654,
+            "corr": 0.99287
+          },
+          "TSK": {
+            "rmse": 0.41024,
+            "bias": 0.05368,
+            "p99_abs": 1.65449,
+            "max_abs": 2.84259,
+            "ref_max": 290.3743,
+            "cur_max": 290.3743,
+            "corr": 0.99067
+          },
+          "U10": {
+            "rmse": 1.44123,
+            "bias": 0.13377,
+            "p99_abs": 5.02493,
+            "max_abs": 11.36817,
+            "ref_max": 7.5683,
+            "cur_max": 6.9464,
+            "corr": 0.91255
+          },
+          "UP_HELI_MAX": {
+            "rmse": 47.12388,
+            "bias": 6.92837,
+            "p99_abs": 229.59043,
+            "max_abs": 555.37266,
+            "ref_max": 654.9611,
+            "cur_max": 677.4144,
+            "corr": 0.59262
+          },
+          "UP_HELI_MAX_SWATH": {
+            "rmse": 74.33327,
+            "bias": 1.24535,
+            "p99_abs": 339.42064,
+            "max_abs": 897.61168,
+            "ref_max": 1155.5305,
+            "cur_max": 1381.5541,
+            "corr": 0.80788
+          },
+          "V10": {
+            "rmse": 1.1522,
+            "bias": -0.20653,
+            "p99_abs": 3.81287,
+            "max_abs": 10.34547,
+            "ref_max": 15.7625,
+            "cur_max": 15.9802,
+            "corr": 0.9355
+          },
+          "WSPD10MAX": {
+            "rmse": 1.45135,
+            "bias": -0.09487,
+            "p99_abs": 5.26302,
+            "max_abs": 20.58371,
+            "ref_max": 31.1436,
+            "cur_max": 24.3309,
+            "corr": 0.86018
+          },
+          "WSPD10MAX_SWATH": {
+            "rmse": 1.61169,
+            "bias": -0.29133,
+            "p99_abs": 6.42211,
+            "max_abs": 20.58371,
+            "ref_max": 31.1436,
+            "cur_max": 25.6725,
+            "corr": 0.87083
+          },
+          "W_UP_MAX": {
+            "rmse": 1.99119,
+            "bias": 0.26255,
+            "p99_abs": 7.29917,
+            "max_abs": 12.34319,
+            "ref_max": 18.4287,
+            "cur_max": 21.6767,
+            "corr": 0.80657
+          },
+          "W_UP_MAX_SWATH": {
+            "rmse": 1.87188,
+            "bias": -0.08654,
+            "p99_abs": 7.46221,
+            "max_abs": 15.20749,
+            "ref_max": 22.7437,
+            "cur_max": 27.4624,
+            "corr": 0.92241
+          },
+          "_storm_shifts": {
+            "REFD_MAX": {
+              "ref_peak": 55.9056,
+              "cur_peak": 54.3477,
+              "rel_err_pct": -2.79,
+              "shift_km": 5.12,
+              "fhr_delta": 0
+            },
+            "UP_HELI_MAX": {
+              "ref_peak": 1155.5305,
+              "cur_peak": 1381.5541,
+              "rel_err_pct": 19.56,
+              "shift_km": 1.69,
+              "fhr_delta": 0
+            },
+            "W_UP_MAX": {
+              "ref_peak": 22.7437,
+              "cur_peak": 27.4624,
+              "rel_err_pct": 20.75,
+              "shift_km": 3.96,
+              "fhr_delta": 0
+            },
+            "WSPD10MAX": {
+              "ref_peak": 31.1436,
+              "cur_peak": 25.6725,
+              "rel_err_pct": -17.57,
+              "shift_km": 13.9,
+              "fhr_delta": -1
+            },
+            "RAINNC": {
+              "ref_peak": 43.5623,
+              "cur_peak": 35.612,
+              "rel_err_pct": -18.25,
+              "shift_km": 2.46,
+              "fhr_delta": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "tag": "t3_dt10_b0_diff3",
+      "category": "tradeoff-dt-diff",
+      "ok": true,
+      "dt": 10,
+      "ns": 6,
+      "bldt": 0.0,
+      "cli_s": 500.61,
+      "sim_s": 474.6,
+      "speedup": 3.428,
+      "launch": {
+        "total_steps": 4320,
+        "total_wall_s": 474.6,
+        "d01_med_ms": 196.73,
+        "d02_med_ms": 46.83,
+        "graph_stats": null
+      },
+      "storm": {
+        "d01": {
+          "REFD_MAX": {
+            "hr_max": [
+              0.0,
+              61.9385,
+              61.9385,
+              60.4851
+            ],
+            "peak_val": 61.9385,
+            "peak_fhr": 1,
+            "peak_lat": 35.78216,
+            "peak_lon": -106.45857,
+            "peak_ji": [
+              84,
+              22
+            ]
+          },
+          "UP_HELI_MAX": {
+            "hr_max": [
+              0.0,
+              261.3563,
+              338.051,
+              219.247
+            ],
+            "peak_val": 338.051,
+            "peak_fhr": 2,
+            "peak_lat": 35.63714,
+            "peak_lon": -106.12038,
+            "peak_ji": [
+              68,
+              52
+            ]
+          },
+          "W_UP_MAX": {
+            "hr_max": [
+              0.0,
+              20.9798,
+              22.6109,
+              18.1138
+            ],
+            "peak_val": 22.6109,
+            "peak_fhr": 2,
+            "peak_lat": 35.61885,
+            "peak_lon": -106.13156,
+            "peak_ji": [
+              66,
+              51
+            ]
+          },
+          "WSPD10MAX": {
+            "hr_max": [
+              0.0,
+              19.6723,
+              18.5079,
+              17.8283
+            ],
+            "peak_val": 19.6723,
+            "peak_fhr": 1,
+            "peak_lat": 35.31736,
+            "peak_lon": -106.17542,
+            "peak_ji": [
+              33,
+              47
+            ]
+          },
+          "RAINNC": {
+            "hr_max": [
+              0.0,
+              17.6667,
+              61.9031,
+              90.7795
+            ],
+            "peak_val": 90.7795,
+            "peak_fhr": 3,
+            "peak_lat": 35.27155,
+            "peak_lon": -106.23119,
+            "peak_ji": [
+              28,
+              42
+            ]
+          }
+        },
+        "d02": {
+          "REFD_MAX": {
+            "hr_max": [
+              0.0,
+              41.0245,
+              55.5953,
+              55.5953
+            ],
+            "peak_val": 55.5953,
+            "peak_fhr": 2,
+            "peak_lat": 35.89608,
+            "peak_lon": -106.02342,
+            "peak_ji": [
+              140,
+              33
+            ]
+          },
+          "UP_HELI_MAX": {
+            "hr_max": [
+              0.0,
+              266.1194,
+              1136.4745,
+              683.2914
+            ],
+            "peak_val": 1136.4745,
+            "peak_fhr": 2,
+            "peak_lat": 35.63412,
+            "peak_lon": -106.10914,
+            "peak_ji": [
+              54,
+              10
+            ]
+          },
+          "W_UP_MAX": {
+            "hr_max": [
+              0.0,
+              12.7931,
+              29.0525,
+              21.3297
+            ],
+            "peak_val": 29.0525,
+            "peak_fhr": 2,
+            "peak_lat": 35.62802,
+            "peak_lon": -106.11661,
+            "peak_ji": [
+              52,
+              8
+            ]
+          },
+          "WSPD10MAX": {
+            "hr_max": [
+              0.0,
+              23.8054,
+              26.5166,
+              22.8861
+            ],
+            "peak_val": 26.5166,
+            "peak_fhr": 2,
+            "peak_lat": 35.71938,
+            "peak_lon": -106.10188,
+            "peak_ji": [
+              82,
+              12
+            ]
+          },
+          "RAINNC": {
+            "hr_max": [
+              0.0,
+              1.7246,
+              22.9527,
+              31.4658
+            ],
+            "peak_val": 31.4658,
+            "peak_fhr": 3,
+            "peak_lat": 35.71629,
+            "peak_lon": -106.12436,
+            "peak_ji": [
+              81,
+              6
+            ]
+          }
+        }
+      },
+      "diffs": {
+        "d01": {
+          "PSFC": {
+            "rmse": 20.85779,
+            "bias": 5.23355,
+            "p99_abs": 71.9325,
+            "max_abs": 163.13281,
+            "ref_max": 84784.8984,
+            "cur_max": 84784.9844,
+            "corr": 0.99999
+          },
+          "Q2": {
+            "rmse": 0.00024,
+            "bias": -5e-05,
+            "p99_abs": 0.00108,
+            "max_abs": 0.00287,
+            "ref_max": 0.0117,
+            "cur_max": 0.0117,
+            "corr": 0.98466
+          },
+          "RAINNC": {
+            "rmse": 1.9203,
+            "bias": 0.04157,
+            "p99_abs": 8.22024,
+            "max_abs": 24.56897,
+            "ref_max": 70.4005,
+            "cur_max": 90.7795,
+            "corr": 0.96478
+          },
+          "REFD_MAX": {
+            "rmse": 6.9355,
+            "bias": 0.05423,
+            "p99_abs": 26.97733,
+            "max_abs": 45.71127,
+            "ref_max": 59.6381,
+            "cur_max": 60.4851,
+            "corr": 0.90195
+          },
+          "REFD_MAX_SWATH": {
+            "rmse": 6.30568,
+            "bias": 0.11362,
+            "p99_abs": 24.10902,
+            "max_abs": 45.69427,
+            "ref_max": 59.6381,
+            "cur_max": 61.9385,
+            "corr": 0.92797
+          },
+          "T2": {
+            "rmse": 0.36495,
+            "bias": -0.0102,
+            "p99_abs": 1.44932,
+            "max_abs": 4.09189,
+            "ref_max": 294.5758,
+            "cur_max": 294.6291,
+            "corr": 0.99508
+          },
+          "TSK": {
+            "rmse": 0.44625,
+            "bias": -0.01849,
+            "p99_abs": 1.68117,
+            "max_abs": 3.63351,
+            "ref_max": 294.8907,
+            "cur_max": 294.9059,
+            "corr": 0.99251
+          },
+          "U10": {
+            "rmse": 1.42132,
+            "bias": -0.07355,
+            "p99_abs": 5.10193,
+            "max_abs": 13.32634,
+            "ref_max": 13.3989,
+            "cur_max": 13.4816,
+            "corr": 0.90989
+          },
+          "UP_HELI_MAX": {
+            "rmse": 17.36166,
+            "bias": -0.99212,
+            "p99_abs": 74.82018,
+            "max_abs": 323.93496,
+            "ref_max": 324.1978,
+            "cur_max": 219.247,
+            "corr": 0.67125
+          },
+          "UP_HELI_MAX_SWATH": {
+            "rmse": 22.45624,
+            "bias": -1.65753,
+            "p99_abs": 103.19262,
+            "max_abs": 320.1797,
+            "ref_max": 326.922,
+            "cur_max": 338.051,
+            "corr": 0.75966
+          },
+          "V10": {
+            "rmse": 1.26934,
+            "bias": -0.15704,
+            "p99_abs": 4.63622,
+            "max_abs": 8.45328,
+            "ref_max": 13.6129,
+            "cur_max": 15.3167,
+            "corr": 0.94304
+          },
+          "WSPD10MAX": {
+            "rmse": 1.26958,
+            "bias": 0.04097,
+            "p99_abs": 5.09828,
+            "max_abs": 13.76172,
+            "ref_max": 29.5753,
+            "cur_max": 17.8283,
+            "corr": 0.88835
+          },
+          "WSPD10MAX_SWATH": {
+            "rmse": 1.19251,
+            "bias": -0.03482,
+            "p99_abs": 5.57628,
+            "max_abs": 13.76172,
+            "ref_max": 29.5753,
+            "cur_max": 19.6723,
+            "corr": 0.91352
+          },
+          "W_UP_MAX": {
+            "rmse": 1.72279,
+            "bias": 0.04037,
+            "p99_abs": 6.5096,
+            "max_abs": 11.42758,
+            "ref_max": 17.9482,
+            "cur_max": 18.1138,
+            "corr": 0.83538
+          },
+          "W_UP_MAX_SWATH": {
+            "rmse": 1.61896,
+            "bias": 0.13763,
+            "p99_abs": 6.02046,
+            "max_abs": 11.42758,
+            "ref_max": 20.0416,
+            "cur_max": 22.6109,
+            "corr": 0.91473
+          },
+          "_storm_shifts": {
+            "REFD_MAX": {
+              "ref_peak": 59.6381,
+              "cur_peak": 61.9385,
+              "rel_err_pct": 3.86,
+              "shift_km": 114.77,
+              "fhr_delta": -2
+            },
+            "UP_HELI_MAX": {
+              "ref_peak": 326.922,
+              "cur_peak": 338.051,
+              "rel_err_pct": 3.4,
+              "shift_km": 35.89,
+              "fhr_delta": 0
+            },
+            "W_UP_MAX": {
+              "ref_peak": 20.0416,
+              "cur_peak": 22.6109,
+              "rel_err_pct": 12.82,
+              "shift_km": 31.89,
+              "fhr_delta": 1
+            },
+            "WSPD10MAX": {
+              "ref_peak": 29.5753,
+              "cur_peak": 19.6723,
+              "rel_err_pct": -33.48,
+              "shift_km": 106.63,
+              "fhr_delta": -2
+            },
+            "RAINNC": {
+              "ref_peak": 70.4005,
+              "cur_peak": 90.7795,
+              "rel_err_pct": 28.95,
+              "shift_km": 1.02,
+              "fhr_delta": 0
+            }
+          }
+        },
+        "d02": {
+          "PSFC": {
+            "rmse": 19.89107,
+            "bias": 5.4054,
+            "p99_abs": 59.06797,
+            "max_abs": 102.46875,
+            "ref_max": 83239.5469,
+            "cur_max": 83233.8906,
+            "corr": 0.99999
+          },
+          "Q2": {
+            "rmse": 0.00039,
+            "bias": -0.00015,
+            "p99_abs": 0.00125,
+            "max_abs": 0.00181,
+            "ref_max": 0.0097,
+            "cur_max": 0.0096,
+            "corr": 0.91573
+          },
+          "RAINNC": {
+            "rmse": 3.62298,
+            "bias": -0.65709,
+            "p99_abs": 19.41233,
+            "max_abs": 26.94937,
+            "ref_max": 43.5623,
+            "cur_max": 31.4658,
+            "corr": 0.81489
+          },
+          "REFD_MAX": {
+            "rmse": 7.89507,
+            "bias": -1.29715,
+            "p99_abs": 28.47089,
+            "max_abs": 43.71959,
+            "ref_max": 55.9056,
+            "cur_max": 55.5953,
+            "corr": 0.85378
+          },
+          "REFD_MAX_SWATH": {
+            "rmse": 7.62487,
+            "bias": -1.06808,
+            "p99_abs": 28.32976,
+            "max_abs": 43.21673,
+            "ref_max": 55.9056,
+            "cur_max": 55.5953,
+            "corr": 0.86022
+          },
+          "T2": {
+            "rmse": 0.48204,
+            "bias": 0.05659,
+            "p99_abs": 1.83062,
+            "max_abs": 4.22821,
+            "ref_max": 289.1508,
+            "cur_max": 288.8006,
+            "corr": 0.98805
+          },
+          "TSK": {
+            "rmse": 0.48578,
+            "bias": 0.05061,
+            "p99_abs": 1.88127,
+            "max_abs": 2.77902,
+            "ref_max": 290.3743,
+            "cur_max": 290.3743,
+            "corr": 0.98693
+          },
+          "U10": {
+            "rmse": 1.70799,
+            "bias": 0.23747,
+            "p99_abs": 6.24934,
+            "max_abs": 14.90038,
+            "ref_max": 7.5683,
+            "cur_max": 8.4829,
+            "corr": 0.87551
+          },
+          "UP_HELI_MAX": {
+            "rmse": 48.96786,
+            "bias": 5.41525,
+            "p99_abs": 244.50825,
+            "max_abs": 639.47531,
+            "ref_max": 654.9611,
+            "cur_max": 683.2914,
+            "corr": 0.57147
+          },
+          "UP_HELI_MAX_SWATH": {
+            "rmse": 65.59548,
+            "bias": -3.84984,
+            "p99_abs": 326.04449,
+            "max_abs": 639.47531,
+            "ref_max": 1155.5305,
+            "cur_max": 1136.4745,
+            "corr": 0.83955
+          },
+          "V10": {
+            "rmse": 1.41881,
+            "bias": -0.49798,
+            "p99_abs": 4.73107,
+            "max_abs": 12.37019,
+            "ref_max": 15.7625,
+            "cur_max": 15.3694,
+            "corr": 0.90944
+          },
+          "WSPD10MAX": {
+            "rmse": 1.70038,
+            "bias": -0.22149,
+            "p99_abs": 5.79095,
+            "max_abs": 23.23975,
+            "ref_max": 31.1436,
+            "cur_max": 22.8861,
+            "corr": 0.80546
+          },
+          "WSPD10MAX_SWATH": {
+            "rmse": 1.98711,
+            "bias": -0.39284,
+            "p99_abs": 7.71789,
+            "max_abs": 20.88488,
+            "ref_max": 31.1436,
+            "cur_max": 26.5166,
+            "corr": 0.80311
+          },
+          "W_UP_MAX": {
+            "rmse": 2.1937,
+            "bias": 0.25744,
+            "p99_abs": 8.5172,
+            "max_abs": 15.48017,
+            "ref_max": 18.4287,
+            "cur_max": 21.3297,
+            "corr": 0.77625
+          },
+          "W_UP_MAX_SWATH": {
+            "rmse": 1.94761,
+            "bias": -0.00897,
+            "p99_abs": 7.31829,
+            "max_abs": 14.64736,
+            "ref_max": 22.7437,
+            "cur_max": 29.0525,
+            "corr": 0.916
+          },
+          "_storm_shifts": {
+            "REFD_MAX": {
+              "ref_peak": 55.9056,
+              "cur_peak": 55.5953,
+              "rel_err_pct": -0.56,
+              "shift_km": 1.4,
+              "fhr_delta": 0
+            },
+            "UP_HELI_MAX": {
+              "ref_peak": 1155.5305,
+              "cur_peak": 1136.4745,
+              "rel_err_pct": -1.65,
+              "shift_km": 2.73,
+              "fhr_delta": 0
+            },
+            "W_UP_MAX": {
+              "ref_peak": 22.7437,
+              "cur_peak": 29.0525,
+              "rel_err_pct": 27.74,
+              "shift_km": 2.14,
+              "fhr_delta": 0
+            },
+            "WSPD10MAX": {
+              "ref_peak": 31.1436,
+              "cur_peak": 26.5166,
+              "rel_err_pct": -14.86,
+              "shift_km": 31.69,
+              "fhr_delta": -1
+            },
+            "RAINNC": {
+              "ref_peak": 43.5623,
+              "cur_peak": 31.4658,
+              "rel_err_pct": -27.77,
+              "shift_km": 3.78,
+              "fhr_delta": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "tag": "t4_turbo_both",
+      "category": "tradeoff-turbo",
+      "ok": true,
+      "dt": 10,
+      "ns": 6,
+      "bldt": 0.5,
+      "cli_s": 452.78,
+      "sim_s": 425.3,
+      "speedup": 3.826,
+      "launch": {
+        "total_steps": 4320,
+        "total_wall_s": 425.3,
+        "d01_med_ms": 70.14,
+        "d02_med_ms": 36.81,
+        "graph_stats": null
+      },
+      "storm": {
+        "d01": {
+          "REFD_MAX": {
+            "hr_max": [
+              0.0,
+              61.892,
+              61.892,
+              58.4569
+            ],
+            "peak_val": 61.892,
+            "peak_fhr": 1,
+            "peak_lat": 35.78216,
+            "peak_lon": -106.45857,
+            "peak_ji": [
+              84,
+              22
+            ]
+          },
+          "UP_HELI_MAX": {
+            "hr_max": [
+              0.0,
+              342.3029,
+              367.5298,
+              266.3628
+            ],
+            "peak_val": 367.5298,
+            "peak_fhr": 2,
+            "peak_lat": 35.61885,
+            "peak_lon": -106.13156,
+            "peak_ji": [
+              66,
+              51
+            ]
+          },
+          "W_UP_MAX": {
+            "hr_max": [
+              0.0,
+              20.6649,
+              22.9858,
+              18.9537
+            ],
+            "peak_val": 22.9858,
+            "peak_fhr": 2,
+            "peak_lat": 35.60059,
+            "peak_lon": -106.13151,
+            "peak_ji": [
+              64,
+              51
+            ]
+          },
+          "WSPD10MAX": {
+            "hr_max": [
+              0.0,
+              20.0928,
+              22.0216,
+              27.0361
+            ],
+            "peak_val": 27.0361,
+            "peak_fhr": 3,
+            "peak_lat": 36.00271,
+            "peak_lon": -105.87306,
+            "peak_ji": [
+              108,
+              74
+            ]
+          },
+          "RAINNC": {
+            "hr_max": [
+              0.0,
+              18.8738,
+              65.2382,
+              97.7315
+            ],
+            "peak_val": 97.7315,
+            "peak_fhr": 3,
+            "peak_lat": 35.27155,
+            "peak_lon": -106.23119,
+            "peak_ji": [
+              28,
+              42
+            ]
+          }
+        },
+        "d02": {
+          "REFD_MAX": {
+            "hr_max": [
+              0.0,
+              38.6424,
+              54.5095,
+              54.5095
+            ],
+            "peak_val": 54.5095,
+            "peak_fhr": 2,
+            "peak_lat": 35.89915,
+            "peak_lon": -105.99712,
+            "peak_ji": [
+              141,
+              40
+            ]
+          },
+          "UP_HELI_MAX": {
+            "hr_max": [
+              0.0,
+              103.8829,
+              811.1347,
+              728.7672
+            ],
+            "peak_val": 811.1347,
+            "peak_fhr": 2,
+            "peak_lat": 35.61584,
+            "peak_lon": -106.11658,
+            "peak_ji": [
+              48,
+              8
+            ]
+          },
+          "W_UP_MAX": {
+            "hr_max": [
+              0.0,
+              9.4167,
+              25.4855,
+              21.0388
+            ],
+            "peak_val": 25.4855,
+            "peak_fhr": 2,
+            "peak_lat": 35.61583,
+            "peak_lon": -106.12032,
+            "peak_ji": [
+              48,
+              7
+            ]
+          },
+          "WSPD10MAX": {
+            "hr_max": [
+              0.0,
+              24.1036,
+              30.9444,
+              23.1393
+            ],
+            "peak_val": 30.9444,
+            "peak_fhr": 2,
+            "peak_lat": 35.71332,
+            "peak_lon": -106.08686,
+            "peak_ji": [
+              80,
+              16
+            ]
+          },
+          "RAINNC": {
+            "hr_max": [
+              0.0,
+              1.3095,
+              29.9451,
+              38.644
+            ],
+            "peak_val": 38.644,
+            "peak_fhr": 3,
+            "peak_lat": 35.69802,
+            "peak_lon": -106.12806,
+            "peak_ji": [
+              75,
+              5
+            ]
+          }
+        }
+      },
+      "diffs": {
+        "d01": {
+          "PSFC": {
+            "rmse": 23.31166,
+            "bias": 6.757,
+            "p99_abs": 80.58758,
+            "max_abs": 152.8125,
+            "ref_max": 84784.8984,
+            "cur_max": 84786.0859,
+            "corr": 0.99998
+          },
+          "Q2": {
+            "rmse": 0.0003,
+            "bias": -8e-05,
+            "p99_abs": 0.00133,
+            "max_abs": 0.00327,
+            "ref_max": 0.0117,
+            "cur_max": 0.0117,
+            "corr": 0.97734
+          },
+          "RAINNC": {
+            "rmse": 2.29873,
+            "bias": 0.22469,
+            "p99_abs": 9.65666,
+            "max_abs": 38.45837,
+            "ref_max": 70.4005,
+            "cur_max": 97.7315,
+            "corr": 0.95555
+          },
+          "REFD_MAX": {
+            "rmse": 9.88115,
+            "bias": 3.38528,
+            "p99_abs": 28.6918,
+            "max_abs": 50.42129,
+            "ref_max": 59.6381,
+            "cur_max": 58.4569,
+            "corr": 0.8106
+          },
+          "REFD_MAX_SWATH": {
+            "rmse": 9.18561,
+            "bias": 2.86578,
+            "p99_abs": 27.5789,
+            "max_abs": 46.15738,
+            "ref_max": 59.6381,
+            "cur_max": 61.892,
+            "corr": 0.85264
+          },
+          "T2": {
+            "rmse": 0.41456,
+            "bias": -0.05632,
+            "p99_abs": 1.65016,
+            "max_abs": 4.26682,
+            "ref_max": 294.5758,
+            "cur_max": 294.6585,
+            "corr": 0.99375
+          },
+          "TSK": {
+            "rmse": 0.48399,
+            "bias": -0.07762,
+            "p99_abs": 1.8178,
+            "max_abs": 3.44235,
+            "ref_max": 294.8907,
+            "cur_max": 294.9071,
+            "corr": 0.99144
+          },
+          "U10": {
+            "rmse": 1.65492,
+            "bias": -0.11648,
+            "p99_abs": 5.75683,
+            "max_abs": 14.01208,
+            "ref_max": 13.3989,
+            "cur_max": 14.4112,
+            "corr": 0.88237
+          },
+          "UP_HELI_MAX": {
+            "rmse": 18.01266,
+            "bias": 0.4641,
+            "p99_abs": 79.66202,
+            "max_abs": 289.25817,
+            "ref_max": 324.1978,
+            "cur_max": 266.3628,
+            "corr": 0.68596
+          },
+          "UP_HELI_MAX_SWATH": {
+            "rmse": 22.38749,
+            "bias": 1.06609,
+            "p99_abs": 100.45523,
+            "max_abs": 276.08339,
+            "ref_max": 326.922,
+            "cur_max": 367.5298,
+            "corr": 0.79318
+          },
+          "V10": {
+            "rmse": 1.42828,
+            "bias": -0.0865,
+            "p99_abs": 4.81743,
+            "max_abs": 9.45811,
+            "ref_max": 13.6129,
+            "cur_max": 15.3267,
+            "corr": 0.92683
+          },
+          "WSPD10MAX": {
+            "rmse": 1.3912,
+            "bias": 0.30658,
+            "p99_abs": 5.22706,
+            "max_abs": 14.39698,
+            "ref_max": 29.5753,
+            "cur_max": 27.0361,
+            "corr": 0.87745
+          },
+          "WSPD10MAX_SWATH": {
+            "rmse": 1.24061,
+            "bias": 0.3202,
+            "p99_abs": 4.81469,
+            "max_abs": 14.39698,
+            "ref_max": 29.5753,
+            "cur_max": 27.0361,
+            "corr": 0.91317
+          },
+          "W_UP_MAX": {
+            "rmse": 1.76074,
+            "bias": 0.10246,
+            "p99_abs": 6.66303,
+            "max_abs": 13.2594,
+            "ref_max": 17.9482,
+            "cur_max": 18.9537,
+            "corr": 0.83742
+          },
+          "W_UP_MAX_SWATH": {
+            "rmse": 1.6128,
+            "bias": 0.15474,
+            "p99_abs": 5.50691,
+            "max_abs": 10.46258,
+            "ref_max": 20.0416,
+            "cur_max": 22.9858,
+            "corr": 0.91845
+          },
+          "_storm_shifts": {
+            "REFD_MAX": {
+              "ref_peak": 59.6381,
+              "cur_peak": 61.892,
+              "rel_err_pct": 3.78,
+              "shift_km": 114.77,
+              "fhr_delta": -2
+            },
+            "UP_HELI_MAX": {
+              "ref_peak": 326.922,
+              "cur_peak": 367.5298,
+              "rel_err_pct": 12.42,
+              "shift_km": 38.16,
+              "fhr_delta": 0
+            },
+            "W_UP_MAX": {
+              "ref_peak": 20.0416,
+              "cur_peak": 22.9858,
+              "rel_err_pct": 14.69,
+              "shift_km": 30.3,
+              "fhr_delta": 1
+            },
+            "WSPD10MAX": {
+              "ref_peak": 29.5753,
+              "cur_peak": 27.0361,
+              "rel_err_pct": -8.59,
+              "shift_km": 25.89,
+              "fhr_delta": 0
+            },
+            "RAINNC": {
+              "ref_peak": 70.4005,
+              "cur_peak": 97.7315,
+              "rel_err_pct": 38.82,
+              "shift_km": 1.02,
+              "fhr_delta": 0
+            }
+          }
+        },
+        "d02": {
+          "PSFC": {
+            "rmse": 23.95879,
+            "bias": 6.54377,
+            "p99_abs": 74.15547,
+            "max_abs": 135.61719,
+            "ref_max": 83239.5469,
+            "cur_max": 83273.9766,
+            "corr": 0.99998
+          },
+          "Q2": {
+            "rmse": 0.00044,
+            "bias": -0.0002,
+            "p99_abs": 0.00136,
+            "max_abs": 0.00172,
+            "ref_max": 0.0097,
+            "cur_max": 0.0097,
+            "corr": 0.90394
+          },
+          "RAINNC": {
+            "rmse": 3.51601,
+            "bias": -0.50218,
+            "p99_abs": 18.08955,
+            "max_abs": 24.48464,
+            "ref_max": 43.5623,
+            "cur_max": 38.644,
+            "corr": 0.82222
+          },
+          "REFD_MAX": {
+            "rmse": 9.41469,
+            "bias": 1.50578,
+            "p99_abs": 30.60103,
+            "max_abs": 44.76658,
+            "ref_max": 55.9056,
+            "cur_max": 54.5095,
+            "corr": 0.78271
+          },
+          "REFD_MAX_SWATH": {
+            "rmse": 9.31675,
+            "bias": 1.37159,
+            "p99_abs": 30.40208,
+            "max_abs": 44.76658,
+            "ref_max": 55.9056,
+            "cur_max": 54.5095,
+            "corr": 0.78128
+          },
+          "T2": {
+            "rmse": 0.56877,
+            "bias": -0.01712,
+            "p99_abs": 2.18547,
+            "max_abs": 4.48621,
+            "ref_max": 289.1508,
+            "cur_max": 288.8539,
+            "corr": 0.98314
+          },
+          "TSK": {
+            "rmse": 0.53324,
+            "bias": -0.03672,
+            "p99_abs": 1.94911,
+            "max_abs": 3.26392,
+            "ref_max": 290.3743,
+            "cur_max": 290.3743,
+            "corr": 0.98433
+          },
+          "U10": {
+            "rmse": 2.07716,
+            "bias": 0.24799,
+            "p99_abs": 6.78371,
+            "max_abs": 11.7743,
+            "ref_max": 7.5683,
+            "cur_max": 9.9166,
+            "corr": 0.83246
+          },
+          "UP_HELI_MAX": {
+            "rmse": 46.30218,
+            "bias": 6.29096,
+            "p99_abs": 237.56607,
+            "max_abs": 574.32998,
+            "ref_max": 654.9611,
+            "cur_max": 728.7672,
+            "corr": 0.60441
+          },
+          "UP_HELI_MAX_SWATH": {
+            "rmse": 71.82,
+            "bias": -5.84499,
+            "p99_abs": 318.66746,
+            "max_abs": 722.1019,
+            "ref_max": 1155.5305,
+            "cur_max": 811.1347,
+            "corr": 0.79361
+          },
+          "V10": {
+            "rmse": 1.72914,
+            "bias": -0.48245,
+            "p99_abs": 5.63951,
+            "max_abs": 10.8941,
+            "ref_max": 15.7625,
+            "cur_max": 14.9698,
+            "corr": 0.86011
+          },
+          "WSPD10MAX": {
+            "rmse": 1.75574,
+            "bias": 0.17215,
+            "p99_abs": 6.0579,
+            "max_abs": 20.6238,
+            "ref_max": 31.1436,
+            "cur_max": 23.1393,
+            "corr": 0.80999
+          },
+          "WSPD10MAX_SWATH": {
+            "rmse": 2.25257,
+            "bias": 0.12858,
+            "p99_abs": 8.83513,
+            "max_abs": 18.42939,
+            "ref_max": 31.1436,
+            "cur_max": 30.9444,
+            "corr": 0.76059
+          },
+          "W_UP_MAX": {
+            "rmse": 2.04957,
+            "bias": 0.16336,
+            "p99_abs": 7.19132,
+            "max_abs": 12.80172,
+            "ref_max": 18.4287,
+            "cur_max": 21.0388,
+            "corr": 0.79436
+          },
+          "W_UP_MAX_SWATH": {
+            "rmse": 2.05994,
+            "bias": -0.50488,
+            "p99_abs": 6.93035,
+            "max_abs": 11.28737,
+            "ref_max": 22.7437,
+            "cur_max": 25.4855,
+            "corr": 0.90937
+          },
+          "_storm_shifts": {
+            "REFD_MAX": {
+              "ref_peak": 55.9056,
+              "cur_peak": 54.5095,
+              "rel_err_pct": -2.5,
+              "shift_km": 1.22,
+              "fhr_delta": 0
+            },
+            "UP_HELI_MAX": {
+              "ref_peak": 1155.5305,
+              "cur_peak": 811.1347,
+              "rel_err_pct": -29.8,
+              "shift_km": 4.85,
+              "fhr_delta": 0
+            },
+            "W_UP_MAX": {
+              "ref_peak": 22.7437,
+              "cur_peak": 25.4855,
+              "rel_err_pct": 12.06,
+              "shift_km": 0.76,
+              "fhr_delta": 0
+            },
+            "WSPD10MAX": {
+              "ref_peak": 31.1436,
+              "cur_peak": 30.9444,
+              "rel_err_pct": -0.64,
+              "shift_km": 31.45,
+              "fhr_delta": -1
+            },
+            "RAINNC": {
+              "ref_peak": 43.5623,
+              "cur_peak": 38.644,
+              "rel_err_pct": -11.29,
+              "shift_km": 1.97,
+              "fhr_delta": 0
+            }
+          }
+        }
+      }
+    }
+  ]
+}

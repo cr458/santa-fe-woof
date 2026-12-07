@@ -1,0 +1,38 @@
+{
+  "b1_nomps": {
+    "nproc": 1,
+    "mps": false,
+    "ok": true,
+    "rcs": [
+      0
+    ],
+    "cli_wall_s": 79.99,
+    "sim_walls_s": [
+      50.7
+    ],
+    "peak_vram_mib": 3329.0,
+    "mean_util_pct": 46.7,
+    "mean_power_w": 44.7,
+    "agg_cli_fhr_per_hr": 11.25,
+    "agg_sim_fhr_per_hr": 17.75
+  },
+  "b2_mps": {
+    "nproc": 2,
+    "mps": true,
+    "ok": true,
+    "rcs": [
+      0,
+      0
+    ],
+    "cli_wall_s": 149.6,
+    "sim_walls_s": [
+      99.8,
+      99.4
+    ],
+    "peak_vram_mib": 6663.0,
+    "mean_util_pct": 52.8,
+    "mean_power_w": 47.7,
+    "agg_cli_fhr_per_hr": 12.03,
+    "agg_sim_fhr_per_hr": 18.04
+  }
+}

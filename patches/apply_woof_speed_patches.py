@@ -91,6 +91,23 @@ from __future__ import annotations
 
 import os
 import re
+import weakref
+
+_OBJ_META: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+
+def meta_get(obj, key, default=None):
+    d = _OBJ_META.get(obj)
+    return default if d is None else d.get(key, default)
+
+
+def meta_set(obj, key, val):
+    d = _OBJ_META.get(obj)
+    if d is None:
+        d = {}
+        _OBJ_META[obj] = d
+    d[key] = val
+    return val
 
 _TRUTHY = frozenset(("1", "true", "yes", "on"))
 _FALSY = frozenset(("0", "false", "no", "off"))
@@ -99,6 +116,10 @@ _KERNEL_FLAGS = frozenset((
     "SF_PATCH_THOMPSON_FAST",
     "SF_PATCH_NWP_HAIL_FP32",
     "SF_PATCH_FMA_RN",
+    "SF_PATCH_SMAG_FAST",
+    "SF_PATCH_DIFF6_FAST",
+    "SF_PATCH_FAST_DIV",
+    "SF_PATCH_PD_FAST",
 ))
 _GRAPH_FLAGS = frozenset((
     "SF_PATCH_GRAPH_D02",
@@ -301,6 +322,248 @@ def rewrite_nwp_hail_source(src: str) -> str:
     )
 
 
+def rewrite_smag2d_source(src: str) -> str:
+    """Exact zero-gradient / zero-flux early-out + 3-div->1-div harmonic mean in wrf_h1/h2/hd_s."""
+    # 1. wrf_h1 exact early-out before loading rho, kh, ph, phb, msfu & 7 divisions!
+    old_h1 = (
+        "real wrf_h1(const WrfSmagGrid& q, const WrfScalarField& s, const real* kh,\n"
+        "            int k, int j, int i)\n"
+        "{\n"
+        "    real rhoavg = 0.5f * (wrf_rho(q, k, j, i - 1)\n"
+        "                           + wrf_rho(q, k, j, i));\n"
+        "    real kavg = 0.5f * (wrf_k(q, kh, k, j, i - 1)\n"
+        "                         + wrf_k(q, kh, k, j, i));\n"
+        "    real tmpzx = 0.5f * (wrf_zx(q, k, j, i) + wrf_zx(q, k + 1, j, i));\n"
+        "    real rdzu = 2.0f / (1.0f / wrf_rdzw(q, k, j, i)\n"
+        "                         + 1.0f / wrf_rdzw(q, k, j, i - 1));\n"
+        "    int jj = wrf_iy(q, j), iu = wrf_iu(q, i);\n"
+        "    real map = q.msfu[(SmagIndex)jj * (q.nx + 1) + iu];\n"
+        "#if !defined(GPUWM_WRF_EXACT) && !defined(GPUWM_WRF_EXACT_C_DIFFUSION)\n"
+        "    real horizontal = __fmul_rn(q.rdx, __fsub_rn(\n"
+        "        wrf_scalar(q, s, k, j, i), wrf_scalar(q, s, k, j, i - 1)));\n"
+        "    real vertical = __fmul_rn(tmpzx, __fsub_rn(\n"
+        "        wrf_scalar_w_xface(q, s, k + 1, j, i),\n"
+        "        wrf_scalar_w_xface(q, s, k, j, i)));\n"
+    )
+    new_h1 = (
+        "real wrf_h1(const WrfSmagGrid& q, const WrfScalarField& s, const real* kh,\n"
+        "            int k, int j, int i)\n"
+        "{\n"
+        "    real _dfh = __fsub_rn(wrf_scalar(q, s, k, j, i), wrf_scalar(q, s, k, j, i - 1));\n"
+        "    real _dfv = __fsub_rn(wrf_scalar_w_xface(q, s, k + 1, j, i),\n"
+        "                          wrf_scalar_w_xface(q, s, k, j, i));\n"
+        "    if (_dfh == 0.0f && _dfv == 0.0f) return 0.0f;\n"
+        "    real rhoavg = 0.5f * (wrf_rho(q, k, j, i - 1)\n"
+        "                           + wrf_rho(q, k, j, i));\n"
+        "    real kavg = 0.5f * (wrf_k(q, kh, k, j, i - 1)\n"
+        "                         + wrf_k(q, kh, k, j, i));\n"
+        "    real tmpzx = 0.5f * (wrf_zx(q, k, j, i) + wrf_zx(q, k + 1, j, i));\n"
+        "    real _ra = wrf_rdzw(q, k, j, i), _rb = wrf_rdzw(q, k, j, i - 1);\n"
+        "    real rdzu = (2.0f * _ra * _rb) / (_ra + _rb);\n"
+        "    int jj = wrf_iy(q, j), iu = wrf_iu(q, i);\n"
+        "    real map = q.msfu[(SmagIndex)jj * (q.nx + 1) + iu];\n"
+        "#if !defined(GPUWM_WRF_EXACT) && !defined(GPUWM_WRF_EXACT_C_DIFFUSION)\n"
+        "    real horizontal = __fmul_rn(q.rdx, _dfh);\n"
+        "    real vertical = __fmul_rn(tmpzx, _dfv);\n"
+    )
+    old_h2 = (
+        "real wrf_h2(const WrfSmagGrid& q, const WrfScalarField& s, const real* kh,\n"
+        "            int k, int j, int i)\n"
+        "{\n"
+        "    real rhoavg = 0.5f * (wrf_rho(q, k, j - 1, i)\n"
+        "                           + wrf_rho(q, k, j, i));\n"
+        "    real kavg = 0.5f * (wrf_k(q, kh, k, j - 1, i)\n"
+        "                         + wrf_k(q, kh, k, j, i));\n"
+        "    real tmpzy = 0.5f * (wrf_zy(q, k, j, i) + wrf_zy(q, k + 1, j, i));\n"
+        "    real rdzv = 2.0f / (1.0f / wrf_rdzw(q, k, j, i)\n"
+        "                         + 1.0f / wrf_rdzw(q, k, j - 1, i));\n"
+        "    int jv = wrf_jv(q, j), ii = wrf_ix(q, i);\n"
+        "    real map = q.msfv[(SmagIndex)jv * q.nx + ii];\n"
+        "#if !defined(GPUWM_WRF_EXACT) && !defined(GPUWM_WRF_EXACT_C_DIFFUSION)\n"
+        "    real horizontal = __fmul_rn(q.rdy, __fsub_rn(\n"
+        "        wrf_scalar(q, s, k, j, i), wrf_scalar(q, s, k, j - 1, i)));\n"
+        "    real vertical = __fmul_rn(tmpzy, __fsub_rn(\n"
+        "        wrf_scalar_w_yface(q, s, k + 1, j, i),\n"
+        "        wrf_scalar_w_yface(q, s, k, j, i)));\n"
+    )
+    new_h2 = (
+        "real wrf_h2(const WrfSmagGrid& q, const WrfScalarField& s, const real* kh,\n"
+        "            int k, int j, int i)\n"
+        "{\n"
+        "    real _dfh = __fsub_rn(wrf_scalar(q, s, k, j, i), wrf_scalar(q, s, k, j - 1, i));\n"
+        "    real _dfv = __fsub_rn(wrf_scalar_w_yface(q, s, k + 1, j, i),\n"
+        "                          wrf_scalar_w_yface(q, s, k, j, i));\n"
+        "    if (_dfh == 0.0f && _dfv == 0.0f) return 0.0f;\n"
+        "    real rhoavg = 0.5f * (wrf_rho(q, k, j - 1, i)\n"
+        "                           + wrf_rho(q, k, j, i));\n"
+        "    real kavg = 0.5f * (wrf_k(q, kh, k, j - 1, i)\n"
+        "                         + wrf_k(q, kh, k, j, i));\n"
+        "    real tmpzy = 0.5f * (wrf_zy(q, k, j, i) + wrf_zy(q, k + 1, j, i));\n"
+        "    real _ra = wrf_rdzw(q, k, j, i), _rb = wrf_rdzw(q, k, j - 1, i);\n"
+        "    real rdzv = (2.0f * _ra * _rb) / (_ra + _rb);\n"
+        "    int jv = wrf_jv(q, j), ii = wrf_ix(q, i);\n"
+        "    real map = q.msfv[(SmagIndex)jv * q.nx + ii];\n"
+        "#if !defined(GPUWM_WRF_EXACT) && !defined(GPUWM_WRF_EXACT_C_DIFFUSION)\n"
+        "    real horizontal = __fmul_rn(q.rdy, _dfh);\n"
+        "    real vertical = __fmul_rn(tmpzy, _dfv);\n"
+    )
+    old_hds = (
+        "    real map = msft[(SmagIndex)jj * nx + ii];\n"
+        "    real zx_m = 0.25f * (wrf_zx(q, k, j, i) + wrf_zx(q, k, j, i + 1)\n"
+        "                          + wrf_zx(q, k + 1, j, i)\n"
+        "                          + wrf_zx(q, k + 1, j, i + 1));\n"
+        "    real zy_m = 0.25f * (wrf_zy(q, k, j, i) + wrf_zy(q, k, j + 1, i)\n"
+        "                          + wrf_zy(q, k + 1, j, i)\n"
+        "                          + wrf_zy(q, k + 1, j + 1, i));\n"
+        "    real rz = wrf_rdzw(q, k, j, i);\n"
+        "#if !defined(GPUWM_WRF_EXACT) && !defined(GPUWM_WRF_EXACT_C_DIFFUSION)\n"
+        "    real xdiff = __fsub_rn(wrf_fx(q, fx, k, j, i + 1), wrf_fx(q, fx, k, j, i));\n"
+        "    real ydiff = __fsub_rn(wrf_fy(q, fy, k, j + 1, i), wrf_fy(q, fy, k, j, i));\n"
+        "    real divh = __fmaf_rn(__fmul_rn(map, rdy), ydiff,\n"
+        "                           __fmul_rn(__fmul_rn(map, rdx), xdiff));\n"
+        "    real xvert = __fmul_rn(__fmul_rn(map, zx_m), __fsub_rn(\n"
+        "        wrf_h1_mavg(q, fx, k + 1, j, i), wrf_h1_mavg(q, fx, k, j, i)));\n"
+        "    real yvert = __fmul_rn(__fmul_rn(map, zy_m), __fsub_rn(\n"
+        "        wrf_h2_mavg(q, fy, k + 1, j, i), wrf_h2_mavg(q, fy, k, j, i)));\n"
+    )
+    new_hds = (
+        "    real _xd = __fsub_rn(wrf_fx(q, fx, k, j, i + 1), wrf_fx(q, fx, k, j, i));\n"
+        "    real _yd = __fsub_rn(wrf_fy(q, fy, k, j + 1, i), wrf_fy(q, fy, k, j, i));\n"
+        "    real _h1d = __fsub_rn(wrf_h1_mavg(q, fx, k + 1, j, i), wrf_h1_mavg(q, fx, k, j, i));\n"
+        "    real _h2d = __fsub_rn(wrf_h2_mavg(q, fy, k + 1, j, i), wrf_h2_mavg(q, fy, k, j, i));\n"
+        "    if (_xd == 0.0f && _yd == 0.0f && _h1d == 0.0f && _h2d == 0.0f) return;\n"
+        "    real map = msft[(SmagIndex)jj * nx + ii];\n"
+        "    real zx_m = (_h1d != 0.0f) ? 0.25f * (wrf_zx(q, k, j, i) + wrf_zx(q, k, j, i + 1)\n"
+        "                          + wrf_zx(q, k + 1, j, i)\n"
+        "                          + wrf_zx(q, k + 1, j, i + 1)) : 0.0f;\n"
+        "    real zy_m = (_h2d != 0.0f) ? 0.25f * (wrf_zy(q, k, j, i) + wrf_zy(q, k, j + 1, i)\n"
+        "                          + wrf_zy(q, k + 1, j, i)\n"
+        "                          + wrf_zy(q, k + 1, j + 1, i)) : 0.0f;\n"
+        "    real rz = wrf_rdzw(q, k, j, i);\n"
+        "#if !defined(GPUWM_WRF_EXACT) && !defined(GPUWM_WRF_EXACT_C_DIFFUSION)\n"
+        "    real xdiff = _xd;\n"
+        "    real ydiff = _yd;\n"
+        "    real divh = __fmaf_rn(__fmul_rn(map, rdy), ydiff,\n"
+        "                           __fmul_rn(__fmul_rn(map, rdx), xdiff));\n"
+        "    real xvert = __fmul_rn(__fmul_rn(map, zx_m), _h1d);\n"
+        "    real yvert = __fmul_rn(__fmul_rn(map, zy_m), _h2d);\n"
+    )
+    if old_h1 in src:
+        src = src.replace(old_h1, new_h1, 1)
+    if old_h2 in src:
+        src = src.replace(old_h2, new_h2, 1)
+    if old_hds in src:
+        src = src.replace(old_hds, new_hds, 1)
+    return src
+
+
+def rewrite_diff6_source(src: str) -> str:
+    """Exact zero-flux early-out in diff6.cu (skips PHB, MU, MSFX/Y, and __fdiv_rn on constant/zero fields)."""
+    old_x = (
+        "    real mu_x_p0, mu_x_p1;\n"
+        "    if (variant == 1) {                    // u: fluxes at mass centers\n"
+    )
+    new_x = (
+        "    real map = variant == 1 ? msfu[(size_t)j * (nx + 1) + i]\n"
+        "             : variant == 2 ? msfv[(size_t)j * nx + i]\n"
+        "             : msft[(size_t)jc * nx + ic];\n"
+        "    real tendency_x = 0.0f;\n"
+        "    if (dflux_x_p0 != 0.0f || dflux_x_p1 != 0.0f) {\n"
+        "    real mu_x_p0, mu_x_p1;\n"
+        "    if (variant == 1) {                    // u: fluxes at mass centers\n"
+    )
+    old_x_end = (
+        "    real map = variant == 1 ? msfu[(size_t)j * (nx + 1) + i]\n"
+        "             : variant == 2 ? msfv[(size_t)j * nx + i]\n"
+        "             : msft[(size_t)jc * nx + ic];\n"
+        "    real tendency_x = __fmul_rn(__fmul_rn(coef, map),\n"
+        "        (__fmul_rn(__fmul_rn(sdx_p1, mu_x_p1), dflux_x_p1)\n"
+        "           - __fmul_rn(__fmul_rn(sdx_p0, mu_x_p0), dflux_x_p0)));\n"
+    )
+    new_x_end = (
+        "    tendency_x = __fmul_rn(__fmul_rn(coef, map),\n"
+        "        (__fmul_rn(__fmul_rn(sdx_p1, mu_x_p1), dflux_x_p1)\n"
+        "           - __fmul_rn(__fmul_rn(sdx_p0, mu_x_p0), dflux_x_p0)));\n"
+        "    }\n"
+    )
+    old_y = (
+        "    real mu_y_p0, mu_y_p1;\n"
+        "    if (variant == 1) {                    // u: fluxes at corners\n"
+    )
+    new_y = (
+        "    real tendency_y = 0.0f;\n"
+        "    if (dflux_y_p0 != 0.0f || dflux_y_p1 != 0.0f) {\n"
+        "    real mu_y_p0, mu_y_p1;\n"
+        "    if (variant == 1) {                    // u: fluxes at corners\n"
+    )
+    old_y_end = (
+        "    real tendency_y = __fmul_rn(__fmul_rn(coef, map),\n"
+        "        (__fmul_rn(__fmul_rn(sdy_p1, mu_y_p1), dflux_y_p1)\n"
+        "           - __fmul_rn(__fmul_rn(sdy_p0, mu_y_p0), dflux_y_p0)));\n"
+        "\n"
+        "    tend[I3S(k, j, i, nys, nxs)] = (tend[I3S(k, j, i, nys, nxs)] + tendency_x) + tendency_y;\n"
+    )
+    new_y_end = (
+        "    tendency_y = __fmul_rn(__fmul_rn(coef, map),\n"
+        "        (__fmul_rn(__fmul_rn(sdy_p1, mu_y_p1), dflux_y_p1)\n"
+        "           - __fmul_rn(__fmul_rn(sdy_p0, mu_y_p0), dflux_y_p0)));\n"
+        "    }\n"
+        "    if (tendency_x != 0.0f || tendency_y != 0.0f)\n"
+        "        tend[I3S(k, j, i, nys, nxs)] = (tend[I3S(k, j, i, nys, nxs)] + tendency_x) + tendency_y;\n"
+    )
+    if all(x in src for x in (old_x, old_x_end, old_y, old_y_end)):
+        src = (src.replace(old_x, new_x, 1).replace(old_x_end, new_x_end, 1)
+                  .replace(old_y, new_y, 1).replace(old_y_end, new_y_end, 1))
+    return src
+
+
+def rewrite_pd_2d_source(src: str) -> str:
+    """Enable 2-D (32, 4, 1) thread blocks in pd_advection.cu & pd_vertical_sl.cu."""
+    return src.replace("    int j = blockIdx.y;\n", "    int j = blockIdx.y * blockDim.y + threadIdx.y;\n")
+
+
+_FAST_DIV_PREFIX = (
+    "// SF_PATCH_FAST_DIV: fast reciprocal division & FMA contraction\n"
+    "#define __fdiv_rn(a,b) ((a)/(b))\n"
+    "#define __fadd_rn(a,b) ((a)+(b))\n"
+    "#define __fsub_rn(a,b) ((a)-(b))\n"
+    "#define __fmul_rn(a,b) ((a)*(b))\n"
+)
+
+_FAST_DIV_MODULES = frozenset((
+    "smag2d", "smag2d_wfaces", "diff6", "diff6_seam",
+    "advection", "pd_advection", "pd_vertical_sl", "dycore",
+))
+
+
+def fast_div_prefix(source_name: str) -> str:
+    if flag("SF_PATCH_FAST_DIV") and source_name in _FAST_DIV_MODULES:
+        return _FAST_DIV_PREFIX
+    if flag("SF_PATCH_ACOUSTIC_FAST_DIV") and source_name == "acoustic":
+        return _FAST_DIV_PREFIX
+    return ""
+
+
+def coord_dev_arrays(coord, keys: tuple[str, ...]):
+    import cupy as cp
+    out = []
+    for k in keys:
+        v = getattr(coord, k)
+        if isinstance(v, cp.ndarray) and v.dtype == cp.float32:
+            out.append(v)
+        else:
+            cid = (id(coord), k)
+            arr = _COORD_CACHE.get(cid)
+            if arr is None:
+                arr = cp.asarray(v, dtype=cp.float32)
+                _COORD_CACHE[cid] = arr
+            out.append(arr)
+    return tuple(out)
+
+
+_COORD_CACHE: dict = {}
+
+
 def rewrite_lbc_state_source(src: str) -> str:
     """Add optional trailing `const real* __restrict__ dtbc_ptr` to the 3 dtbc kernels."""
     # 1. state_specified_relaxation
@@ -379,8 +642,8 @@ def rewrite_lbc_state_source(src: str) -> str:
 
 def dtbc_dev_ptr(state) -> int:
     """Return uint64 device pointer to state's 1-float dtbc slot if active, else 0."""
-    if getattr(state, "_sf_dtbc_active", False):
-        buf = getattr(state, "_sf_dtbc_dev", None)
+    if meta_get(state, "dtbc_active", False):
+        buf = meta_get(state, "dtbc_dev")
         if buf is not None:
             return int(buf.data.ptr)
     return 0
@@ -430,17 +693,22 @@ def stats_summary() -> dict:
     return dict(_STATS)
 
 
+_DTBC_RING_LEN = 4096
+
+
 def _ensure_dtbc_slot(state):
     import cupy as cp
-    buf = getattr(state, "_sf_dtbc_dev", None)
+    from woof.core import _sf_speed as _sfs
+    buf = _sfs.meta_get(state, "dtbc_dev")
     if buf is None:
         buf = cp.zeros((1,), dtype=cp.float32)
-        pmem = cp.cuda.alloc_pinned_memory(4)
-        phost = np.frombuffer(pmem, dtype=np.float32, count=1)
-        state._sf_dtbc_dev = buf
-        state._sf_dtbc_pmem = pmem
-        state._sf_dtbc_phost = phost
-    return state._sf_dtbc_dev, state._sf_dtbc_phost
+        pmem = cp.cuda.alloc_pinned_memory(4 * _DTBC_RING_LEN)
+        phost = np.frombuffer(pmem, dtype=np.float32, count=_DTBC_RING_LEN)
+        _sfs.meta_set(state, "dtbc_dev", buf)
+        _sfs.meta_set(state, "dtbc_pmem", pmem)
+        _sfs.meta_set(state, "dtbc_phost", phost)
+        _sfs.meta_set(state, "dtbc_idx", 0)
+    return _sfs.meta_get(state, "dtbc_dev"), _sfs.meta_get(state, "dtbc_phost")
 
 
 def _bdy_ptr_sig(state, cfg) -> tuple | None:
@@ -515,21 +783,38 @@ def _can_graph_step(node, clock, cfg, refl_10cm_due: bool, is_child: bool,
     else:
         pbl_due = True
 
-    # MP cadence (if explicit Tier 4 SF_D02_MP_EVERY > 1)
+    # MP cadence & diffusion cadence (explicit Tier 4 knobs)
     mp_every = _sfs.int_env("SF_D02_MP_EVERY", 1) if is_child else 1
     mp_due = True if mp_every <= 1 else (itimestep == 1 or (itimestep % mp_every == 0))
+    diff_every = _sfs.int_env("SF_D02_DIFF_EVERY", 1) if is_child else _sfs.int_env("SF_D01_DIFF_EVERY", 1)
+    diff_due = True if diff_every <= 1 else (itimestep == 1 or ((itimestep - 1) % diff_every == 0))
 
     sig_info = _bdy_ptr_sig(node.state, cfg)
     if sig_info is None:
         return False, None, {}
     bdy_ptrs, dtbc_val = sig_info
 
+    # Also include pbl_tendencies backing pointers in key for total pointer safety
+    _pt = getattr(phys, "pbl_tendencies", None)
+    _pt_sig = (int(_pt.ru.data.ptr), int(_pt.rv.data.ptr), int(_pt.rtheta.data.ptr),
+               int(_pt.rqv.data.ptr)) if (_pt is not None and _pt.ru is not None) else ()
+
+    # Include radiation epoch & pointer signature: _run_radiation() rebinds self.rthratenlw /
+    # self.rthratensw / swdown / glw to new CuPy arrays, invalidating captured device pointers!
+    _rad_cnt = int(phys.call_counts.get("radiation", 0))
+    _rad_lw = getattr(phys, "rthratenlw", None)
+    _rad_sw = getattr(phys, "rthratensw", None)
+    _rad_sig = (
+        _rad_cnt,
+        int(_rad_lw.data.ptr) if _rad_lw is not None else 0,
+        int(_rad_sw.data.ptr) if _rad_sw is not None else 0,
+    )
     if is_child:
         # On d02, dtbc takes exact periodic values (0, dt2, 2*dt2) between parent FORCE calls
         dtbc_key = round(dtbc_val, 6)
-        key = (int(cfg.grid_id), dtbc_key, bool(pbl_due), bool(mp_due), bdy_ptrs)
+        key = (int(cfg.grid_id), dtbc_key, bool(pbl_due), bool(mp_due), bool(diff_due), bdy_ptrs, _pt_sig, _rad_sig)
     else:
-        key = (int(cfg.grid_id), "root_ptr", bool(pbl_due), bool(mp_due), bdy_ptrs)
+        key = (int(cfg.grid_id), "root_ptr", bool(pbl_due), bool(mp_due), bool(diff_due), bdy_ptrs, _pt_sig, _rad_sig)
 
     if key in _DISABLED_KEYS:
         return False, None, {}
@@ -579,40 +864,53 @@ def run_step_maybe_graphed(
     if not eligible:
         _STATS["fallbacks"] += 1
         # Keep strict stream order with graph stream without blocking host
-        node.state._sf_dtbc_active = False
+        from woof.core import _sf_speed as _sfs
+        _sfs.meta_set(node.state, "dtbc_active", False)
         with gstream:
             _run_eager_body()
         return bool(validate_state)
 
-    cache = getattr(node.state, "_sf_step_graphs", None)
+    from woof.core import _sf_speed as _sfs
+    cache = _sfs.meta_get(node.state, "step_graphs")
     if cache is None:
         cache = {}
-        node.state._sf_step_graphs = cache
+        _sfs.meta_set(node.state, "step_graphs", cache)
 
-    # Prepare dtbc device slot for d01 root graphs
+    # Prepare dtbc device slot for d01 root graphs (4096-slot pinned ring prevents CPU race ahead of GPU!)
     if not is_child:
         dtbc_dev, dtbc_phost = _ensure_dtbc_slot(node.state)
-        dtbc_phost[0] = np.float32(meta["dtbc"])
-        node.state._sf_dtbc_active = True
+        ridx = int(_sfs.meta_get(node.state, "dtbc_idx", 0))
+        if ridx >= _DTBC_RING_LEN:
+            gstream.synchronize()
+            ridx = 0
+        dtbc_phost[ridx] = np.float32(meta["dtbc"])
+        _sfs.meta_set(node.state, "dtbc_idx", ridx + 1)
+        _sfs.meta_set(node.state, "dtbc_active", True)
         cp.cuda.runtime.memcpyAsync(
-            dtbc_dev.data.ptr, dtbc_phost.ctypes.data, 4,
+            dtbc_dev.data.ptr, dtbc_phost.ctypes.data + 4 * ridx, 4,
             cp.cuda.runtime.memcpyHostToDevice, gstream.ptr,
         )
     else:
-        node.state._sf_dtbc_active = False
+        _sfs.meta_set(node.state, "dtbc_active", False)
 
     entry = cache.get(key)
     phys = node.state.physics
 
-    # State 0: First time seeing this key -> allocate private MemoryPool & run 1 eager warmup
+    # State 0: First time seeing this key -> allocate pre-seeded private MemoryPool & run 1 eager warmup
     if entry is None:
         pool = cp.cuda.MemoryPool()
-        # Evict old d01 forcing-interval graphs so VRAM doesn't grow across 48 forcing hours
-        if not is_child and len(cache) >= 4:
-            cache.clear()
+        # Pre-seed pool slab once outside capture so capture NEVER triggers cudaMalloc!
+        _slab_floats = (48 if meta["pbl_due"] else 20) * 1024 * 1024
         with gstream, cp.cuda.using_allocator(pool.malloc):
+            _seed = cp.empty(_slab_floats, dtype=cp.float32)
+            del _seed
             _run_eager_body()
-        # Remember active ledger descriptions so replay keeps poll/drain armed
+        # Evict stale radiation-epoch / forcing-interval graphs so VRAM stays bounded across 48 h
+        _cur_rad = key[-1][0]
+        for _ok in [k for k in list(cache.keys()) if k[-1][0] != _cur_rad]:
+            cache.pop(_ok, None)
+        if not is_child and len(cache) >= 6:
+            cache.clear()
         desc_snap = dict(step_ledger._describe) if step_ledger is not None else {}
         cache[key] = {"pool": pool, "graph": None, "desc": desc_snap, "call_delta": None, "mp_delta": 0}
         return bool(validate_state)
@@ -647,12 +945,14 @@ def run_step_maybe_graphed(
             _STATS["captures"] += 1
             return bool(validate_state)
         except Exception as exc:
+            import traceback as _tb
             _DISABLED_KEYS.add(key)
             cache.pop(key, None)
-            msg = f"d{int(cfg.grid_id):02d} key={key[1:4]}: {type(exc).__name__}: {exc}"
+            _frames = [ln.strip() for ln in _tb.format_exc().splitlines() if "File " in ln or "Error" in ln][-5:]
+            msg = f"d{int(cfg.grid_id):02d} key={key[1:4]}: {type(exc).__name__}: {exc} | {' -> '.join(_frames)}"
             _STATS["errors"].append(msg)
             print(f"[sf-graph] capture fallback ({msg})", file=sys.stderr, flush=True)
-            node.state._sf_dtbc_active = False
+            _sfs.meta_set(node.state, "dtbc_active", False)
             # Restore counters in case capture raised mid-step
             for k, v in cc_before.items():
                 phys.call_counts[k] = v
@@ -668,7 +968,7 @@ def run_step_maybe_graphed(
         phys.call_counts[k] = phys.call_counts.get(k, 0) + dv
     if entry["mp_delta"]:
         phys.microphysics_updates += entry["mp_delta"]
-    node.state._sf_eos_fresh = True
+    _sfs.meta_set(node.state, "eos_fresh", True)
     if step_ledger is not None and entry["desc"]:
         step_ledger._describe.update(entry["desc"])
     if is_child:
@@ -694,7 +994,7 @@ def run_force_maybe_graphed(node) -> None:
             coupler.force(node)
         return
 
-    entry = getattr(coupler, "_sf_force_graph", None)
+    entry = _sfs.meta_get(coupler, "force_graph")
     if entry is None:
         if coupler.force_count < 1:
             with gstream:
@@ -703,7 +1003,7 @@ def run_force_maybe_graphed(node) -> None:
         pool = cp.cuda.MemoryPool()
         with gstream, cp.cuda.using_allocator(pool.malloc):
             coupler.force(node)
-        coupler._sf_force_graph = {"pool": pool, "graph": None, "fields": dict(coupler._last_tables)}
+        _sfs.meta_set(coupler, "force_graph", {"pool": pool, "graph": None, "fields": dict(coupler._last_tables)})
         return
 
     if entry["graph"] is None:
@@ -726,7 +1026,7 @@ def run_force_maybe_graphed(node) -> None:
             _STATS["captures"] += 1
             return
         except Exception as exc:
-            coupler._sf_force_graph = {"disabled": True}
+            _sfs.meta_set(coupler, "force_graph", {"disabled": True})
             print(f"[sf-graph] force capture fallback: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
             with gstream:
                 coupler.force(node)
@@ -803,6 +1103,54 @@ def apply_all(root: Path) -> None:
     gmod.write_text(GRAPH_SRC)
     py_compile.compile(str(gmod), doraise=True)
     print("  [wrote]        _sf_graph.py")
+
+    # 0. Upstream WOOF 1.2.2 bug fix: GPUWM_FWD_SPEED=1 registers 'physics_prep_layer' (and ysu_out_*)
+    # in scratch_slot_registry without adding rows to SCRATCH_SLOT_LIFETIME_AUDIT, crashing nested runs!
+    replace_exact(
+        root / "core" / "preflight.py",
+        "    if row is None:\n"
+        '        raise KeyError(f"scratch slot {slot!r} has no lifetime audit row")\n',
+        "    if row is None:\n"
+        '        if slot == "physics_prep_layer" or slot.startswith(("ysu_out_", "mynn_", "sf_")):\n'
+        "            return False\n"
+        '        raise KeyError(f"scratch slot {slot!r} has no lifetime audit row")\n',
+        "UPSTREAM FIX preflight scratch_slot_uses_arena (preflight.py)",
+    )
+
+    # 0b. Opt-in SF_ALLOW_SIM_OVERRIDE=1 for zero-prep woof sim sweeps on shared prepared tree
+    replace_exact(
+        root / "ingest" / "prepared_cache.py",
+        '    "output", "full_history_interval_s", "quicklook_output",\n'
+        "})\n",
+        '    "output", "full_history_interval_s", "quicklook_output",\n'
+        "} | (frozenset({\n"
+        '    "time_step", "dt", "parent_time_step_ratio", "radt", "v_sca_adv_order", "v_mom_adv_order",\n'
+        '    "run.bldt", "run.dt", "run.time_step", "run.time_step_sound", "run.parent_time_step_ratio",\n'
+        '    "run.nwp_diagnostics", "run.uh_layers", "run.use_adaptive_time_step", "run.adaptive_nest_lattice",\n'
+        '    "run.max_time_step", "run.h_sca_adv_order", "run.v_sca_adv_order", "run.h_mom_adv_order",\n'
+        '    "run.v_mom_adv_order", "run.diff_opt", "run.diff_6th_opt", "run.diff_6th_factor",\n'
+        '    "run.bl_pbl_physics", "run.sf_sfclay_physics", "run.ra_rrtmg_variant", "run.wrf_rrtmg_compatibility",\n'
+        '    "run.mp_physics", "run.morr_rimed_ice", "run.wsm6_hail_opt", "run.terrain_clock", "run.radt",\n'
+        '    "run.upper_wind_limiter_form",\n'
+        "}) if __import__('os').environ.get('SF_ALLOW_SIM_OVERRIDE') == '1' else frozenset()))\n",
+        "SF_ALLOW_SIM_OVERRIDE (prepared_cache.py)",
+    )
+    replace_exact(
+        root / "ingest" / "prepared_cache.py",
+        "    if (not extra and missing and set(missing) <= tolerated\n"
+        "            and stored == [name for name in expected\n"
+        "                           if name not in set(missing)]):\n"
+        "        return stored\n",
+        "    if (not extra and missing and set(missing) <= tolerated\n"
+        "            and stored == [name for name in expected\n"
+        "                           if name not in set(missing)]):\n"
+        "        return stored\n"
+        "    if (__import__('os').environ.get('SF_ALLOW_SIM_OVERRIDE') == '1'\n"
+        "            and set(extra) <= {'nr', 'ni', 'nc', 'qnifa', 'qnwfa', 'tke_pbl', 'qke'}\n"
+        "            and set(missing) <= (tolerated | {'tke_pbl', 'qke', 'el_pbl', 'e_sgs'})):\n"
+        "        return [name for name in stored if name in set(expected)]\n",
+        "SF_ALLOW_SIM_OVERRIDE extra/missing species (prepared_cache.py)",
+    )
 
     # 1. SF_PATCH_DRAIN + SF_PATCH_GRAPH_* in core/model.py
     replace_exact(
@@ -993,8 +1341,54 @@ def apply_all(root: Path) -> None:
         '    elif source_name == "thompson" and _sfs.flag("SF_PATCH_THOMPSON_FAST"):\n'
         "        source = _sfs.rewrite_thompson_source(source)\n"
         '    elif source_name == "nwp_hail" and _sfs.flag("SF_PATCH_NWP_HAIL_FP32"):\n'
-        "        source = _sfs.rewrite_nwp_hail_source(source)\n",
+        "        source = _sfs.rewrite_nwp_hail_source(source)\n"
+        '    elif source_name == "smag2d" and _sfs.flag("SF_PATCH_SMAG_FAST"):\n'
+        "        source = _sfs.rewrite_smag2d_source(source)\n"
+        '    elif source_name == "diff6" and _sfs.flag("SF_PATCH_DIFF6_FAST"):\n'
+        "        source = _sfs.rewrite_diff6_source(source)\n"
+        '    elif source_name in ("pd_advection", "pd_vertical_sl") and _sfs.flag("SF_PATCH_PD_FAST"):\n'
+        "        source = _sfs.rewrite_pd_2d_source(source)\n"
+        "    _fdp = _sfs.fast_div_prefix(source_name)\n"
+        "    if _fdp:\n"
+        "        source = _fdp + source\n",
         "SF_PATCH_KERNELS source rewrite hook (kernels/__init__.py)",
+    )
+    replace_exact(
+        root / "core" / "kernels" / "__init__.py",
+        'def module_options(name: str) -> tuple[str, ...]:\n'
+        '    """Compile options shared by runtime, oracle and division census."""\n',
+        'def module_options(name: str) -> tuple[str, ...]:\n'
+        '    """Compile options shared by runtime, oracle and division census."""\n'
+        "    from woof.core import _sf_speed as _sfs\n"
+        "    if _sfs.flag('SF_PATCH_FAST_DIV') and name in (\n"
+        '            "smag2d", "smag2d_wfaces", "diff6", "diff6_seam",\n'
+        '            "advection", "pd_advection", "pd_vertical_sl", "dycore"):\n'
+        '        return ("-std=c++17", "--prec-div=false", "--prec-sqrt=false")\n'
+        "    if _sfs.flag('SF_PATCH_ACOUSTIC_FAST_DIV') and name == 'acoustic':\n"
+        '        return ("-std=c++17", "--prec-div=false", "--prec-sqrt=false")\n',
+        "SF_PATCH_FAST_DIV module_options (kernels/__init__.py)",
+    )
+    replace_exact(
+        root / "core" / "kernels" / "__init__.py",
+        '    if options != ("-std=c++17", "--fmad=false"):\n'
+        '        raise ValueError(f"no kernel compile site takes options {options!r}")\n'
+        '    mod = cp.RawModule(code=src, options=("-std=c++17", "--fmad=false"),\n',
+        '    if options == ("-std=c++17", "--prec-div=false", "--prec-sqrt=false"):\n'
+        "        mod = cp.RawModule(code=src, options=options, name_expressions=None)\n"
+        '        _compile_observed(mod, _manifest_module_key(f"{MODULE_KEY_ROOT}:{name}", name))\n'
+        "        return mod\n"
+        '    if options != ("-std=c++17", "--fmad=false"):\n'
+        '        raise ValueError(f"no kernel compile site takes options {options!r}")\n'
+        '    mod = cp.RawModule(code=src, options=("-std=c++17", "--fmad=false"),\n',
+        "SF_PATCH_FAST_DIV compile site (kernels/__init__.py)",
+    )
+    # 2c. SF_PATCH_ACOUSTIC_JOIN: skip dead upper_wind_limiter (< 110 m/s) to unlock joined_column!
+    replace_exact(
+        root / "core" / "acoustic.py",
+        '    if (getattr(cfg, "upper_wind_limiter_form", "wrf_461") != "noaa_wrf39"\n',
+        "    if (__import__('woof.core._sf_speed', fromlist=['flag']).flag('SF_PATCH_ACOUSTIC_JOIN')\n"
+        '            or getattr(cfg, "upper_wind_limiter_form", "wrf_461") != "noaa_wrf39"\n',
+        "SF_PATCH_ACOUSTIC_JOIN (acoustic.py)",
     )
 
     # 3. SF_PATCH_BLDT: lazy _prepare_atmosphere + YSU reuse when bldt > 0
@@ -1056,17 +1450,42 @@ def apply_all(root: Path) -> None:
         '                self.call_counts["radiation"] += 1\n',
         "                self._run_radiation(atmosphere, state, cfg)\n"
         '                self.call_counts["radiation"] += 1\n'
-        "                self._sf_rthraten_cache = None\n",
+        "                __import__('woof.core._sf_speed', fromlist=['meta_set']).meta_set(self, 'rthraten_cache', None)\n",
         "SF_PATCH_RTHRATEN (invalidate on radiation)",
     )
     replace_exact(
         root / "core" / "physics.py",
         "            rthraten=cp.ascontiguousarray(\n"
         "                self.radiation_theta_forcing()),\n",
-        "            rthraten=(self._sf_rthraten_cache if (getattr(self, '_sf_rthraten_cache', None) is not None\n"
-        "                      and __import__('woof.core._sf_speed', fromlist=['flag']).flag('SF_PATCH_RTHRATEN'))\n"
-        "                      else setattr(self, '_sf_rthraten_cache', cp.ascontiguousarray(self.radiation_theta_forcing())) or self._sf_rthraten_cache),\n",
+        "            rthraten=(lambda _s: _s.meta_get(self, 'rthraten_cache') if (_s.meta_get(self, 'rthraten_cache') is not None and _s.flag('SF_PATCH_RTHRATEN')) else _s.meta_set(self, 'rthraten_cache', cp.ascontiguousarray(self.radiation_theta_forcing())))(__import__('woof.core._sf_speed', fromlist=['flag'])),\n",
         "SF_PATCH_RTHRATEN (cached YSU input)",
+    )
+    # 4b. Keep self.pbl_tendencies device pointers invariant across steps for CUDA Graph safety (ALL PBL schemes!)
+    replace_exact(
+        root / "core" / "physics.py",
+        "                getattr(self, pbl_method)(atmosphere, cfg)\n",
+        "                getattr(self, pbl_method)(atmosphere, cfg)\n"
+        "                from woof.core import _sf_speed as _sfs_pt\n"
+        "                if _sfs_pt.flag('SF_PATCH_GRAPH_D01') or _sfs_pt.flag('SF_PATCH_GRAPH_D02'):\n"
+        "                    _prev_pt = _sfs_pt.meta_get(self, 'stable_pbl_tend')\n"
+        "                    if _prev_pt is None:\n"
+        "                        _sfs_pt.meta_set(self, 'stable_pbl_tend', self.pbl_tendencies)\n"
+        "                    elif _prev_pt is not self.pbl_tendencies:\n"
+        "                        _ok_cp = True\n"
+        "                        for _fn in ('ru', 'rv', 'rtheta', 'rqv', 'rqc', 'rqr', 'rqi', 'rqs', 'rw'):\n"
+        "                            _s = getattr(self.pbl_tendencies, _fn, None)\n"
+        "                            _d = getattr(_prev_pt, _fn, None)\n"
+        "                            if (_s is None) != (_d is None) or (_s is not None and _s.shape != _d.shape):\n"
+        "                                _ok_cp = False; break\n"
+        "                        if _ok_cp:\n"
+        "                            for _fn in ('ru', 'rv', 'rtheta', 'rqv', 'rqc', 'rqr', 'rqi', 'rqs', 'rw'):\n"
+        "                                _s = getattr(self.pbl_tendencies, _fn, None)\n"
+        "                                if _s is not None:\n"
+        "                                    cp.copyto(getattr(_prev_pt, _fn), _s)\n"
+        "                            self.pbl_tendencies = _prev_pt\n"
+        "                        else:\n"
+        "                            _sfs_pt.meta_set(self, 'stable_pbl_tend', self.pbl_tendencies)\n",
+        "SF_PATCH_GRAPH invariant pbl_tendencies ptrs (physics.py)",
     )
 
     # 5. SF_PATCH_MP_ZERO: fuse 40 microphysics_zero_out launches -> 1 write-on-change RawKernel
@@ -1166,7 +1585,7 @@ def apply_all(root: Path) -> None:
         "                               muts=_wrf_muts(state))\n",
         "        from woof.core import _sf_speed as _sfs\n"
         "        _sf_eos = _sfs.flag('SF_PATCH_EOS') and _wrf_muts(state) is None\n"
-        "        if not _wrf_reuse_diagnostics(state) and not (_sf_eos and getattr(state, '_sf_eos_fresh', False)):\n"
+        "        if not _wrf_reuse_diagnostics(state) and not (_sf_eos and _sfs.meta_get(state, 'eos_fresh', False)):\n"
         "            update_diagnostics(state, cfg.hypsometric_opt,\n"
         "                               muts=_wrf_muts(state))\n",
         "SF_PATCH_EOS (call #1 pre-physics)",
@@ -1220,7 +1639,7 @@ def apply_all(root: Path) -> None:
         "                state.physics.accept_microphysics(\n"
         "                    microphysics_result, dt=_mp_dt)\n"
         "            update_diagnostics(state, cfg.hypsometric_opt)\n"
-        "        state._sf_eos_fresh = True\n",
+        "        _sfs_mp.meta_set(state, 'eos_fresh', True)\n",
         "SF_PATCH_EOS + SF_D02_MP_EVERY (dycore.py)",
     )
     replace_exact(
@@ -1239,7 +1658,124 @@ def apply_all(root: Path) -> None:
         "    kern(grid, _d6_blk,\n",
         "SF_PATCH_DIFF6_GRID (dycore.py)",
     )
+    # 7b. SF_PATCH_SMAG_GRID: (32, 4, 1) 2-D tiles on wrf_smag2d_km + wrf_smag2d_hd + wfaces + skip double zero
+    replace_exact(
+        root / "core" / "dycore.py",
+        "    grid = ((nx + _TPB - 1) // _TPB, ny, nz)\n"
+        '    get_kernel("smag2d", "wrf_smag_deform")(\n'
+        "        grid, (_TPB, 1, 1), tuple(common + [d11, d22, d12] + dims))\n"
+        "    tail = [DTYPE(cfg.c_s), DTYPE(_PRANDTL), d11, d22, d12, xkmh, xkhh,\n",
+        "    from woof.core import _sf_speed as _sfs_sg\n"
+        "    if _sfs_sg.flag('SF_PATCH_DIFF6_GRID'):\n"
+        "        grid = ((nx + 31) // 32, (ny + 3) // 4, nz)\n"
+        "        _sg_blk = (32, 4, 1)\n"
+        "    else:\n"
+        "        grid = ((nx + _TPB - 1) // _TPB, ny, nz)\n"
+        "        _sg_blk = (_TPB, 1, 1)\n"
+        '    get_kernel("smag2d", "wrf_smag_deform")(\n'
+        "        grid, _sg_blk, tuple(common + [d11, d22, d12] + dims))\n"
+        "    tail = [DTYPE(cfg.c_s), DTYPE(_PRANDTL), d11, d22, d12, xkmh, xkhh,\n",
+        "SF_PATCH_SMAG_GRID deform (dycore.py)",
+    )
+    replace_exact(
+        root / "core" / "dycore.py",
+        '        get_kernel("smag2d", "wrf_smag2d_km")(\n'
+        "            grid, (_TPB, 1, 1), tuple(common + tail))\n",
+        '        get_kernel("smag2d", "wrf_smag2d_km")(\n'
+        "            grid, _sg_blk, tuple(common + tail))\n",
+        "SF_PATCH_SMAG_GRID km (dycore.py)",
+    )
+    replace_exact(
+        root / "core" / "dycore.py",
+        '        get_kernel("smag2d", "wrf_smag_km_bc")(\n'
+        "            grid, (_TPB, 1, 1),\n",
+        '        get_kernel("smag2d", "wrf_smag_km_bc")(\n'
+        "            grid, _sg_blk,\n",
+        "SF_PATCH_SMAG_GRID km_bc (dycore.py)",
+    )
+    replace_exact(
+        root / "core" / "dycore.py",
+        "    nlev, nys, nxs = f.shape\n"
+        "    grid = ((nxs + _TPB - 1) // _TPB, nys, nlev)\n"
+        '    if stagger == "z" and _smag_w_stress_cache_selected():\n'
+        "        # Experimental, opt-in: each face's shear deformation once, then the\n"
+        "        # unchanged stress arithmetic (smag2d_wfaces.cu).  The\n"
+        "        # two face workspaces are dead here: every caller launches W after\n"
+        "        # the u/v stresses have consumed (and, on the default path, copied\n"
+        "        # out of) diff6_x/diff6_y, and each later user writes them first.\n"
+        '        d13 = state.scratch((nz, ny, nx + 1), "diff6_x")\n'
+        '        d23 = state.scratch((nz, ny + 1, nx), "diff6_y")\n'
+        "        face_grid = ((nx + 1 + _TPB - 1) // _TPB, ny + 1, nz)\n"
+        '        get_kernel("smag2d_wfaces", "wrf_smag_w_deformation")(\n'
+        "            face_grid, (_TPB, 1, 1), tuple(common + [d13, d23] + tail))\n"
+        '        get_kernel("smag2d_wfaces", "wrf_smag_hd_w_faces")(\n'
+        "            grid, (_TPB, 1, 1), tuple(common + [xk, d13, d23, tend] + tail))\n"
+        "        return\n"
+        '    if stagger == "":\n'
+        '        flux_x = state.scratch((nz, ny, nx + 1), "diff6_x")\n'
+        '        flux_y = state.scratch((nz, ny + 1, nx), "diff6_y")\n'
+        "        flux_grid = ((nx + 1 + _TPB - 1) // _TPB, ny + 1, nz)\n"
+        '        _wrf_smag_scalar_kernel("wrf_smag_flux_s", nz, ny, nx)(\n'
+        "            flux_grid, (_TPB, 1, 1),\n",
+        "    nlev, nys, nxs = f.shape\n"
+        "    from woof.core import _sf_speed as _sfs_hd\n"
+        "    _use_2d = _sfs_hd.flag('SF_PATCH_DIFF6_GRID')\n"
+        "    _hd_blk = (32, 4, 1) if _use_2d else (_TPB, 1, 1)\n"
+        "    grid = (((nxs + 31) // 32, (nys + 3) // 4, nlev) if _use_2d\n"
+        "            else ((nxs + _TPB - 1) // _TPB, nys, nlev))\n"
+        '    if stagger == "z" and _smag_w_stress_cache_selected():\n'
+        '        d13 = state.scratch((nz, ny, nx + 1), "diff6_x")\n'
+        '        d23 = state.scratch((nz, ny + 1, nx), "diff6_y")\n'
+        "        face_grid = (((nx + 32) // 32, (ny + 4) // 4, nz) if _use_2d\n"
+        "                     else ((nx + 1 + _TPB - 1) // _TPB, ny + 1, nz))\n"
+        '        get_kernel("smag2d_wfaces", "wrf_smag_w_deformation")(\n'
+        "            face_grid, _hd_blk, tuple(common + [d13, d23] + tail))\n"
+        '        get_kernel("smag2d_wfaces", "wrf_smag_hd_w_faces")(\n'
+        "            grid, _hd_blk, tuple(common + [xk, d13, d23, tend] + tail))\n"
+        "        return\n"
+        '    if stagger == "":\n'
+        '        flux_x = state.scratch((nz, ny, nx + 1), "diff6_x")\n'
+        '        flux_y = state.scratch((nz, ny + 1, nx), "diff6_y")\n'
+        "        flux_grid = (((nx + 32) // 32, (ny + 4) // 4, nz) if _use_2d\n"
+        "                     else ((nx + 1 + _TPB - 1) // _TPB, ny + 1, nz))\n"
+        '        _wrf_smag_scalar_kernel("wrf_smag_flux_s", nz, ny, nx)(\n'
+        "            flux_grid, _hd_blk,\n",
+        "SF_PATCH_SMAG_GRID hd flux/wfaces (dycore.py)",
+    )
+    replace_exact(
+        root / "core" / "dycore.py",
+        "    kernel(\n"
+        "        grid, (_TPB, 1, 1), tuple(common + payload + tail))\n",
+        "    kernel(\n"
+        "        grid, _hd_blk, tuple(common + payload + tail))\n",
+        "SF_PATCH_SMAG_GRID hd launch (dycore.py)",
+    )
+    # Skip redundant double-zeroing in _compute_wrf_smag_tendencies (prepare_fixed_tendencies already zeroed specs!)
+    replace_exact(
+        root / "core" / "dycore.py",
+        "    for f0, _tend, _xk, _c1, _c2, slot, _stag in specs:\n"
+        "        state.scratch(f0.shape, slot)[...] = 0\n",
+        "    from woof.core import _sf_speed as _sfs_dz\n"
+        "    if not (include_smag and _sfs_dz.flag('SF_PATCH_DIFF6_GRID')):\n"
+        "        for f0, _tend, _xk, _c1, _c2, slot, _stag in specs:\n"
+        "            state.scratch(f0.shape, slot)[...] = 0\n",
+        "SF_PATCH_SMAG skip double zero (dycore.py)",
+    )
 
+    replace_exact(
+        root / "core" / "dycore.py",
+        "    prepare_fixed_tendencies(state, cfg, physics_tendencies)\n",
+        "    from woof.core import _sf_speed as _sfs_df\n"
+        "    _df_k = _sfs_df.int_env('SF_D02_DIFF_EVERY', 1) if cfg.nested else _sfs_df.int_env('SF_D01_DIFF_EVERY', 1)\n"
+        "    _df_run = True\n"
+        "    if _df_k > 1 and not getattr(cfg, 'use_adaptive_time_step', False):\n"
+        "        _ep = float(getattr(state, 'domain_start_offset', 0.0) or 0.0)\n"
+        "        _it = int(np.floor((float(state.elapsed_seconds) - _ep) / float(cfg.dt) + 0.5)) + 1\n"
+        "        _df_run = (_it == 1) or (((_it - 1) % _df_k) == 0)\n"
+        "    if _df_run:\n"
+        "        prepare_fixed_tendencies(state, cfg, physics_tendencies)\n",
+        "SF_D02_DIFF_EVERY (dycore.py)",
+    )
     # 8. SF_PATCH_THOMPSON_TPB
     replace_exact(
         root / "core" / "thompson.py",
@@ -1329,8 +1865,15 @@ def apply_all(root: Path) -> None:
         "                weights=weights, add_held=held)\n",
         "        from woof.core import _sf_speed as _sfs\n"
         "        if _sfs.flag('SF_PATCH_NEST_LBC'):\n"
+        "            _hc = _sfs.meta_get(state, 'nest_lbc_held')\n"
+        "            if _hc is None:\n"
+        "                _hc = _sfs.meta_set(state, 'nest_lbc_held', {})\n"
         "            for name, tendency in nested_rows:\n"
-        '                held = state.scratch(tendency.shape, "sf_lbc_nested_held_" + name)\n'
+        "                held = _hc.get(name)\n"
+        "                if held is None or held.shape != tendency.shape or held.dtype != tendency.dtype:\n"
+        "                    import cupy as _cp_nl\n"
+        "                    held = _cp_nl.zeros(tendency.shape, dtype=tendency.dtype)\n"
+        "                    _hc[name] = held\n"
         "                if rk_stage == 0:\n"
         "                    held[...] = 0\n"
         "                    apply_specified_relaxation(\n"
@@ -1393,6 +1936,72 @@ def apply_all(root: Path) -> None:
         "    tend[:, sz:-sz, :sz] = 0\n"
         "    tend[:, sz:-sz, -sz:] = 0\n",
         "SF_PATCH_PD_RING (moist.py)",
+    )
+    replace_exact(
+        root / "core" / "moist.py",
+        "    grid = ((nx + 1 + _TPB - 1) // _TPB, ny + 1, nz + 1)\n"
+        "    args = (q, q0, ru, rv, rw, _mut2d(mut, ny, nx),\n"
+        "          cp.asarray(coord.c1h, dtype=DTYPE),\n"
+        "          cp.asarray(coord.c2h, dtype=DTYPE),\n"
+        "          cp.asarray(coord.rdnw, dtype=DTYPE),\n"
+        "          cp.asarray(coord.fnm, dtype=DTYPE),\n"
+        "          cp.asarray(coord.fnp, dtype=DTYPE), msft,\n"
+        "          DTYPE(dx), DTYPE(dy), DTYPE(dt),\n"
+        "          fxl, fxc, fyl, fyc, fzl, fzc,\n"
+        "          np.int32(nz), np.int32(ny), np.int32(nx), np.int32(has_msf),\n"
+        "          np.int32(open_x), np.int32(open_y), np.int32(vorder))\n"
+        "    kern(grid, (_TPB, 1, 1), args)\n"
+        "    if vorder == 5:\n"
+        '        get_kernel("pd_vertical_sl", "pd_vertical_sl")(\n'
+        "            grid, (_TPB, 1, 1), args)\n",
+        "    from woof.core import _sf_speed as _sfs_pd\n"
+        "    _pd2d = _sfs_pd.flag('SF_PATCH_PD_FAST')\n"
+        "    _c1h, _c2h, _rdnw, _fnm, _fnp = _sfs_pd.coord_dev_arrays(coord, ('c1h', 'c2h', 'rdnw', 'fnm', 'fnp'))\n"
+        "    grid = (((nx + 32) // 32, (ny + 4) // 4, nz + 1) if _pd2d\n"
+        "            else ((nx + 1 + _TPB - 1) // _TPB, ny + 1, nz + 1))\n"
+        "    _pblk = (32, 4, 1) if _pd2d else (_TPB, 1, 1)\n"
+        "    args = (q, q0, ru, rv, rw, _mut2d(mut, ny, nx),\n"
+        "          _c1h, _c2h, _rdnw, _fnm, _fnp, msft,\n"
+        "          DTYPE(dx), DTYPE(dy), DTYPE(dt),\n"
+        "          fxl, fxc, fyl, fyc, fzl, fzc,\n"
+        "          np.int32(nz), np.int32(ny), np.int32(nx), np.int32(has_msf),\n"
+        "          np.int32(open_x), np.int32(open_y), np.int32(vorder))\n"
+        "    kern(grid, _pblk, args)\n"
+        "    if vorder == 5:\n"
+        '        get_kernel("pd_vertical_sl", "pd_vertical_sl")(\n'
+        "            grid, _pblk, args)\n",
+        "SF_PATCH_PD_FAST fluxes (moist.py)",
+    )
+    replace_exact(
+        root / "core" / "moist.py",
+        "    grid = ((nx + _TPB - 1) // _TPB, ny, nz)\n"
+        "    args = (q0, _mut2d(mu_old, ny, nx), fxl, fxc, fyl, fyc, fzl, fzc,\n"
+        "          cp.asarray(coord.c1h, dtype=DTYPE),\n"
+        "          cp.asarray(coord.c2h, dtype=DTYPE),\n"
+        "          cp.asarray(coord.rdnw, dtype=DTYPE), msft,\n"
+        "          DTYPE(1.0 / dx), DTYPE(1.0 / dy), DTYPE(dt),\n"
+        "          tend, np.int32(nz), np.int32(ny), np.int32(nx),\n"
+        "          np.int32(has_msf), np.int32(open_x), np.int32(open_y))\n"
+        "    from woof.wrf_exact import ADVECTION_ENABLED\n"
+        "    if ADVECTION_ENABLED:\n"
+        "        args += (coord.mub2d, coord.mup0)\n"
+        "    kern(grid, (_TPB, 1, 1), args)\n",
+        "    from woof.core import _sf_speed as _sfs_pd\n"
+        "    _pd2d = _sfs_pd.flag('SF_PATCH_PD_FAST')\n"
+        "    _c1h, _c2h, _rdnw = _sfs_pd.coord_dev_arrays(coord, ('c1h', 'c2h', 'rdnw'))\n"
+        "    grid = (((nx + 31) // 32, (ny + 3) // 4, nz) if _pd2d\n"
+        "            else ((nx + _TPB - 1) // _TPB, ny, nz))\n"
+        "    _pblk = (32, 4, 1) if _pd2d else (_TPB, 1, 1)\n"
+        "    args = (q0, _mut2d(mu_old, ny, nx), fxl, fxc, fyl, fyc, fzl, fzc,\n"
+        "          _c1h, _c2h, _rdnw, msft,\n"
+        "          DTYPE(1.0 / dx), DTYPE(1.0 / dy), DTYPE(dt),\n"
+        "          tend, np.int32(nz), np.int32(ny), np.int32(nx),\n"
+        "          np.int32(has_msf), np.int32(open_x), np.int32(open_y))\n"
+        "    from woof.wrf_exact import ADVECTION_ENABLED\n"
+        "    if ADVECTION_ENABLED:\n"
+        "        args += (coord.mub2d, coord.mup0)\n"
+        "    kern(grid, _pblk, args)\n",
+        "SF_PATCH_PD_FAST renorm (moist.py)",
     )
 
     # 11. SF_PATCH_NO_FLUSH: batch progress_log flushes every 64 step events

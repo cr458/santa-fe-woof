@@ -1,0 +1,16 @@
+{
+  "tag": "t4_day1_half",
+  "ok": false,
+  "rc": 1,
+  "run_seconds": 10800.0,
+  "d02_end_seconds": 5400.0,
+  "cli_s": 21.03,
+  "sim_s": null,
+  "steps": null,
+  "speedup_vs_o0_1627": null,
+  "speedup_vs_dt10_full_474": null,
+  "d01_frames": [],
+  "d02_frames": [],
+  "d01_f03_t2_rmse_k": null,
+  "tail": "ock)\n  File \"/content/woof-env/lib/python3.13/site-packages/woof/core/clock.py\", line 1066, in build_schedule\n    raise RuntimeError(\n        \"schedule is not periodic: a middle period differs from \"\n        \"the first interior period.\")\nRuntimeError: schedule is not periodic: a middle period differs from the first interior period.\nwoof: INCOMPLETE INCOMPLETE SIMULATION, 0 steps, 3.4 wall seconds\n"
+}
