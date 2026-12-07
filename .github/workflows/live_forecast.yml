@@ -35,6 +35,10 @@ on:
         description: "Prep mode (free-cpu | on-gpu)"
         required: true
         default: "free-cpu"
+      compute:
+        description: "GPU backend (colab-then-runpod | colab | runpod)"
+        required: true
+        default: "colab-then-runpod"
       flip_latest:
         description: "Update live/latest.json after QA + Icechunk commit"
         type: boolean
@@ -90,21 +94,27 @@ jobs:
             "recast-woof[geog]==1.2.2" "icechunk>=2.0" "zarr>=3.0" boto3 netCDF4 numpy scipy pillow
 
       - name: Configure headless Colab CLI OAuth token from repo secret
+        if: ${{ inputs.compute != 'runpod' }}
         env:
           COLAB_OAUTH_TOKEN_JSON: ${{ secrets.COLAB_OAUTH_TOKEN_JSON }}
         run: |
           if [ -z "$COLAB_OAUTH_TOKEN_JSON" ]; then
-            echo "::error::Set COLAB_OAUTH_TOKEN_JSON repo secret first (see ops/README.md)."
-            exit 1
+            if [ "${{ inputs.compute || 'colab-then-runpod' }}" = "colab" ]; then
+              echo "::error::Set COLAB_OAUTH_TOKEN_JSON repo secret first (see ops/README.md)."
+              exit 1
+            fi
+            echo "COLAB_OAUTH_TOKEN_JSON unset; scheduler will fall through to RunPod if RUNPOD_API_KEY is set."
+            exit 0
           fi
           mkdir -p "$HOME/.config/colab-cli"
           printf '%s\n' "$COLAB_OAUTH_TOKEN_JSON" > "$HOME/.config/colab-cli/token.json"
           chmod 600 "$HOME/.config/colab-cli/token.json"
           printf '{"enable_update_check": false}\n' > "$HOME/.config/colab-cli/settings.json"
 
-      - name: Run free-CPU prep -> Colab GPU sim -> Source Coop publish + Icechunk append
+      - name: Run free-CPU prep -> GPU sim (Colab -> RunPod fallback) -> Source Coop + Icechunk
         env:
           SOURCE_COOP_SA_TOKEN: ${{ secrets.SOURCE_COOP_SA_TOKEN }}
+          RUNPOD_API_KEY: ${{ secrets.RUNPOD_API_KEY }}
           SF_WOOF_HEALTHCHECK_URL: ${{ secrets.SF_WOOF_HEALTHCHECK_URL }}
         run: |
           FLIP_FLAG=""
@@ -115,10 +125,12 @@ jobs:
             --cycle "${{ inputs.cycle || 'latest' }}" \
             --hours "${{ inputs.hours || '48' }}" \
             --prep-mode "${{ inputs.prep_mode || 'free-cpu' }}" \
+            --compute "${{ inputs.compute || 'colab-then-runpod' }}" \
             --woof-cpu-bin /tmp/woof-ops-env/bin/woof \
             --icechunk-python /tmp/woof-ops-env/bin/python \
             --speed-tier "${{ inputs.speed_tier || 'fast' }}" \
             --pbl "${{ inputs.pbl || 'ysu' }}" \
             --gpu T4 --allow-fallback \
             --min-cu-balance 20.0 \
+            --runpod-max-price 0.95 \
             $FLIP_FLAG

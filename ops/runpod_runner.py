@@ -1,0 +1,375 @@
+#!/usr/bin/env python3
+"""Ephemeral RunPod GPU pod runner for Santa Fe WOOF operational forecasts.
+
+Security & reliability guarantees:
+  - Uses a throwaway per-run Ed25519 SSH keypair in /tmp (no static SSH keys).
+  - Never places permanent Source Coop API keys on the pod; passes fresh post-sim
+    1-hour STS credentials over SSH stdin ONLY for the ~5 s `--publish-only` upload.
+  - Enforces a hard hourly price cap (`max_price_usd`, default $0.95/hr) and checks
+    account balance before deploying.
+  - Always calls `podTerminate` in `finally:` so pods are never leaked.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+from typing import Callable
+
+RUNPOD_GQL = "https://api.runpod.io/graphql"
+DEFAULT_IMAGE = "runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04"
+DEFAULT_KEY_FILE = Path.home() / ".config" / "runpod" / "api_key"
+
+# Cost-first RunPod GPU ladder: Secure datacenter A5000 ($0.27/hr) first -> fast/cheap fallbacks
+DEFAULT_GPU_LADDER: list[tuple[str, str]] = [
+    ("NVIDIA RTX A5000", "SECURE"),
+    ("NVIDIA RTX 4000 Ada Generation", "SECURE"),
+    ("NVIDIA RTX A5000", "COMMUNITY"),
+    ("NVIDIA GeForce RTX 4090", "COMMUNITY"),
+    ("NVIDIA GeForce RTX 4090", "SECURE"),
+]
+
+
+def _log(msg: str) -> None:
+    print(f"[{dt.datetime.now(dt.timezone.utc):%H:%M:%S}Z] [runpod] {msg}", flush=True)
+
+
+def get_api_key() -> str | None:
+    key = os.environ.get("RUNPOD_API_KEY", "").strip()
+    if key:
+        return key
+    if DEFAULT_KEY_FILE.exists():
+        k = DEFAULT_KEY_FILE.read_text().strip()
+        if k:
+            return k
+    return None
+
+
+def gql(api_key: str, query: str, variables: dict | None = None, timeout: int = 30) -> dict:
+    payload: dict = {"query": query}
+    if variables:
+        payload["variables"] = variables
+    req = urllib.request.Request(
+        RUNPOD_GQL,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+            "User-Agent": "sf-woof-runpod/1.0",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        data = json.loads(r.read())
+    if data.get("errors"):
+        raise RuntimeError(f"RunPod GraphQL error: {data['errors']}")
+    return data.get("data") or {}
+
+
+def get_account_balance(api_key: str) -> float:
+    d = gql(api_key, "{ myself { clientBalance } }")
+    return float((d.get("myself") or {}).get("clientBalance") or 0.0)
+
+
+def get_gpu_prices(api_key: str) -> dict[str, dict[str, float]]:
+    d = gql(api_key, "{ gpuTypes { id communityPrice securePrice } }")
+    out: dict[str, dict[str, float]] = {}
+    for g in d.get("gpuTypes") or []:
+        out[g["id"]] = {
+            "COMMUNITY": float(g.get("communityPrice") or 999.0),
+            "SECURE": float(g.get("securePrice") or 999.0),
+        }
+    return out
+
+
+def terminate_pod(api_key: str, pod_id: str) -> None:
+    try:
+        gql(
+            api_key,
+            "mutation ($id: String!) { podTerminate(input: { podId: $id }) }",
+            {"id": pod_id},
+            timeout=30,
+        )
+        _log(f"Terminated pod {pod_id}")
+    except Exception as e:
+        _log(f"WARNING: podTerminate({pod_id}) error: {e}")
+
+
+def deploy_pod(
+    api_key: str,
+    *,
+    name: str,
+    pub_key: str,
+    gpu_ladder: list[tuple[str, str]] | None = None,
+    max_price_usd: float = 0.95,
+    image: str = DEFAULT_IMAGE,
+) -> tuple[str, str, str, float]:
+    """Try each (gpu_id, cloud_type) within `max_price_usd`; return (pod_id, gpu_id, cloud_type, price)."""
+    prices = get_gpu_prices(api_key)
+    ladder = gpu_ladder or DEFAULT_GPU_LADDER
+    mutation = """
+    mutation ($input: PodFindAndDeployOnDemandInput) {
+      podFindAndDeployOnDemand(input: $input) {
+        id
+        desiredStatus
+        costPerHr
+      }
+    }
+    """
+    for gpu_id, cloud in ladder:
+        price = prices.get(gpu_id, {}).get(cloud, 999.0)
+        if price > max_price_usd:
+            _log(f"Skipping {gpu_id} ({cloud}) at ${price:.2f}/hr > max ${max_price_usd:.2f}/hr")
+            continue
+        inp = {
+            "cloudType": cloud,
+            "gpuCount": 1,
+            "gpuTypeId": gpu_id,
+            "containerDiskInGb": 25,
+            "volumeInGb": 40,
+            "volumeMountPath": "/workspace",
+            "ports": "22/tcp",
+            "supportPublicIp": True,
+            "imageName": image,
+            "name": name,
+            "env": [{"key": "PUBLIC_KEY", "value": pub_key}],
+        }
+        try:
+            d = gql(api_key, mutation, {"input": inp}, timeout=45)
+            pod = d.get("podFindAndDeployOnDemand")
+            if pod and pod.get("id"):
+                real_price = float(pod.get("costPerHr") or price)
+                _log(f"Deployed pod {pod['id']} ({gpu_id}, {cloud}, ${real_price:.2f}/hr)")
+                return pod["id"], gpu_id, cloud, real_price
+        except Exception as e:
+            _log(f"Deploy {gpu_id} ({cloud}) unavailable: {str(e)[:180]}")
+    raise RuntimeError("All RunPod GPU ladder tiers unavailable or above max_price_usd.")
+
+
+def wait_for_ssh(api_key: str, pod_id: str, key_path: Path, timeout_s: int = 240) -> tuple[str, int]:
+    """Wait until RunPod exposes public SSH port 22 and accepts a real SSH handshake."""
+    q = """
+    query ($id: String!) {
+      pod(input: { podId: $id }) {
+        id
+        desiredStatus
+        runtime {
+          uptimeInSeconds
+          ports { ip isIpPublic privatePort publicPort type }
+        }
+      }
+    }
+    """
+    t0 = time.time()
+    host, port = None, None
+    while time.time() - t0 < timeout_s:
+        d = gql(api_key, q, {"id": pod_id}, timeout=20)
+        rt = (d.get("pod") or {}).get("runtime") or {}
+        for p in rt.get("ports") or []:
+            if p.get("privatePort") == 22 and p.get("isIpPublic") and p.get("ip") and p.get("publicPort"):
+                host, port = str(p["ip"]), int(p["publicPort"])
+                break
+        if host and port:
+            r = _ssh_run(host, port, key_path, "echo SSH_READY", timeout_s=20)
+            if r.returncode == 0 and "SSH_READY" in r.stdout:
+                _log(f"SSH ready on {host}:{port} ({time.time()-t0:.1f}s)")
+                return host, port
+        time.sleep(8)
+    raise RuntimeError(f"RunPod pod {pod_id} SSH did not become ready within {timeout_s}s")
+
+
+def _ssh_base(port: int, key_path: Path) -> list[str]:
+    return [
+        "ssh",
+        "-o", "StrictHostKeyChecking=no",
+        "-o", "UserKnownHostsFile=/dev/null",
+        "-o", "ConnectTimeout=15",
+        "-o", "ServerAliveInterval=30",
+        "-p", str(port),
+        "-i", str(key_path),
+    ]
+
+
+def _ssh_run(
+    host: str,
+    port: int,
+    key_path: Path,
+    remote_cmd: str,
+    *,
+    stdin_text: str | None = None,
+    timeout_s: int = 60,
+) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        _ssh_base(port, key_path) + [f"root@{host}", remote_cmd],
+        input=stdin_text, capture_output=True, text=True, timeout=timeout_s,
+    )
+
+
+def _scp_file(host: str, port: int, key_path: Path, local_path: Path, remote_path: str) -> None:
+    subprocess.run(
+        [
+            "scp",
+            "-o", "StrictHostKeyChecking=no",
+            "-o", "UserKnownHostsFile=/dev/null",
+            "-o", "ConnectTimeout=15",
+            "-P", str(port),
+            "-i", str(key_path),
+            str(local_path),
+            f"root@{host}:{remote_path}",
+        ],
+        check=True, capture_output=True, text=True, timeout=60,
+    )
+
+
+def run_forecast_on_runpod(
+    *,
+    root_dir: Path,
+    cycle: str,
+    hours: int,
+    profile: str,
+    pbl: str,
+    speed_tier: str,
+    buffer_km: str,
+    prep_bundle_url: str,
+    mint_fresh_sts_fn: Callable[[str], dict[str, str]],
+    max_price_usd: float = 0.95,
+    min_balance_usd: float = 0.75,
+    gpu_ladder: list[tuple[str, str]] | None = None,
+    poll_interval_s: int = 45,
+    timeout_s: int = 7200,
+) -> None:
+    """Full RunPod GPU sim lifecycle: deploy -> upload scripts -> detached sim -> fresh STS publish -> terminate."""
+    api_key = get_api_key()
+    if not api_key:
+        raise RuntimeError("RUNPOD_API_KEY not set and ~/.config/runpod/api_key missing.")
+    bal = get_account_balance(api_key)
+    _log(f"Account balance: ${bal:.2f} (floor ${min_balance_usd:.2f}, max ${max_price_usd:.2f}/hr)")
+    if bal < min_balance_usd:
+        raise RuntimeError(f"RunPod balance ${bal:.2f} below floor ${min_balance_usd:.2f}")
+
+    key_dir = Path(tempfile.mkdtemp(prefix="sf_rp_ssh_"))
+    pod_id = None
+    try:
+        key_path = key_dir / "id_ed25519"
+        subprocess.run(
+            ["ssh-keygen", "-t", "ed25519", "-N", "", "-f", str(key_path)],
+            check=True, capture_output=True,
+        )
+        pub_key = (key_dir / "id_ed25519.pub").read_text().strip()
+
+        pod_id, gpu_id, cloud, price = deploy_pod(
+            api_key,
+            name=f"sf-woof-{cycle.replace(':', '')}",
+            pub_key=pub_key,
+            gpu_ladder=gpu_ladder,
+            max_price_usd=max_price_usd,
+        )
+        host, port = wait_for_ssh(api_key, pod_id, key_path)
+
+        # Upload live_job.py + apply_woof_speed_patches.py cleanly via ephemeral SSH
+        _scp_file(host, port, key_path, root_dir / "ops" / "live_job.py", "/workspace/live_job.py")
+        _scp_file(host, port, key_path, root_dir / "patches" / "apply_woof_speed_patches.py", "/workspace/apply_woof_speed_patches.py")
+        _log("Uploaded live_job.py + apply_woof_speed_patches.py")
+
+        # Launch detached sim_only run on /workspace (no STS secrets on pod during compute!)
+        cmd = [
+            "python3", "-u", "/workspace/live_job.py",
+            "--mode", "live", "--cycle", cycle, "--hours", str(hours),
+            "--profile", profile, "--pbl", pbl,
+            "--clock", "fixed", "--speed-tier", speed_tier,
+            "--buffer-km", buffer_km,
+            "--work-dir", "/workspace/sf_live",
+            "--venv-dir", "/workspace/woof-env",
+            "--patch-script", "/workspace/apply_woof_speed_patches.py",
+        ]
+        if prep_bundle_url:
+            cmd += ["--prepared-bundle-url", prep_bundle_url]
+        launch_py = (
+            "import subprocess\n"
+            "lf = open('/workspace/live_job.log', 'w')\n"
+            f"p = subprocess.Popen({cmd!r}, stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT, start_new_session=True, close_fds=True)\n"
+            "open('/workspace/.live_pid', 'w').write(str(p.pid))\n"
+            "print('LAUNCH_PID', p.pid)\n"
+        )
+        rl = _ssh_run(host, port, key_path, "python3 -", stdin_text=launch_py, timeout_s=45)
+        if rl.returncode != 0 or "LAUNCH_PID" not in rl.stdout:
+            raise RuntimeError(f"RunPod launch failed: {rl.stdout[-300:]} {rl.stderr[-300:]}")
+        _log(rl.stdout.strip().splitlines()[-1])
+
+        # Poll until completion
+        t0 = time.time()
+        consec_fail = 0
+        sim_ok = False
+        while time.time() - t0 < timeout_s:
+            time.sleep(poll_interval_s)
+            poll_py = (
+                "import os, pathlib; pid=int(pathlib.Path('/workspace/.live_pid').read_text().strip()); alive=True\n"
+                "try:\n"
+                "  os.kill(pid, 0)\n"
+                "  if ') Z ' in pathlib.Path(f'/proc/{pid}/stat').read_text(): alive=False\n"
+                "except Exception: alive=False\n"
+                "txt=pathlib.Path('/workspace/live_job.log').read_text(errors='replace').splitlines()\n"
+                "print('STATE:' + ('ALIVE' if alive else 'DONE'))\n"
+                "for l in txt[-4:]: print('LOG:', l[:180])\n"
+            )
+            pr = _ssh_run(host, port, key_path, "python3 -", stdin_text=poll_py, timeout_s=45)
+            if pr.returncode != 0:
+                consec_fail += 1
+                _log(f"Poll warning #{consec_fail}: {pr.stderr.strip()[-140:]}")
+                if consec_fail >= 5:
+                    raise RuntimeError("Lost SSH connectivity to RunPod pod")
+                continue
+            consec_fail = 0
+            for ln in pr.stdout.splitlines():
+                if ln.startswith("LOG:"):
+                    _log(ln)
+            if "STATE:DONE" in pr.stdout:
+                sim_ok = "COMPLETE total=" in pr.stdout
+                break
+        if not sim_ok:
+            tail = _ssh_run(host, port, key_path, "tail -n 40 /workspace/live_job.log", timeout_s=30)
+            raise RuntimeError(f"RunPod live_job failed:\n{tail.stdout[-1500:]}")
+
+        # Fresh post-sim 1-h STS token #2 passed ONLY via SSH stdin (never in argv or disk!)
+        sts_pub = mint_fresh_sts_fn(f"sf-rp-pub-{cycle.replace(':', '')}")
+        hc = os.environ.get("SF_WOOF_HEALTHCHECK_URL")
+        env_inject = dict(sts_pub)
+        if hc:
+            env_inject["SF_WOOF_HEALTHCHECK_URL"] = hc
+        pub_cmd = [
+            "/workspace/woof-env/bin/python", "/workspace/live_job.py",
+            "--publish-only", "--mode", "live",
+            "--cycle", cycle, "--hours", str(hours),
+            "--work-dir", "/workspace/sf_live",
+            "--venv-dir", "/workspace/woof-env",
+        ]
+        pub_py = (
+            "import json, os, subprocess, sys\n"
+            "env = dict(os.environ, **json.loads(sys.stdin.readline()))\n"
+            f"r = subprocess.run({pub_cmd!r}, env=env, capture_output=True, text=True)\n"
+            "print(r.stdout[-1200:])\n"
+            "if r.returncode != 0:\n"
+            "    print('ERR:', r.stderr[-600:])\n"
+            "    raise SystemExit(r.returncode)\n"
+        )
+        rp = _ssh_run(
+            host, port, key_path,
+            f"python3 -c {shlex.quote(pub_py)}",
+            stdin_text=json.dumps(env_inject) + "\n",
+            timeout_s=180,
+        )
+        _log(rp.stdout.strip()[-500:])
+        if rp.returncode != 0 or "PUBLISH_ONLY COMPLETE" not in rp.stdout:
+            raise RuntimeError(f"RunPod post-sim publish failed: {rp.stdout[-400:]} {rp.stderr[-400:]}")
+        est_usd = ((time.time() - t0) / 3600.0) * price
+        _log(f"RunPod cycle complete ({gpu_id}, {cloud}, est ~${est_usd:.2f})")
+    finally:
+        if pod_id:
+            terminate_pod(api_key, pod_id)
+        shutil.rmtree(key_dir, ignore_errors=True)

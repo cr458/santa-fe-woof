@@ -1,7 +1,9 @@
 # Santa Fe WOOF Operations Runbook (`ops/`)
 
 Designed to run **off any temporary VM** using:
-- **Compute:** Google Colab CLI (`T4` standard primary `1.32 CU/hr` + warm `sm_75` pack, upward fallback `T4 --high-mem` → `L4` `2.73 CU/hr`), optional RunPod fallback.
+- **Compute (`--compute {colab-then-runpod, colab, runpod}`):**
+  - **Primary:** Google Colab CLI (`T4` standard `1.32 CU/hr` + warm `sm_75` pack, upward fallback `T4 --high-mem` → `L4` `2.73 CU/hr`).
+  - **Automatic Fallback / Alternative (`ops/runpod_runner.py`):** RunPod on-demand pod via ephemeral per-run Ed25519 SSH key (`NVIDIA RTX A5000` Secure `\$0.27/hr` → `RTX 4000 Ada` Secure `\$0.28/hr` → `RTX A5000` Community `\$0.16/hr` → `RTX 4090` Community `\$0.34/hr` → `RTX 4090` Secure `\$0.89/hr`, hard-capped by `--runpod-max-price 0.95`, guaranteed `podTerminate` in `finally`). Reuses the exact same already-staged Source Coop bundle and fresh post-sim STS token.
 - **Public storage & serving:** Source Cooperative (`https://data.source.coop/geovibes/aeromancy/forecasts/santa-fe-woof/`).
   - Verified capabilities (7 Dec 2026): `CORS: *`, HTTP `206` byte-range, immediate `latest.json` visibility (`CF-Cache-Status: DYNAMIC`), inline HTML (`text/html; charset=utf-8`), 1-hour STS exchange via `https://data.source.coop/.sts`, and S3 conditional writes (`If-None-Match` / `If-Match` → `PreconditionFailed`).
 - **Transactional archive:** **Icechunk v2 + Zarr v3** (`store.icechunk/`), readable directly in Python (`icechunk.http_storage`) and in browsers (`@earthmover/icechunk` WASM or `icechunk-js` + `zarrita`).

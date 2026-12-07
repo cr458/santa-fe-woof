@@ -587,6 +587,12 @@ def main() -> None:
     ap.add_argument("--prep-mode", choices=("free-cpu", "on-gpu"), default="free-cpu")
     ap.add_argument("--woof-cpu-bin", default=shutil.which("woof") or "woof")
     ap.add_argument("--icechunk-python", default=sys.executable)
+    ap.add_argument("--compute", choices=("colab", "runpod", "colab-then-runpod"), default="colab-then-runpod",
+                    help="GPU backend: colab only, runpod only, or colab primary with automatic runpod fallback")
+    ap.add_argument("--runpod-max-price", type=float, default=0.95,
+                    help="Hard RunPod hourly USD cap (default $0.95/hr)")
+    ap.add_argument("--runpod-min-balance", type=float, default=0.75,
+                    help="Minimum RunPod USD balance required before deploying a pod")
     ap.add_argument("--gpu", default="T4")
     ap.add_argument("--allow-fallback", "--allow-t4-fallback", dest="allow_fallback", action="store_true", default=True)
     ap.add_argument("--min-cu-balance", type=float, default=15.0)
@@ -601,9 +607,38 @@ def main() -> None:
 
     colab_bin = find_colab_bin()
     cycle = resolve_latest_hrrr_cycle(args.hours) if args.cycle == "latest" else args.cycle.rstrip("Z")
-    bal = colab_balance(colab_bin)
-    log(f"Cycle={cycle}Z hours={args.hours} prep={args.prep_mode} tier={args.speed_tier} pbl={args.pbl} | Colab balance={bal:.2f} CU (floor {args.min_cu_balance:.2f})")
-    if bal <= args.min_cu_balance:
+
+    sys.path.insert(0, str(ROOT / "ops"))
+    import runpod_runner
+
+    has_runpod = bool(runpod_runner.get_api_key())
+    colab_bal = None
+    colab_ok = False
+    if args.compute in ("colab", "colab-then-runpod"):
+        try:
+            colab_bal = colab_balance(colab_bin)
+            colab_ok = colab_bal > args.min_cu_balance
+        except Exception as e:
+            log(f"Colab usage check failed ({e})")
+            colab_ok = False
+        if not colab_ok and args.compute == "colab":
+            log(f"Colab unavailable or below floor ({colab_bal} <= {args.min_cu_balance}); aborting.")
+            sys.exit(2)
+
+    rp_bal = None
+    if args.compute == "runpod" or (args.compute == "colab-then-runpod" and has_runpod):
+        try:
+            rp_bal = runpod_runner.get_account_balance(runpod_runner.get_api_key())  # type: ignore[arg-type]
+        except Exception as e:
+            log(f"RunPod balance check warning: {e}")
+
+    log(
+        f"Cycle={cycle}Z hours={args.hours} compute={args.compute} prep={args.prep_mode} tier={args.speed_tier} pbl={args.pbl} | "
+        f"Colab={f'{colab_bal:.2f} CU' if colab_bal is not None else 'skipped'} "
+        f"RunPod={f'${rp_bal:.2f}' if rp_bal is not None else ('ready' if has_runpod else 'off')}"
+    )
+    if args.compute == "runpod" and not has_runpod:
+        log("ERROR: --compute runpod requested but RUNPOD_API_KEY / ~/.config/runpod/api_key missing.")
         sys.exit(2)
 
     g = args.gpu.upper()
@@ -615,10 +650,13 @@ def main() -> None:
         ladder = [(g, False, 45)]
         if args.allow_fallback:
             ladder += [("T4", False, 90), ("T4", True, 45)]
-    round_waits_s = [0, 300, 600]  # Round 1 immediate, Round 2 +5 min, Round 3 +10 min
+    # When RunPod fallback is armed, try 2 Colab rounds (0, +5 min) before failing over cleanly;
+    # when Colab-only, try 3 rounds (0, +5 min, +10 min).
+    runpod_armed = (args.compute == "colab-then-runpod") and has_runpod and (rp_bal is None or rp_bal >= args.runpod_min_balance)
+    round_waits_s = [0, 300] if runpod_armed else [0, 300, 600]
 
     if args.dry_run:
-        log(f"DRY RUN OK: cycle={cycle}Z ladder={ladder} round_waits_s={round_waits_s}")
+        log(f"DRY RUN OK: cycle={cycle}Z compute={args.compute} colab_ladder={ladder} round_waits_s={round_waits_s} runpod_armed={runpod_armed}")
         return
 
     staging_key = None
@@ -641,62 +679,7 @@ def main() -> None:
         shutil.rmtree(prep_tmp, ignore_errors=True)
         prep_tmp = None
 
-    cfg = f"/tmp/sf_live_{int(time.time())}.json"
-    sname = f"sf-live-{int(time.time()) % 10000}"
-    chosen = None
-    for r_idx, wait_s in enumerate(round_waits_s, start=1):
-        if wait_s > 0:
-            log(f"All Colab GPU tiers busy in round {r_idx-1}; waiting {wait_s}s before round {r_idx}/{len(round_waits_s)}...")
-            time.sleep(wait_s)
-        for t_idx, (gpu, hm, tmo) in enumerate(ladder):
-            if t_idx > 0:
-                time.sleep(15)
-            if try_allocate(colab_bin, cfg, sname, gpu, hm, timeout_s=tmo):
-                chosen = (gpu, hm)
-                log(f"Allocated Colab {gpu} (high_mem={hm}) session={sname} on round {r_idx}")
-                break
-        if chosen is not None:
-            break
-    if chosen is None:
-        log("ERROR: All Colab GPU tiers unavailable.")
-        if staging_key:
-            try:
-                s3_client_from_sts(mint_fresh_sts("sf-clean")).delete_object(Bucket=S3_BUCKET, Key=staging_key)
-            except Exception:
-                pass
-        sys.exit(75)
-
-    try:
-        upload_scripts_gzip(colab_bin, cfg, sname, {
-            "/content/live_job.py": ROOT / "ops" / "live_job.py",
-            "/content/apply_woof_speed_patches.py": ROOT / "patches" / "apply_woof_speed_patches.py",
-        })
-        cmd = [
-            "python3", "-u", "/content/live_job.py",
-            "--mode", "live", "--cycle", cycle, "--hours", str(args.hours),
-            "--profile", args.profile, "--pbl", args.pbl,
-            "--clock", "fixed", "--speed-tier", args.speed_tier,
-            "--buffer-km", args.buffer_km,
-            "--patch-script", "/content/apply_woof_speed_patches.py",
-        ]
-        if prep_bundle_url:
-            cmd += ["--prepared-bundle-url", prep_bundle_url]
-        rc = run_detached_and_poll(colab_bin, cfg, sname, cmd, "/content/live_job.log")
-        if rc != 0:
-            sys.exit(rc)
-
-        # Fresh post-sim 1-h STS token #2 -> publish run + flip latest.json LAST (never expires!)
-        sts_pub = mint_fresh_sts(session_name=f"sf-pub-{cycle.replace(':', '')}")
-        publish_from_colab_with_fresh_sts(
-            colab_bin, cfg, sname,
-            cycle=cycle, hours=args.hours,
-            flip_latest=False,  # flip AFTER Icechunk append so both are consistent!
-            sts=sts_pub,
-        )
-    finally:
-        subprocess.run([colab_bin, "--config", cfg, "stop", "-s", sname], capture_output=True, timeout=60)
-        Path(cfg).unlink(missing_ok=True)
-        log(f"Stopped Colab session {sname}")
+    def _cleanup_staging() -> None:
         if staging_key:
             try:
                 sts_cln = mint_fresh_sts("sf-stage-clean")
@@ -704,6 +687,87 @@ def main() -> None:
                 log(f"Deleted staging bundle s3://{S3_BUCKET}/{staging_key}")
             except Exception as e:
                 log(f"Staging cleanup warning: {e}")
+
+    ran_ok = False
+    try:
+        # 1. Try Colab when compute is 'colab' or 'colab-then-runpod' (and balance above floor)
+        if args.compute in ("colab", "colab-then-runpod") and colab_ok:
+            cfg = f"/tmp/sf_live_{int(time.time())}.json"
+            sname = f"sf-live-{int(time.time()) % 10000}"
+            chosen = None
+            for r_idx, wait_s in enumerate(round_waits_s, start=1):
+                if wait_s > 0:
+                    log(f"All Colab GPU tiers busy in round {r_idx-1}; waiting {wait_s}s before round {r_idx}/{len(round_waits_s)}...")
+                    time.sleep(wait_s)
+                for t_idx, (gpu, hm, tmo) in enumerate(ladder):
+                    if t_idx > 0:
+                        time.sleep(15)
+                    if try_allocate(colab_bin, cfg, sname, gpu, hm, timeout_s=tmo):
+                        chosen = (gpu, hm)
+                        log(f"Allocated Colab {gpu} (high_mem={hm}) session={sname} on round {r_idx}")
+                        break
+                if chosen is not None:
+                    break
+
+            if chosen is not None:
+                try:
+                    upload_scripts_gzip(colab_bin, cfg, sname, {
+                        "/content/live_job.py": ROOT / "ops" / "live_job.py",
+                        "/content/apply_woof_speed_patches.py": ROOT / "patches" / "apply_woof_speed_patches.py",
+                    })
+                    cmd = [
+                        "python3", "-u", "/content/live_job.py",
+                        "--mode", "live", "--cycle", cycle, "--hours", str(args.hours),
+                        "--profile", args.profile, "--pbl", args.pbl,
+                        "--clock", "fixed", "--speed-tier", args.speed_tier,
+                        "--buffer-km", args.buffer_km,
+                        "--patch-script", "/content/apply_woof_speed_patches.py",
+                    ]
+                    if prep_bundle_url:
+                        cmd += ["--prepared-bundle-url", prep_bundle_url]
+                    rc = run_detached_and_poll(colab_bin, cfg, sname, cmd, "/content/live_job.log")
+                    if rc != 0:
+                        raise RuntimeError(f"Colab live_job exited with rc={rc}")
+
+                    # Fresh post-sim 1-h STS token #2 -> publish run (never expires!)
+                    sts_pub = mint_fresh_sts(session_name=f"sf-pub-{cycle.replace(':', '')}")
+                    publish_from_colab_with_fresh_sts(
+                        colab_bin, cfg, sname,
+                        cycle=cycle, hours=args.hours,
+                        flip_latest=False,
+                        sts=sts_pub,
+                    )
+                    ran_ok = True
+                finally:
+                    subprocess.run([colab_bin, "--config", cfg, "stop", "-s", sname], capture_output=True, timeout=60)
+                    Path(cfg).unlink(missing_ok=True)
+                    log(f"Stopped Colab session {sname}")
+            else:
+                log("Colab GPU tiers unavailable after all retry rounds.")
+
+        # 2. RunPod primary (--compute runpod) OR automatic fallback (--compute colab-then-runpod)
+        if not ran_ok and (args.compute == "runpod" or runpod_armed):
+            log(f"Launching RunPod GPU runner (compute={args.compute}, max=${args.runpod_max_price:.2f}/hr)...")
+            runpod_runner.run_forecast_on_runpod(
+                root_dir=ROOT,
+                cycle=cycle,
+                hours=args.hours,
+                profile=args.profile,
+                pbl=args.pbl,
+                speed_tier=args.speed_tier,
+                buffer_km=args.buffer_km,
+                prep_bundle_url=prep_bundle_url,
+                mint_fresh_sts_fn=mint_fresh_sts,
+                max_price_usd=args.runpod_max_price,
+                min_balance_usd=args.runpod_min_balance,
+            )
+            ran_ok = True
+
+        if not ran_ok:
+            log("ERROR: All configured GPU compute backends unavailable.")
+            sys.exit(75)
+    finally:
+        _cleanup_staging()
 
     # Build complete web/v2 site sprites (with repo points/DEM) + append Icechunk + flip latest.json LAST (zero GPU running!)
     sts_final = mint_fresh_sts(session_name=f"sf-ic-{cycle.replace(':', '')}")

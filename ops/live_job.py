@@ -409,6 +409,8 @@ def main() -> None:
     ap.add_argument("--site-converter", type=Path, default=None,
                     help="Optional path to woof_to_site_nested.py to render web/v2 sprites on-VM")
     ap.add_argument("--work-dir", type=Path, default=Path("/content/sf_live"))
+    ap.add_argument("--venv-dir", type=Path, default=Path("/content/woof-env"),
+                    help="Python venv path for WOOF install (use /workspace/woof-env on RunPod)")
     ap.add_argument("--upload", action="store_true", help="Upload immutable run to Source Coop using STS env")
     ap.add_argument("--publish-only", action="store_true",
                     help="Skip compute; upload already-computed work-dir/out using fresh post-sim STS env")
@@ -456,7 +458,7 @@ def main() -> None:
     sim_only = bool(args.prepared_bundle_url or args.prepared_root)
     log(f"Start mode={args.mode} cycle={cyc_clean} hours={args.hours} tier={args.speed_tier} pbl={args.pbl} sim_only={sim_only} gpu={gpu['name']} ({gpu['sm']}) ncpu={ncpu}")
 
-    venv = Path("/content/woof-env")
+    venv = args.venv_dir
     prep_extract_s = 0.0
 
     def _fetch_prepared_bundle() -> tuple[Path | None, float]:
