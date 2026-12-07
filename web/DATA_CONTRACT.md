@@ -234,13 +234,39 @@ does.
 - `scripts/shoot_v2.py` renders phone and laptop screenshots and reports console errors and sideways overflow.
 
 
-## v2.2: Nested 333 m + Source Cooperative + Icechunk addendum (7 Dec 2026)
+## v2.2: Nested 333 m + Trails + Source Cooperative + Cloudflare Edge APIs (7 Dec 2026)
 
-Produced by `ops/woof_to_site_nested.py` (backward-compatible with v2.1 1 km readers):
+Produced by `ops/woof_to_site_nested.py` and published unattended `2×/day` by `.github/workflows/live_forecast.yml` (backward-compatible with v2.1 1 km readers):
 
 - **Public base URL (`data_base_url`):** `https://data.source.coop/geovibes/aeromancy/forecasts/santa-fe-woof` (`CORS: *`, HTTP `206` byte-range, `CF-Cache-Status: DYNAMIC` so `live/latest.json` updates immediately).
-- **Atomic pointer (`live/latest.json`, schema `sfwx.latest/v1`):** written **last** after every sprite & JSON finishes uploading under immutable `live/runs/YYYY/MM/<cycle>/`. Carries `cycle`, `hours`, `run_prefix`, `updated_utc`, and `fallback` (boolean).
-- **333 m nest (`nest/`):** optional sibling folder referenced by `manifest.nest` (`dx_km: 0.333`, `bbox: [-106.13, 35.49, -105.65, 35.94]`, `132 × 150` regular lat/lon lattice, `nest/manifest.json`, `nest/elev.png`, `nest/f_<field>.png`). Named points strictly inside `d02` read from the 333 m grid and carry `"grid": "d02_333m"` (otherwise `"d01_1km"`).
+- **Atomic pointer (`live/latest.json`, schema `sf-woof-latest-v1`):** written **last** after every sprite, JSON, and Icechunk commit completes under immutable `live/runs/<cycle>Z/`. Exact live shape:
+  ```json
+  {
+    "schema": "sf-woof-latest-v1",
+    "cycle": "2026-12-07T12Z",
+    "init_utc": "2026-12-07T12:00:00Z",
+    "init_mst": "2026-12-07 05:00 MST",
+    "physics_profile": "thompson-mp8-ysu-mm5-noah-rte-rrtmgp-v1",
+    "woof_version": "1.2.2",
+    "hours": 48,
+    "status": "live",
+    "base_url": "https://data.source.coop/geovibes/aeromancy/forecasts/santa-fe-woof/live/runs/2026-12-07T12Z",
+    "d01_manifest": "runs/2026-12-07T12Z/manifest.json",
+    "d02_manifest": "runs/2026-12-07T12Z/nest/manifest.json",
+    "icechunk_url": "https://data.source.coop/geovibes/aeromancy/forecasts/santa-fe-woof/store.icechunk",
+    "bundle_bytes": 2230000,
+    "updated_utc": "2026-12-07T15:20:00Z"
+  }
+  ```
+- **333 m nest (`nest/`):** sibling folder referenced by `manifest.nest` (`dx_km: 0.333`, `bbox: [-106.13, 35.49, -105.65, 35.94]`, `132 × 150` regular lat/lon lattice, `nest/manifest.json`, `nest/elev.png`, `nest/f_<field>.png`). Named points strictly inside `d02` read from the 333 m grid and carry `"grid": "d02_333m"` (otherwise `"d01_1km"`).
+- **Santa Fe Trails (`trails.json` + `trails.geojson`, schema `sfwx.trails/v1`):** built from open-licensed USFS National Forest System Trails (Public Domain) + OpenStreetMap (ODbL 1.0) in `config/sf_trails.geojson` (`scripts/build_trails_catalog.py`), referenced from `manifest.trails` and `manifest.trails_geojson`. Each trail carries:
+  - `id`, `name`, `area`, `activities` (`["mtb", "hike", "ski", "snowshoe"]`), `distance_mi`, `elev_span_ft`, `dominant_aspect`, `grid` (`d02_333m` or `d01_1km`), `trailhead` & `high_point` (`{lat, lon, elev_ft, model_ground_ft}`).
+  - `summary`: `condition` (`dry` | `wet` | `freeze-thaw-mud` | `snow-packed` | `windy-ridge`), `condition_note`, `th_temp_range_f`, `hi_temp_range_f`, `max_wind_mph`, `max_gust_mph`, `precip_total_in`, `snow_new_in`, `snow_depth_hi_in`, `best_window_hours`.
+  - `series`: hourly `th_t`, `hi_t`, `hi_wchill`, `hi_wspd`, `hi_gust`, `hi_precip_hr`, `hi_snow_acc`, `hi_snow_depth`, `hi_rh` (lapse-adjusted at `6.5 K/km` to exact real DEM trailhead and high-point elevations).
+- **Shared browser data client (`web/v2/live_client.js`):** zero-dependency helper (`import { loadLiveForecast } from "./live_client.js"` or `window.SFWoofLive`) that loads `latest.json`, freshness status (`fresh` / `aging` / `stale`), `d01` + `d02` manifests & sprites (with `frame0_sum` check), `points.json`, `trails.json`, `trails.geojson`, `/api/alerts`, and `/api/obs`.
+- **Cloudflare Pages Edge Functions (`functions/api/`):**
+  - `GET /api/alerts` (`schema: "sfwx.alerts/v1"`): active NWS alerts for Santa Fe (`35.687, -105.860`), 5-min edge cache.
+  - `GET /api/obs` (`schema: "sfwx.obs/v1"`): latest official NWS API surface obs for `KSAF`, `SFWN5`, `KLAM`, `KLVS`, `KAXX`, 10-min edge cache.
 - **Optional HRRR baseline:** if same-cycle HRRR lags, `dt2` and `dsnow` move into `not_available` rather than blocking publication.
-- **Historical & arbitrary-point archive (`icechunk_url`):** `store.icechunk/` (Icechunk v2 + Zarr v3, CF SI units, pre-Zstd mantissa bitrounding for browser-native `icechunk-js` + `zarrita` or `@earthmover/icechunk` WASM reads). Contains `forecasts/{d01,d02}`, stitched hourly `analysis/{d01,d02}` (deep-time `8736 × 8 × 8` shards for instant multi-year point history), and `static/{d01,d02}`. Note `SNOWFALLAC` is stored in `mm`.
+- **Historical & arbitrary-point archive (`icechunk_url`):** `store.icechunk/` (Icechunk v2 + Zarr v3, CF SI units, pre-Zstd mantissa bitrounding for browser-native `icechunk-js` + `zarrita` reads). Contains `forecasts/{d01,d02}`, stitched hourly `analysis/{d01,d02}` (deep-time `8736 × 8 × 8` shards for instant multi-year point history), and `static/{d01,d02}`. Note Noah LSM emits `SNOWNC`/`SNOWH`/`SNOW`/`SNOWC` (while `SNOWFALLAC` is RUC-LSM-only).
 - **Verified `SFWN5` RAWS location:** `35.68686°N, -105.86031°W, 2,361.9 m` (NWS API / MADIS; supersedes stale IEM `2,600 m` coord).

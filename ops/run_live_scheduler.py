@@ -376,6 +376,8 @@ def try_allocate(colab_bin: str, cfg: str, session: str, gpu: str, high_mem: boo
         "duration_s": round(time.time() - t0, 1),
         "error": err,
     })
+    if not ok:
+        log(f"Colab alloc {gpu} (high_mem={high_mem}) failed in {time.time()-t0:.1f}s: {err}")
     return ok
 
 
@@ -522,7 +524,7 @@ def postprocess_site_and_icechunk(
 
         # 1. Render complete web/v2 nested site sprites + named points + DEM/overlays on free CPU
         site_dir = tmp / "site"
-        subprocess.run([
+        site_cmd = [
             icechunk_python, str(ROOT / "ops" / "woof_to_site_nested.py"),
             "--d01-sfc", str(tmp / "d01_sfc.npz"),
             "--d01-static", str(tmp / "d01_static.npz"),
@@ -532,7 +534,11 @@ def postprocess_site_and_icechunk(
             "--static-dir", str(ROOT / "web" / "v2" / "data"),
             "--base-url", PUBLIC_BASE,
             "--out", str(site_dir),
-        ], check=True)
+        ]
+        trails_geo = ROOT / "config" / "sf_trails.geojson"
+        if trails_geo.exists():
+            site_cmd += ["--trails", str(trails_geo)]
+        subprocess.run(site_cmd, check=True)
         s3 = s3_client_from_sts(sts)
         sub_prefix = f"{S3_PREFIX}/live/runs/{cyc_z}"
         n_site = 0
@@ -541,7 +547,7 @@ def postprocess_site_and_icechunk(
                 continue
             rel = p.relative_to(site_dir).as_posix()
             extra = {"CacheControl": "public, max-age=31536000, immutable"}
-            if p.suffix == ".json":
+            if p.suffix == ".json" or p.suffix == ".geojson":
                 extra["ContentType"] = "application/json"
             elif p.suffix == ".png":
                 extra["ContentType"] = "image/png"

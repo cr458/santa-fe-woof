@@ -1,0 +1,16 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+
+/*.html
+  Cache-Control: public, max-age=300
+
+/*.js
+  Cache-Control: public, max-age=300
+
+/*.json
+  Cache-Control: public, max-age=300
+
+/data/dem_*.png
+  Cache-Control: public, max-age=604800

@@ -112,6 +112,10 @@ def load_domain(sfc_path: Path, static_path: Path | None = None, subsample: int 
         snow_mm = np.asarray(W["SNOWNC"][::subsample], dtype=np.float32)
     else:
         snow_mm = np.zeros_like(rain)
+    if "SNOWH" in W:
+        snowh_in = np.asarray(W["SNOWH"][::subsample], dtype=np.float32) * 39.3701
+    else:
+        snowh_in = np.zeros_like(rain)
     if "WSPD10MAX" in W:
         wmax = np.asarray(W["WSPD10MAX"][::subsample], dtype=np.float32) * MPH
         wmax[0] = np.nan
@@ -127,7 +131,7 @@ def load_domain(sfc_path: Path, static_path: Path | None = None, subsample: int 
         "xlat": xlat, "xlon": xlon, "hgt": hgt,
         "t2f": (t2k - 273.15) * 1.8 + 32.0,
         "ue": ue, "ve": ve, "wmax": wmax, "e": e, "rh": rh,
-        "snow_in": snow_mm / 25.4, "prec_in": rain / 25.4,
+        "snow_in": snow_mm / 25.4, "snowh_in": snowh_in, "prec_in": rain / 25.4,
     }
 
 
@@ -208,6 +212,8 @@ def main() -> None:
                     help="Subsample factor for d02 (0 = auto-match hourly d01 cadence, 1 = keep native, 4 = 15-min -> hourly)")
     ap.add_argument("--hrrr", type=Path)
     ap.add_argument("--static-dir", type=Path, default=STATIC_DEFAULT)
+    ap.add_argument("--trails", type=Path, default=ROOT / "config" / "sf_trails.geojson",
+                    help="Optional curated GeoJSON trail catalog to emit per-trail forecasts (`trails.json`)")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--base-url", default="https://data.source.coop/geovibes/aeromancy/forecasts/santa-fe-woof")
     ap.add_argument("--note", default="WOOF-ArWen research forecast, not an official NWS product")
@@ -327,6 +333,133 @@ def main() -> None:
         if src_f.exists():
             shutil.copy2(src_f, args.out / fn)
 
+    # Curated trail forecasts (trailhead + high point lapse-adjusted, condition heuristic, best window)
+    trails_out = []
+    if args.trails and args.trails.exists():
+        tfc = json.loads(args.trails.read_text())
+        feats = tfc.get("features", [])
+        if feats:
+            th_lat = np.array([f["properties"]["trailhead"]["lat"] for f in feats])
+            th_lon = np.array([f["properties"]["trailhead"]["lon"] for f in feats])
+            hi_lat = np.array([f["properties"]["high_point"]["lat"] for f in feats])
+            hi_lon = np.array([f["properties"]["high_point"]["lon"] for f in feats])
+            wth1 = build_weights(d1["xlat"], d1["xlon"], th_lat, th_lon)
+            whi1 = build_weights(d1["xlat"], d1["xlon"], hi_lat, hi_lon)
+            wth2 = build_weights(d2["xlat"], d2["xlon"], th_lat, th_lon) if d2 is not None else None
+            whi2 = build_weights(d2["xlat"], d2["xlon"], hi_lat, hi_lon) if d2 is not None else None
+            zth1, zhi1 = apply_weights(wth1, d1["hgt"]), apply_weights(whi1, d1["hgt"])
+            zth2 = apply_weights(wth2, d2["hgt"]) if wth2 is not None else np.full(len(feats), np.nan)
+            zhi2 = apply_weights(whi2, d2["hgt"]) if whi2 is not None else np.full(len(feats), np.nan)
+            r1 = lambda x: None if not np.isfinite(x) else round(float(x), 1)
+            r2 = lambda x: None if not np.isfinite(x) else round(float(x), 2)
+
+            for i, feat in enumerate(feats):
+                p = feat["properties"]
+                use_d2 = d2 is not None and np.isfinite(zth2[i]) and np.isfinite(zhi2[i])
+                dom = d2 if use_d2 else d1
+                w_th, z_th = (wth2, zth2[i]) if use_d2 else (wth1, zth1[i])
+                w_hi, z_hi = (whi2, zhi2[i]) if use_d2 else (whi1, zhi1[i])
+                if not (np.isfinite(z_th) and np.isfinite(z_hi)):
+                    continue
+                zt_th = p["trailhead"]["elev_ft"] / FT
+                zt_hi = p["high_point"]["elev_ft"] / FT
+                S = {k: [] for k in ("th_t", "hi_t", "hi_wchill", "hi_wspd", "hi_gust",
+                                     "hi_precip_hr", "hi_snow_acc", "hi_snow_depth", "hi_rh")}
+                prev_pr = 0.0
+                for t in range(dom["nt"]):
+                    t_th = float(apply_weights(w_th, dom["t2f"][t])[i]) - LAPSE_F_PER_M * (zt_th - z_th)
+                    t_hi = float(apply_weights(w_hi, dom["t2f"][t])[i]) - LAPSE_F_PER_M * (zt_hi - z_hi)
+                    ue = float(apply_weights(w_hi, dom["ue"][t])[i])
+                    ve = float(apply_weights(w_hi, dom["ve"][t])[i])
+                    sp = float(np.hypot(ue, ve) * MPH)
+                    gs = float(apply_weights(w_hi, dom["wmax"][t])[i]) if t else np.nan
+                    pr = float(apply_weights(w_hi, dom["prec_in"][t])[i])
+                    sn = float(apply_weights(w_hi, dom["snow_in"][t])[i])
+                    sd = float(apply_weights(w_hi, dom["snowh_in"][t])[i])
+                    rh = float(apply_weights(w_hi, dom["rh"][t])[i])
+                    S["th_t"].append(r1(t_th))
+                    S["hi_t"].append(r1(t_hi))
+                    S["hi_wchill"].append(r1(float(wind_chill_f(np.array(t_hi), np.array(sp)))))
+                    S["hi_wspd"].append(r1(sp))
+                    S["hi_gust"].append(r1(gs))
+                    S["hi_precip_hr"].append(r2(max(0.0, pr - prev_pr)))
+                    S["hi_snow_acc"].append(r2(sn))
+                    S["hi_snow_depth"].append(r1(sd))
+                    S["hi_rh"].append(int(round(float(np.clip(rh, 0, 100)))))
+                    prev_pr = pr
+
+                th_vals = [x for x in S["th_t"] if x is not None]
+                hi_vals = [x for x in S["hi_t"] if x is not None]
+                w_vals = [x for x in S["hi_wspd"] if x is not None]
+                g_vals = [x for x in S["hi_gust"] if x is not None]
+                sd_max = max((x for x in S["hi_snow_depth"] if x is not None), default=0.0)
+                sn_tot = max((x for x in S["hi_snow_acc"] if x is not None), default=0.0)
+                pr_tot = round(sum(x for x in S["hi_precip_hr"] if x is not None), 2)
+                w_max = max(w_vals, default=0.0)
+                g_max = max(g_vals, default=w_max)
+                t_min_th, t_max_th = (min(th_vals), max(th_vals)) if th_vals else (None, None)
+                t_min_hi, t_max_hi = (min(hi_vals), max(hi_vals)) if hi_vals else (None, None)
+
+                # Santa Fe trail condition heuristic (snowpack / freeze-thaw mud / wet / windy / dry)
+                freeze_thaw = (t_min_th is not None and t_max_th is not None and t_min_th <= 31.0 and t_max_th >= 37.0)
+                shady = p.get("dominant_aspect") in ("N", "NE", "NW")
+                if sd_max >= 3.0 or sn_tot >= 2.0:
+                    cond, note = "snow-packed", f"{max(sd_max, sn_tot):.1f} in snow at high point"
+                elif freeze_thaw and (pr_tot >= 0.08 or sd_max >= 0.4 or (shady and sd_max >= 0.2)):
+                    cond, note = "freeze-thaw-mud", "Freeze-thaw mud risk: below freezing overnight, afternoon thaw with moisture"
+                elif pr_tot >= 0.15:
+                    cond, note = "wet", f"{pr_tot:.2f} in moisture forecast"
+                elif g_max >= 32.0 or w_max >= 24.0:
+                    cond, note = "windy-ridge", f"Exposed gusts to {g_max:.0f} mph at high point"
+                else:
+                    cond, note = "dry", "Dry · favorable trail conditions"
+
+                # Best 3-hour window (lowest discomfort: dry + calm + near 55°F, within first 36 h)
+                best_h = [0, min(3, dom["nt"] - 1)]
+                if dom["nt"] >= 4:
+                    best_score = 1e9
+                    lim = min(dom["nt"] - 3, 34)
+                    for h0 in range(0, max(1, lim)):
+                        sl_t = [x for x in S["th_t"][h0:h0 + 3] if x is not None]
+                        sl_w = [x for x in S["hi_wspd"][h0:h0 + 3] if x is not None]
+                        sl_p = sum(x for x in S["hi_precip_hr"][h0:h0 + 3] if x is not None)
+                        if not sl_t:
+                            continue
+                        sc = abs(np.mean(sl_t) - 55.0) + 1.5 * (np.mean(sl_w) if sl_w else 0.0) + 250.0 * sl_p
+                        if sc < best_score:
+                            best_score = sc
+                            best_h = [h0, h0 + 3]
+
+                trails_out.append({
+                    "id": p["id"],
+                    "name": p["name"],
+                    "area": p["area"],
+                    "activities": p["activities"],
+                    "distance_mi": p["distance_mi"],
+                    "elev_span_ft": p["elev_span_ft"],
+                    "dominant_aspect": p["dominant_aspect"],
+                    "grid": "d02_333m" if use_d2 else "d01_1km",
+                    "trailhead": {**p["trailhead"], "model_ground_ft": int(round(z_th * FT))},
+                    "high_point": {**p["high_point"], "model_ground_ft": int(round(z_hi * FT))},
+                    "summary": {
+                        "condition": cond,
+                        "condition_note": note,
+                        "th_temp_range_f": [t_min_th, t_max_th],
+                        "hi_temp_range_f": [t_min_hi, t_max_hi],
+                        "max_wind_mph": round(w_max, 1),
+                        "max_gust_mph": round(g_max, 1),
+                        "precip_total_in": pr_tot,
+                        "snow_new_in": round(sn_tot, 1),
+                        "snow_depth_hi_in": round(sd_max, 1),
+                        "best_window_hours": best_h,
+                    },
+                    "series": S,
+                })
+            shutil.copy2(args.trails, args.out / "trails.geojson")
+            (args.out / "trails.json").write_text(
+                json.dumps({"schema": "sfwx.trails/v1", "init": d1["init"].strftime("%Y-%m-%dT%H:%M:%SZ"), "trails": trails_out}, separators=(",", ":"))
+            )
+
     not_avail = {
         "snowlvl": "Snow level needs 3-D upper-air fields not retained in the slim surface extract.",
         "sky": "Cloud cover is not retained in the slim surface extract.",
@@ -359,6 +492,7 @@ def main() -> None:
         "source": {"d01_frames": [d1["files"][0], d1["files"][-1]], "hrrr": hmeta.get("source")},
         "points": "points.json", "places": "places.json", "dem": m0.get("dem"),
         "rivers": "rivers.json", "towns": "towns.json", "verify": "verify.json",
+        **({"trails": "trails.json", "trails_geojson": "trails.geojson"} if trails_out else {}),
     }
     (args.out / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False))
     (args.out / "points.json").write_text(json.dumps({"schema": "sfwx.points/v2", "sample": False, "points": pts}, separators=(",", ":")))
