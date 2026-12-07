@@ -20,6 +20,7 @@ import argparse
 import base64
 import datetime as dt
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -240,15 +241,25 @@ def run_free_cpu_prep(
     woof_cpu_bin: str,
     work_dir: Path,
 ) -> Path:
-    """Run `woof go --prepare-only` on the free host/CI CPU and pack `hrrr-hierarchy.tar.gz`."""
+    """Run official 3-stage CPU prep (`woof fetch` -> `prepare_hrrr_wrf` -> `hrrr_hierarchy_direct`)
+    and pack slim `hrrr-hierarchy.tar.gz` (skips stock-WRF oracle export and avoids `woof go`'s
+    113 GiB forecast+pictures disk gate on 4-vCPU CI runners)."""
     t0 = time.time()
     ensure_cpu_prep_cache()
     work_dir.mkdir(parents=True, exist_ok=True)
     poly = work_dir / "sf_nest333_box.geojson"
     poly.write_text(json.dumps(NEST_POLYGON_GEOJSON) + "\n")
     toml = work_dir / "sf_prep.toml"
-    prep_out = work_dir / "prep"
-    shutil.rmtree(prep_out, ignore_errors=True)
+    downloads = work_dir / "downloads"
+    prep_root = work_dir / "hrrr-root-prep"
+    tree_root = work_dir / "hrrr-hierarchy"
+    for d in (downloads, prep_root, tree_root):
+        shutil.rmtree(d, ignore_errors=True)
+
+    woof_py = str(Path(woof_cpu_bin).resolve().parent / "python")
+    geog_root = Path.home() / ".local" / "share" / "woof" / "WPS_GEOG"
+    cyc_clean = cycle.rstrip("Z")
+    cyc_wrf = dt.datetime.strptime(cyc_clean, "%Y-%m-%dT%H").strftime("%Y-%m-%d_%H:%M:%S")
 
     env = os.environ.copy()
     ncpu = str(os.cpu_count() or 4)
@@ -258,30 +269,76 @@ def run_free_cpu_prep(
     subprocess.run([
         woof_cpu_bin, "domain", "--polygon", str(poly), "--buffer-km", buffer_km,
         "--root-dx", "1", "--chain", "3", "--source", "hrrr",
-        "--cycle", cycle, "--hours", str(hours), "--card", "24gb",
+        "--cycle", cyc_clean, "--hours", str(hours), "--card", "24gb",
         "--physics-profile", profile, "--clock", "fixed",
-        "--out", str(toml), "--name", f"sf-prep-{cycle}",
+        "--out", str(toml), "--name", f"sf-prep-{cyc_clean}",
     ], env=env, check=True)
 
-    log(f"Starting free CPU prep: cycle={cycle} hours={hours} ncpu={ncpu}")
+    # Stage 1: fetch actual .idx-subset HRRR files (~21 GiB for 48 h)
+    log(f"Stage 1/3: woof fetch HRRR idx-subset cycle={cyc_clean} hours={hours} ncpu={ncpu}")
     subprocess.run([
-        woof_cpu_bin, "go", str(toml), "--prepare-only", "--transport", "s3",
-        "--outdir", str(prep_out), "--run-stamp", "off",
+        woof_cpu_bin, "fetch", "--source", "hrrr",
+        "--cycle", cyc_clean, "--hours", str(hours),
+        "--transport", "s3", "--mode", "idx-subset",
+        "--p-top-pa", "5000", "--author-front-door-manifest",
+        "--out", str(downloads),
     ], env=env, check=True)
 
-    chain = prep_out / "chain" / "hrrr-hierarchy"
-    if not chain.exists():
-        hits = list(prep_out.rglob("manifest.json"))
-        chain = hits[0].parent if hits else prep_out
-    arc = work_dir / f"hrrr_hierarchy_{cycle.replace(':', '')}.tar.gz"
-    # Exclude optional stock-WRF oracle export (wrf-native-input/): woof sim never reads it
-    # and excluding it cuts staging bundle size & transfer by ~45%!
+    manifest_src = downloads / "SHA256SUMS"
+    manifest_copy = work_dir / "hrrr-source-SHA256SUMS"
+    shutil.copy2(manifest_src, manifest_copy)
+    manifest_sha = hashlib.sha256(manifest_copy.read_bytes()).hexdigest()
+
+    # Stage 2: root d01 preparation (--skip-stock-wrf-export), then immediately free ~21 GiB downloads!
+    log(f"Stage 2/3: tools.prepare_hrrr_wrf (root d01, {hours}h)")
+    subprocess.run([
+        woof_py, "-m", "tools.prepare_hrrr_wrf",
+        "--source-root", str(downloads),
+        "--source-manifest", str(manifest_copy),
+        "--source-manifest-sha256", manifest_sha,
+        "--experiment-config", str(toml),
+        "--domain-spec", str(work_dir / "sf_prep.d01-target.json"),
+        "--namelist-input", str(work_dir / "sf_prep.namelist.input"),
+        "--wps-namelist", str(work_dir / "sf_prep.namelist.wps"),
+        "--geog-root", str(geog_root),
+        "--cycle", cyc_wrf,
+        "--run-seconds", str(int(hours * 3600)),
+        "--history-interval-seconds", "3600",
+        "--skip-stock-wrf-export",
+        "--physics-profile", profile,
+        "--output-root", str(prep_root),
+    ], env=env, check=True)
+    shutil.rmtree(downloads, ignore_errors=True)
+    log("Reclaimed HRRR download directory before child hierarchy init")
+
+    # Stage 3: child d02 333 m hierarchy init + SNODAS (--no-stock-wrf-export -> zero oracle bloat!)
+    log("Stage 3/3: woof.hrrr_hierarchy_direct (d02 333 m + SNODAS, --no-stock-wrf-export)")
+    subprocess.run([
+        woof_py, "-m", "woof.hrrr_hierarchy_direct",
+        "--root-preparation", str(prep_root),
+        "--root-domain-spec", str(work_dir / "sf_prep.d01-target.json"),
+        "--wps-namelist", str(work_dir / "sf_prep.namelist.wps"),
+        "--namelist-input", str(work_dir / "sf_prep.namelist.input"),
+        "--stock-wrf-namelist-input", str(work_dir / "sf_prep.stock.namelist.input"),
+        "--geog-root", str(geog_root),
+        "--source-manifest", str(manifest_copy),
+        "--source-manifest-sha256", manifest_sha,
+        "--cycle", cyc_wrf,
+        "--no-stock-wrf-export",
+        "--output-root", str(tree_root),
+    ], env=env, check=True)
+    if not (tree_root / "experiment.toml").exists():
+        shutil.copy2(toml, tree_root / "experiment.toml")
+    shutil.rmtree(prep_root, ignore_errors=True)
+
+    arc = work_dir / f"hrrr_hierarchy_{cyc_clean.replace(':', '')}.tar.gz"
     def _skip_wrf_oracle(ti: tarfile.TarInfo):
         if ti.name == "hrrr-hierarchy/wrf-native-input" or ti.name.startswith("hrrr-hierarchy/wrf-native-input/"):
             return None
         return ti
     with tarfile.open(arc, "w:gz", compresslevel=1) as tf:
-        tf.add(chain, arcname="hrrr-hierarchy", filter=_skip_wrf_oracle)
+        tf.add(tree_root, arcname="hrrr-hierarchy", filter=_skip_wrf_oracle)
+    shutil.rmtree(tree_root, ignore_errors=True)
     log(f"Free CPU prep done in {time.time()-t0:.1f}s -> {arc.name} ({arc.stat().st_size/1e6:.1f} MB)")
     return arc
 
