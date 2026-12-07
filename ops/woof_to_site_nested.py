@@ -204,7 +204,8 @@ def main() -> None:
     ap.add_argument("--d01-static", type=Path)
     ap.add_argument("--d02-sfc", type=Path)
     ap.add_argument("--d02-static", type=Path)
-    ap.add_argument("--d02-subsample", type=int, default=4, help="Subsample 15-min d02 to hourly (4) or keep native (1)")
+    ap.add_argument("--d02-subsample", type=int, default=0,
+                    help="Subsample factor for d02 (0 = auto-match hourly d01 cadence, 1 = keep native, 4 = 15-min -> hourly)")
     ap.add_argument("--hrrr", type=Path)
     ap.add_argument("--static-dir", type=Path, default=STATIC_DEFAULT)
     ap.add_argument("--out", type=Path, required=True)
@@ -214,7 +215,12 @@ def main() -> None:
     args = ap.parse_args()
 
     d1 = load_domain(args.d01_sfc, args.d01_static, subsample=1)
-    d2 = load_domain(args.d02_sfc, args.d02_static, subsample=args.d02_subsample) if args.d02_sfc else None
+    d2_sub = args.d02_subsample
+    if args.d02_sfc and d2_sub <= 0:
+        with np.load(args.d02_sfc, allow_pickle=False) as w2_peek:
+            n2 = len(w2_peek["files"])
+        d2_sub = max(1, int(round((n2 - 1) / max(1, d1["nt"] - 1)))) if n2 > d1["nt"] else 1
+    d2 = load_domain(args.d02_sfc, args.d02_static, subsample=d2_sub) if args.d02_sfc else None
 
     hrrr = None
     hmeta = {}

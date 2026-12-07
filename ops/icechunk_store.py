@@ -32,7 +32,7 @@ DEFAULT_BUCKET = "geovibes"
 DEFAULT_PREFIX = "aeromancy/forecasts/santa-fe-woof/store.icechunk"
 DEFAULT_ENDPOINT = "https://data.source.coop"
 DEFAULT_REGION = "us-west-2"
-DEFAULT_ENV_FILE = Path("/home/christopherren/.config/source-coop/env")
+DEFAULT_ENV_FILE = Path.home() / ".config" / "source-coop" / "env"
 
 EPOCH_HRRRV4 = dt.datetime(2020, 12, 2, 0, 0, tzinfo=dt.timezone.utc)
 STEP_HOURS = 6  # 00, 06, 12, 18Z synoptic cycles

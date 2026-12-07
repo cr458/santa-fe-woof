@@ -94,6 +94,23 @@ python3 ops/backfill_orchestrator.py status
 python3 ops/backfill_orchestrator.py run --gpu L4 --min-cu-balance 500 --max-runs 10 --commit-icechunk
 ```
 
+## 4b. Activating Unattended 2×/day Live Forecasts (GitHub Actions)
+
+The workflow `.github/workflows/live_forecast.yml` runs **`woof go --prepare-only` on the free 4-vCPU GitHub Actions runner**, packs a slim `hrrr-hierarchy.tar.gz` (excluding the optional stock-WRF `wrf-native-input/` export, cutting transfer by 45%), streams it through Source Coop `staging/`, runs **`woof sim`** on Colab (`L4` 30 s probe → `T4` fallback) with **zero GPU prep time** (`60.2 s` parallel fresh-T4 bootstrap, skipping the 2.28 GB `CGLC_MODIS_LCZ.tif` / `WPS_GEOG` / `soilgrids` downloads), mints a **second fresh 1-h STS token post-sim** (preventing 1-h STS expiry during ~1.85 h runs), stops the Colab VM immediately, then renders the full nested `web/v2` site bundle (`ops/woof_to_site_nested.py` with repo `web/v2/data`), appends + stitches `store.icechunk`, flips `live/latest.json` LAST, and deletes `staging/`.
+
+- **Verified free-prep benchmark (7 Dec 2026, `docs/free_prep_benchmark.json`):** `78.0 s` warm / `83.0 s` cold GLO-30 for 6 h nested on 4 vCPUs (`147.2 MB` slim `tar.gz`) → projects `~5–6 min` & `~525 MB` for 48 h at **`0 CU`**, cutting `2×/day × 48 h` Colab T4 cost from **`~211 CU/mo` → `~147–155 CU/mo`** (**saving `~55–64 CU/mo`**!).
+- **Static cache fix (`CGLC_MODIS_LCZ.tif.sha256.json`):** Uploaded the 235-byte sidecar to `cache/woof-1.2.2/manifest.json` (plus defensive writes in `ops/live_job.py` and `ops/run_live_scheduler.py`) so fresh VMs never re-download the 2.28 GB Zenodo GeoTIFF.
+
+1. **Source Coop OIDC trust (zero static Source Coop secrets):** In Source Coop (`geovibes` → Service Accounts → `geovibes--sf-woof`), add a GitHub Actions OIDC trust for `cr458/santa-fe-woof` (`ref: refs/heads/main`).
+2. **Colab CLI OAuth secret:** Pipe your local Colab CLI keyring token directly into GitHub Actions secret `COLAB_OAUTH_TOKEN_JSON` (never printed to stdout):
+   ```bash
+   ~/.local/share/uv/tools/google-colab-cli/bin/python -c \
+     'import keyring; print(keyring.get_password("google-colab-cli", "oauth_token") or "")' \
+     | gh secret set COLAB_OAUTH_TOKEN_JSON --repo cr458/santa-fe-woof
+   ```
+   *(Verified `KEYRING_SERVICE_NAME = "google-colab-cli"` and `KEYRING_USERNAME = "oauth_token"` in `colab_cli/auth.py`; `.github/workflows/live_forecast.yml` writes it to `~/.config/colab-cli/token.json` with `PYTHON_KEYRING_BACKEND=keyring.backends.fail.Keyring`.)*
+3. **Test & enable schedule:** Run **Actions → Live Santa Fe WOOF Forecast (2x/day) → Run workflow** manually once (`hours=24` or `48`, `flip_latest=false` first), then uncomment `schedule: - cron: "20 1,13 * * *"` (`01:20Z` & `13:20Z` ≈ `6:20 am` & `6:20 pm MST`).
+
 ## 5. Key Data Integrity Notes
 
 - **Verified `SFWN5` (Santa Fe Watershed RAWS) location:** `35.68686°N, -105.86031°W, 2,361.9 m` (official NWS API, matches MADIS `2,362 m` and 30 m DEM `2,358 m`; supersedes stale IEM `NM_DCP` entry `35.6739, -105.8664, 2,600 m`). See `ops/stations_registry.py`.

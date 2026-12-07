@@ -1,0 +1,70 @@
+{
+  "benchmark": "free_cpu_prep_and_sim_only_t4_verification",
+  "date_utc": "2026-12-07T16:36:00Z",
+  "cycle": "2026-12-06T12Z",
+  "woof_version": "1.2.2",
+  "critical_bugs_caught_and_fixed": [
+    "Missing 235-byte CGLC_MODIS_LCZ.tif.sha256.json sidecar in Source Coop cache caused WOOF to silently re-download 2.28 GB from Zenodo on first prep of every fresh VM (now uploaded to cache/woof-1.2.2/manifest.json + defensive write in ops/live_job.py and ops/run_live_scheduler.py).",
+    "ops/live_job.py ensure_woof() raced with parallel restore_cache() on Thompson tables (fixed by splitting install_woof_venv() + post-join verify_woof_assets()).",
+    "ops/live_job.py qa_and_extract() imported netCDF4 under Colab system python3 instead of /content/woof-env/bin/python (fixed via internal --extract-only venv fallback).",
+    "ops/woof_to_site_nested.py defaulted --d02-subsample=4, which downsampled hourly d02 4x (fixed with --d02-subsample=0 auto-match + moved site rendering to free host/CI runner using repo web/v2/data).",
+    ".github/workflows/live_forecast.yml had recast-woof==1.2.2 (missing [geog] extra) and inputs.flip_latest != false which evaluated false on cron schedule events (fixed to recast-woof[geog]==1.2.2 and github.event_name == 'schedule' || inputs.flip_latest)."
+  ],
+  "free_cpu_prep_4vcpu": {
+    "cpu_cap": "taskset -c 0-3 (mirrors free GitHub Actions ubuntu-latest 4-vCPU runner)",
+    "prep_hours": 6,
+    "run1_cold_glo30_lcz_cache_hit_s": 83.02,
+    "run2_warm_gha_cache_hit_s": 78.02,
+    "stages_warm_6h": {
+      "hrrr_s3_fetch_7fhr_3.1gib_s": 32.2,
+      "root_d01_prepare_s": 27.0,
+      "child_d02_hierarchy_init_and_snodas_s": 12.29
+    },
+    "bundle_sizes_6h": {
+      "raw_full_with_wrf_oracle_mb": 776.6,
+      "raw_slim_no_wrf_oracle_mb": 465.4,
+      "tar_gz1_full_mb": 269.44,
+      "tar_gz1_slim_mb": 147.24,
+      "slim_fixed_ic_static_raw_mb": 295.4,
+      "slim_lbc_per_hour_raw_mb": 28.33,
+      "compression_ratio_gzip1": 3.16
+    },
+    "projected_48h_gha_ubuntu_latest": {
+      "prep_wall_min": "5.0-6.5",
+      "slim_tar_gz1_mb": 525,
+      "colab_cu_cost": 0.0
+    }
+  },
+  "fresh_colab_t4_sim_only_1h": {
+    "gpu": "NVIDIA Tesla T4 (sm_75, 1.32 CU/hr)",
+    "speed_tier": "fast (dt=10/3.33s, ns=6, bldt=0, SF_D02_DIFF_EVERY=3)",
+    "slim_bundle_without_wrf_native_input_passed": true,
+    "staging_upload_s": 5.2,
+    "bootstrap_wall_s": 60.2,
+    "bootstrap_breakdown_s": {
+      "restore_cache_sim_only_311mb": 35.9,
+      "prepared_bundle_dl_extract_147mb": 18.2,
+      "uv_install_woof_venv": 58.8,
+      "verify_woof_assets_fetched": []
+    },
+    "woof_sim_1h_wall_s": 396.6,
+    "steady_state_d01_plus_3xd02_step_s": 0.333,
+    "steady_state_per_fhr_s": 135,
+    "qa_pass": true,
+    "d01_frames": 2,
+    "d02_frames": 2,
+    "host_site_bundle_mb": 0.88,
+    "host_site_named_points_total": 12,
+    "host_site_named_points_on_d02_333m": 8,
+    "total_test_cu_spent": 0.39,
+    "balance_after_test_cu": 859.21
+  },
+  "projected_2x_daily_48h_operational_cost": {
+    "cycles_per_month": 60,
+    "per_cycle_t4_hours_fast_sim_only": 1.85,
+    "per_cycle_cu_t4": 2.44,
+    "monthly_cu_t4_free_cpu_prep": 147,
+    "monthly_cu_t4_on_gpu_prep_previous": 211,
+    "monthly_cu_savings": 64
+  }
+}

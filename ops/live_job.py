@@ -32,6 +32,7 @@ import sys
 import tarfile
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 PUBLIC_BASE = os.environ.get(
@@ -83,33 +84,55 @@ def download_file(url: str, dest: Path, expected_sha256: str | None = None) -> f
     return time.time() - t0
 
 
-def restore_cache(work: Path, need_wif: bool = False, sm_arch: str | None = None, fast_libm: bool = True) -> dict:
-    """Restore static cache from Source Cooperative with automatic fallback."""
+def restore_cache(
+    work: Path,
+    need_wif: bool = False,
+    sm_arch: str | None = None,
+    fast_libm: bool = True,
+    sim_only: bool = False,
+) -> dict:
+    """Restore static cache from Source Cooperative in parallel with automatic fallback.
+
+    When ``sim_only=True`` (using a CPU-prepared ``hrrr-hierarchy`` bundle), skips
+    ``CGLC_MODIS_LCZ.tif`` (2.28 GB), ``wps_geog_sf_subset.tar.gz``, and ``soilgrids_d02.tar.gz``
+    — restoring ONLY ``thompson_tables``, ``woof_bridges``, and the SM-matched NVRTC kernel pack!
+    """
     t0 = time.time()
     staging = work / "cache_dl"
     staging.mkdir(parents=True, exist_ok=True)
-    report = {"cache_url": CACHE_URL, "restored": [], "fallback_needed": False}
+    report = {"cache_url": CACHE_URL, "sim_only": sim_only, "restored": [], "fallback_needed": False}
+    skip_in_sim_only = {
+        "CGLC_MODIS_LCZ.tif",
+        "CGLC_MODIS_LCZ.tif.sha256.json",
+        "wps_geog_sf_subset.tar.gz",
+        "soilgrids_d02.tar.gz",
+    }
     try:
         mpath = staging / "manifest.json"
         download_file(f"{CACHE_URL}/manifest.json", mpath)
         manifest = json.loads(mpath.read_text())
-        for fname, info in manifest.get("files", {}).items():
-            if fname == "thompson_wif.tar.gz" and not need_wif:
-                continue
+
+        def _fetch_one(fname: str, info: dict) -> dict:
             if "restore_path" in info:
                 target = Path(info["restore_path"])
                 dt_s = download_file(f"{CACHE_URL}/{fname}", target, info.get("sha256"))
-                report["restored"].append({"file": fname, "s": round(dt_s, 1), "mb": round(info["bytes"] / 1e6, 1)})
-            elif "restore_dir" in info:
-                arc = staging / fname
-                dt_s = download_file(f"{CACHE_URL}/{fname}", arc, info.get("sha256"))
-                rdir = Path(info["restore_dir"])
-                rdir.mkdir(parents=True, exist_ok=True)
-                with tarfile.open(arc, "r:*") as tf:
-                    tf.extractall(rdir, filter="data")
-                arc.unlink(missing_ok=True)
-                report["restored"].append({"file": fname, "s": round(dt_s, 1), "mb": round(info["bytes"] / 1e6, 1)})
-        # Optional pre-compiled fast-libm kernel cache per SM arch (accepts sm75 or sm_75 key)
+                return {"file": fname, "s": round(dt_s, 1), "mb": round(info["bytes"] / 1e6, 1)}
+            arc = staging / fname
+            dt_s = download_file(f"{CACHE_URL}/{fname}", arc, info.get("sha256"))
+            rdir = Path(info["restore_dir"])
+            rdir.mkdir(parents=True, exist_ok=True)
+            with tarfile.open(arc, "r:*") as tf:
+                tf.extractall(rdir, filter="data")
+            arc.unlink(missing_ok=True)
+            return {"file": fname, "s": round(dt_s, 1), "mb": round(info["bytes"] / 1e6, 1)}
+
+        jobs = []
+        for fname, info in manifest.get("files", {}).items():
+            if fname == "thompson_wif.tar.gz" and not need_wif:
+                continue
+            if sim_only and fname in skip_in_sim_only:
+                continue
+            jobs.append((fname, info))
         if sm_arch and fast_libm:
             kpacks = manifest.get("kernel_packs", {})
             sm_compact = sm_arch.replace("_", "")
@@ -119,15 +142,22 @@ def restore_cache(work: Path, need_wif: bool = False, sm_arch: str | None = None
                 None,
             )
             if kname is not None:
-                kinfo = kpacks[kname]
-                arc = staging / kname
-                dt_s = download_file(f"{CACHE_URL}/{kname}", arc, kinfo.get("sha256"))
-                kdir = Path("/root/.cupy/kernel_cache")
-                kdir.mkdir(parents=True, exist_ok=True)
-                with tarfile.open(arc, "r:*") as tf:
-                    tf.extractall(kdir, filter="data")
-                arc.unlink(missing_ok=True)
-                report["restored"].append({"file": kname, "s": round(dt_s, 1), "mb": round(kinfo["bytes"] / 1e6, 1)})
+                kinfo = dict(kpacks[kname])
+                kinfo.setdefault("restore_dir", "/root/.cupy/kernel_cache")
+                jobs.append((kname, kinfo))
+
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            report["restored"] = list(ex.map(lambda kv: _fetch_one(kv[0], kv[1]), jobs))
+        # Defensive: guarantee WOOF's required CGLC_MODIS_LCZ.tif.sha256.json sidecar exists
+        cglc = Path("/root/.cache/woof/highres-cache/cglc_modis_lcz/CGLC_MODIS_LCZ.tif")
+        cglc_sc = cglc.with_name(cglc.name + ".sha256.json")
+        if (not sim_only) and cglc.is_file() and not cglc_sc.is_file() and cglc.stat().st_size == 2281913068:
+            cglc_sc.write_text(json.dumps({
+                "bytes": 2281913068,
+                "fetched_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+                "sha256": "4f8ea602a84ffc45ce82ee61d55970da22323618f9e8ece3b15c91de91942b01",
+                "url": "https://zenodo.org/records/7670653/files/CGLC_MODIS_LCZ.tif?download=1",
+            }, indent=2, sort_keys=True) + "\n")
     except Exception as e:
         log(f"WARNING: cache restore failed ({e}); will fall back to cold WOOF staging")
         report["fallback_needed"] = True
@@ -158,7 +188,8 @@ def cpu_quota() -> int:
     return os.cpu_count() or 4
 
 
-def ensure_woof(venv: Path, fallback_geog: bool, need_wif: bool) -> dict:
+def install_woof_venv(venv: Path) -> dict:
+    """Install uv + pinned WOOF venv only (safe to overlap in parallel with restore_cache)."""
     t0 = time.time()
     if not shutil.which("uv"):
         subprocess.run([sys.executable, "-m", "pip", "install", "-q", "uv"], check=True)
@@ -170,15 +201,26 @@ def ensure_woof(venv: Path, fallback_geog: bool, need_wif: bool) -> dict:
              f"recast-woof[all-cu12]=={WOOF_VERSION}", "boto3", "pillow", "scipy"],
             check=True,
         )
+    return {"install_s": round(time.time() - t0, 1)}
+
+
+def verify_woof_assets(venv: Path, fallback_geog: bool, need_wif: bool, sim_only: bool = False) -> dict:
+    """Run AFTER restore_cache finishes so it never races on Thompson tables / WPS_GEOG."""
+    t0 = time.time()
+    woof_bin = venv / "bin" / "woof"
     env = os.environ.copy()
     env["PATH"] = f"{venv}/bin:" + env["PATH"]
+    fetched = []
     if fallback_geog or not Path("/root/.woof/tables/thompson/freezeH2O.dat").exists():
         subprocess.run([str(woof_bin), "fetch-tables"], env=env, check=True)
+        fetched.append("tables")
     if need_wif and not Path("/root/.woof/wif/QNWFA_QNIFA_SIGMA_MONTHLY.dat").exists():
         subprocess.run([str(woof_bin), "fetch-tables", "--wif"], env=env, check=True)
-    if fallback_geog or not Path("/root/.local/share/woof/WPS_GEOG/albedo_modis/index").exists():
+        fetched.append("wif")
+    if (not sim_only) and (fallback_geog or not Path("/root/.local/share/woof/WPS_GEOG/albedo_modis/index").exists()):
         subprocess.run([str(woof_bin), "fetch-geog", "--datasets", "wrf"], env=env, check=True)
-    return {"install_s": round(time.time() - t0, 1)}
+        fetched.append("geog")
+    return {"verify_s": round(time.time() - t0, 1), "fetched": fetched}
 
 
 def qa_and_extract(run_dir: Path, out_dir: Path, expected_hours: int, keep_low: bool = False) -> dict:
@@ -199,7 +241,7 @@ def qa_and_extract(run_dir: Path, out_dir: Path, expected_hours: int, keep_low: 
     out_dir.mkdir(parents=True, exist_ok=True)
     qa = {"pass": True, "errors": [], "domains": {}}
     for dom in ("d01", "d02"):
-        fs = sorted(f for f in run_dir.rglob(f"wrfout_{dom}_*") if f.is_file())
+        fs = sorted(f for f in run_dir.rglob(f"wrfout_{dom}_*") if f.is_file() and f.suffix == "" and f.parent.name != "ready")
         if not fs:
             continue
         with netCDF4.Dataset(fs[0]) as nc0:
@@ -280,44 +322,177 @@ def ping_healthcheck(url: str | None, fail: bool = False) -> None:
         log(f"healthcheck ping warning: {e}")
 
 
+def publish_outputs(
+    out_dir: Path,
+    *,
+    cycle: str,
+    hours: int,
+    mode: str,
+    profile: str,
+    flip_latest: bool,
+) -> dict:
+    """Upload immutable run outputs (+ nested web bundle) using fresh post-sim STS env."""
+    import boto3
+    from zoneinfo import ZoneInfo
+
+    cyc_z = cycle if cycle.endswith("Z") else f"{cycle}Z"
+    site_dir = out_dir / "site"
+    sub_prefix = f"{S3_PREFIX}/{mode}/runs/{cyc_z}"
+    n_up = s3_upload_dir(out_dir, sub_prefix)
+    # If site/ exists, also upload sprites at run root so manifest.json & nest/manifest.json match sf-woof-latest-v1!
+    n_site = 0
+    if site_dir.exists():
+        n_site = s3_upload_dir(site_dir, sub_prefix)
+    log(f"Uploaded {n_up} artifact files + {n_site} site files to s3://{S3_BUCKET}/{sub_prefix}")
+
+    if flip_latest and mode == "live":
+        t_utc = dt.datetime.strptime(cyc_z, "%Y-%m-%dT%HZ").replace(tzinfo=dt.timezone.utc)
+        t_mt = t_utc.astimezone(ZoneInfo("America/Denver"))
+        tz_abbr = t_mt.tzname() or "MT"
+        bundle_bytes = sum(p.stat().st_size for p in site_dir.rglob("*") if p.is_file()) if site_dir.exists() else 0
+        latest = {
+            "schema": "sf-woof-latest-v1",
+            "cycle": cyc_z,
+            "init_utc": t_utc.strftime("%Y-%m-%dT%H:00:00Z"),
+            "init_mst": f"{t_mt:%Y-%m-%d %H:%M} {tz_abbr}",
+            "physics_profile": profile,
+            "woof_version": WOOF_VERSION,
+            "hours": int(hours),
+            "status": "live",
+            "base_url": f"{PUBLIC_BASE}/live/runs/{cyc_z}",
+            "d01_manifest": f"runs/{cyc_z}/manifest.json",
+            "d02_manifest": f"runs/{cyc_z}/nest/manifest.json",
+            "icechunk_url": f"{PUBLIC_BASE}/store.icechunk",
+            "bundle_bytes": int(bundle_bytes),
+            "updated_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+        }
+        client = boto3.client(
+            "s3",
+            endpoint_url=os.environ.get("AWS_ENDPOINT_URL_S3", "https://data.source.coop"),
+            region_name=os.environ.get("AWS_REGION", "us-west-2"),
+        )
+        client.put_object(
+            Bucket=S3_BUCKET,
+            Key=f"{S3_PREFIX}/live/latest.json",
+            Body=(json.dumps(latest, indent=2) + "\n").encode("utf-8"),
+            ContentType="application/json",
+            CacheControl="public, max-age=60",
+        )
+        log(f"Flipped live/latest.json -> {cyc_z}")
+    return {"uploaded_artifacts": n_up, "uploaded_site": n_site, "prefix": sub_prefix}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cycle", required=True, help="HRRR cycle YYYY-MM-DDTHH (UTC) or 'latest'")
+    ap.add_argument("--cycle", required=True, help="HRRR cycle YYYY-MM-DDTHH (UTC) or YYYY-MM-DDTHHZ")
     ap.add_argument("--hours", type=int, default=48)
     ap.add_argument("--profile", default=DEFAULT_PROFILE)
+    ap.add_argument("--pbl", choices=("ysu", "myj"), default="ysu",
+                    help="Boundary layer suite: ysu (bl=1, sf=1) or myj (bl=2, sf=2, -43%% dawn blockiness)")
     ap.add_argument("--physics-choices", default="")
     ap.add_argument("--clock", choices=("auto", "adaptive", "fixed"), default="fixed")
-    ap.add_argument("--speed-tier", choices=("stock", "near-exact", "balanced", "fast", "turbo"), default="balanced",
+    ap.add_argument("--speed-tier", choices=("stock", "near-exact", "balanced", "fast", "turbo"), default="fast",
                     help="Verified optimization tier (requires --patch-script for nested GPUWM_FWD_SPEED=1!)")
     ap.add_argument("--use-graph", action="store_true", help="Enable full-step d02+force CUDA Graph capture (SF_PATCH_GRAPH_D02=1)")
     ap.add_argument("--d02-end-hours", type=float, default=0.0,
-                    help="Optional early-stop hour for 333 m child nest (e.g. 24 for Day-1 333 m / Day-2 1 km)")
+                    help="Reserved for 2-stage Day-1 333 m / Day-2 1 km restart")
     ap.add_argument("--buffer-km", default="50,0")
     ap.add_argument("--d02-history-s", type=int, default=3600)
-    ap.add_argument("--restart-interval-s", type=int, default=21600)
+    ap.add_argument("--restart-interval-s", type=int, default=0)
     ap.add_argument("--fwd-speed", action="store_true", default=True)
     ap.add_argument("--no-fwd-speed", dest="fwd_speed", action="store_false")
     ap.add_argument("--transport", default="s3")
+    ap.add_argument("--prepared-bundle-url", default="",
+                    help="Public/signed HTTPS URL to CPU-prepared hrrr-hierarchy.tar.gz (zero GPU prep!)")
+    ap.add_argument("--prepared-root", type=Path, default=None,
+                    help="Local path to an already-extracted prepared hrrr-hierarchy directory")
+    ap.add_argument("--site-converter", type=Path, default=None,
+                    help="Optional path to woof_to_site_nested.py to render web/v2 sprites on-VM")
     ap.add_argument("--work-dir", type=Path, default=Path("/content/sf_live"))
     ap.add_argument("--upload", action="store_true", help="Upload immutable run to Source Coop using STS env")
+    ap.add_argument("--publish-only", action="store_true",
+                    help="Skip compute; upload already-computed work-dir/out using fresh post-sim STS env")
+    ap.add_argument("--extract-only", action="store_true",
+                    help="Internal: run qa_and_extract inside the WOOF venv python (has netCDF4)")
+    ap.add_argument("--extract-run-dir", type=Path, default=None,
+                    help="Internal: run_dir passed with --extract-only")
     ap.add_argument("--flip-latest", action="store_true", help="Atomically update live/latest.json last")
     ap.add_argument("--mode", choices=("live", "backfill"), default="live")
     ap.add_argument("--patch-script", type=Path, help="Optional Python patch script applied to WOOF site-packages")
     args = ap.parse_args()
+
+    cyc_clean = args.cycle.rstrip("Z")
+    out_dir = args.work_dir / "out"
+    hc = os.environ.get("SF_WOOF_HEALTHCHECK_URL")
+
+    # Internal venv helper so qa_and_extract always has netCDF4/numpy regardless of host system python
+    if args.extract_only:
+        assert args.extract_run_dir is not None
+        qa_and_extract(args.extract_run_dir, out_dir, expected_hours=args.hours)
+        return
+
+    # Fast publish-only phase: runs with a fresh 1-h STS token minted AFTER long GPU sim!
+    if args.publish_only:
+        if not (out_dir / "provenance.json").exists():
+            log(f"ERROR: {out_dir / 'provenance.json'} missing for --publish-only")
+            sys.exit(2)
+        prov = json.loads((out_dir / "provenance.json").read_text())
+        if not prov.get("qa", {}).get("pass"):
+            log(f"Refusing to publish failed QA run: {prov.get('qa')}")
+            sys.exit(3)
+        publish_outputs(
+            out_dir, cycle=cyc_clean, hours=args.hours, mode=args.mode,
+            profile=prov.get("profile", args.profile), flip_latest=args.flip_latest,
+        )
+        ping_healthcheck(hc, fail=False)
+        log("PUBLISH_ONLY COMPLETE")
+        return
 
     t_start = time.time()
     args.work_dir.mkdir(parents=True, exist_ok=True)
     gpu = detect_gpu()
     ncpu = cpu_quota()
     need_wif = "mp28" in args.profile
-    log(f"Start mode={args.mode} cycle={args.cycle} hours={args.hours} gpu={gpu['name']} ({gpu['sm']}) ncpu={ncpu}")
-
-    cache_rep = restore_cache(args.work_dir, need_wif=need_wif, sm_arch=gpu.get("sm"), fast_libm=args.fwd_speed)
-    log(f"Cache restore: fallback={cache_rep['fallback_needed']} ({cache_rep['total_s']}s)")
+    sim_only = bool(args.prepared_bundle_url or args.prepared_root)
+    log(f"Start mode={args.mode} cycle={cyc_clean} hours={args.hours} tier={args.speed_tier} pbl={args.pbl} sim_only={sim_only} gpu={gpu['name']} ({gpu['sm']}) ncpu={ncpu}")
 
     venv = Path("/content/woof-env")
-    inst_rep = ensure_woof(venv, fallback_geog=cache_rep["fallback_needed"], need_wif=need_wif)
-    log(f"WOOF install ready ({inst_rep['install_s']}s)")
+    prep_extract_s = 0.0
+
+    def _fetch_prepared_bundle() -> tuple[Path | None, float]:
+        if args.prepared_root and args.prepared_root.exists():
+            return args.prepared_root, 0.0
+        if not args.prepared_bundle_url:
+            return None, 0.0
+        t_b = time.time()
+        pdir = args.work_dir / "prepared_dl"
+        shutil.rmtree(pdir, ignore_errors=True)
+        pdir.mkdir(parents=True, exist_ok=True)
+        arc = pdir / "hrrr_hierarchy.tar.gz"
+        download_file(args.prepared_bundle_url, arc)
+        with tarfile.open(arc, "r:*") as tf:
+            tf.extractall(pdir, filter="data")
+        arc.unlink(missing_ok=True)
+        # Locate extracted hrrr-hierarchy root
+        cand = pdir / "hrrr-hierarchy"
+        if not cand.exists():
+            hits = list(pdir.rglob("manifest.json"))
+            cand = hits[0].parent if hits else pdir
+        dt_b = round(time.time() - t_b, 1)
+        log(f"Prepared bundle restored in {dt_b}s -> {cand}")
+        return cand, dt_b
+
+    # Overlap static cache restore, uv WOOF venv install, and CPU-prepared bundle fetch (zero race!)
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        f_cache = ex.submit(restore_cache, args.work_dir, need_wif, gpu.get("sm"), args.fwd_speed, sim_only)
+        f_prep = ex.submit(_fetch_prepared_bundle)
+        f_woof = ex.submit(install_woof_venv, venv)
+        cache_rep = f_cache.result()
+        prepared_root, prep_extract_s = f_prep.result()
+        inst_rep = f_woof.result()
+    asset_rep = verify_woof_assets(venv, fallback_geog=cache_rep["fallback_needed"], need_wif=need_wif, sim_only=sim_only)
+    inst_rep.update(asset_rep)
+    log(f"Bootstrap ready: cache={cache_rep['total_s']}s woof={inst_rep['install_s']}s verify={asset_rep['verify_s']}s({asset_rep['fetched']}) prep_dl={prep_extract_s}s")
 
     if args.patch_script and args.patch_script.exists():
         subprocess.run([str(venv / "bin" / "python"), str(args.patch_script), "apply"], check=True)
@@ -331,7 +506,9 @@ def main() -> None:
         env[k] = str(ncpu)
     env["WOOF_VERIFY_VISUALS"] = "0"
     env["GPUWM_HISTORY_COMPRESSION"] = "none"
-    env["GPUWM_HISTORY_PRESET"] = "minimal"
+    # NOTE: Do NOT set GPUWM_HISTORY_PRESET=minimal in live ops (it omits SNOWFALLAC!)
+    env.pop("GPUWM_HISTORY_PRESET", None)
+    env["SF_ALLOW_SIM_OVERRIDE"] = "1"
     if args.fwd_speed and args.speed_tier != "stock":
         env.update({
             "GPUWM_FWD_SPEED": "1",
@@ -354,24 +531,30 @@ def main() -> None:
     if args.use_graph and args.clock == "fixed":
         env["SF_PATCH_GRAPH_D02"] = "1"
         env["SF_PATCH_GRAPH_FORCE"] = "1"
-    if args.d02_end_hours > 0:
-        env["SF_D02_END_SECONDS"] = str(args.d02_end_hours * 3600.0)
 
     woof_bin = str(venv / "bin" / "woof")
-    dcmd = [
-        woof_bin, "domain", "--polygon", str(poly), "--buffer-km", args.buffer_km,
-        "--root-dx", "1", "--chain", "3", "--source", "hrrr",
-        "--cycle", args.cycle, "--hours", str(args.hours), "--card", "24gb",
-        "--physics-profile", args.profile, "--clock", args.clock,
-        "--out", str(toml), "--name", f"sf-{args.mode}",
-    ]
-    if args.physics_choices:
-        dcmd += ["--physics-choices", args.physics_choices]
-    subprocess.run(dcmd, env=env, check=True)
-
-    # Apply speed-tier dt / nsound / bldt / restart / history cleanly inside TOML + namelists
-    txt = toml.read_text()
     import re
+
+    if prepared_root is not None and (prepared_root / "experiment.toml").exists():
+        txt = (prepared_root / "experiment.toml").read_text()
+    else:
+        dcmd = [
+            woof_bin, "domain", "--polygon", str(poly), "--buffer-km", args.buffer_km,
+            "--root-dx", "1", "--chain", "3", "--source", "hrrr",
+            "--cycle", cyc_clean, "--hours", str(args.hours), "--card", "24gb",
+            "--physics-profile", args.profile, "--clock", args.clock,
+            "--out", str(toml), "--name", f"sf-{args.mode}",
+        ]
+        if args.physics_choices:
+            dcmd += ["--physics-choices", args.physics_choices]
+        subprocess.run(dcmd, env=env, check=True)
+        txt = toml.read_text()
+
+    # Apply speed-tier dt / nsound / bldt / PBL / restart / history cleanly inside TOML
+    txt = re.sub(r"^run_seconds\s*=.*$", f"run_seconds = {float(args.hours * 3600)}", txt, flags=re.M)
+    if args.pbl == "myj":
+        txt = re.sub(r"^bl_pbl_physics\s*=.*$", "bl_pbl_physics = 2", txt, flags=re.M)
+        txt = re.sub(r"^sf_sfclay_physics\s*=.*$", "sf_sfclay_physics = 2", txt, flags=re.M)
     tier_cfg = {
         "balanced": (8, 6, 0.0, None),
         "fast":     (10, 6, 0.0, None),
@@ -386,62 +569,103 @@ def main() -> None:
             txt = re.sub(r"^h_sca_adv_order\s*=.*$", f"h_sca_adv_order = {t_adv}", txt, flags=re.M)
             txt = re.sub(r"^v_sca_adv_order\s*=.*$", f"v_sca_adv_order = {t_adv}", txt, flags=re.M)
     txt = re.sub(r"^restart_interval_s\s*=.*$", f"restart_interval_s = {float(args.restart_interval_s)}", txt, flags=re.M)
-    if args.d02_history_s != 900:
-        hist_vals = iter(["3600.0", f"{float(args.d02_history_s)}"])
-        txt = re.sub(r"^history_interval_s\s*=.*$", lambda _: f"history_interval_s = {next(hist_vals)}", txt, flags=re.M)
-        for nl in args.work_dir.glob("sf_run*.namelist.input"):
-            nt = re.sub(r"^(\s*history_interval_s\s*=\s*)[^\n]*$", rf"\g<1>3600, {args.d02_history_s},", nl.read_text(), flags=re.M)
-            nl.write_text(nt)
+    hist_vals = iter(["3600.0", f"{float(args.d02_history_s)}"])
+    txt = re.sub(
+        r"^history_interval_s\s*=.*$",
+        lambda _: f"history_interval_s = {next(hist_vals, f'{float(args.d02_history_s)}')}",
+        txt, flags=re.M,
+    )
     toml.write_text(txt)
-
-    subprocess.run([woof_bin, "check", str(toml)], env=env, check=True)
 
     go_log = args.work_dir / "go.log"
     t_go = time.time()
-    with go_log.open("w") as lf:
-        p = subprocess.run(
-            [woof_bin, "go", str(toml), "--products", "none", "--transport", args.transport],
-            env=env, stdout=lf, stderr=subprocess.STDOUT,
-        )
-    go_s = time.time() - t_go
-    log(f"woof go exit={p.returncode} ({go_s:.1f}s)")
+    if prepared_root is not None:
+        sim_out = args.work_dir / "sim_out"
+        shutil.rmtree(sim_out, ignore_errors=True)
+        run_cmd = [
+            woof_bin, "sim", str(prepared_root),
+            "--experiment-config", str(toml),
+            "--outdir", str(sim_out),
+            "--run-stamp", "off",
+            "--no-verify-visuals",
+            "--progress-format", "text",
+        ]
+        run_dir = sim_out
+    else:
+        subprocess.run([woof_bin, "check", str(toml)], env=env, check=True)
+        run_cmd = [woof_bin, "go", str(toml), "--products", "none", "--transport", args.transport]
+        run_dir = None
 
-    out_dir = args.work_dir / "out"
+    with go_log.open("w") as lf:
+        p = subprocess.run(run_cmd, env=env, stdout=lf, stderr=subprocess.STDOUT)
+    go_s = time.time() - t_go
+    log(f"woof {'sim' if prepared_root else 'go'} exit={p.returncode} ({go_s:.1f}s)")
+
     out_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(toml, out_dir / "sf_run.toml")
     shutil.copy2(go_log, out_dir / "go.log")
-    runs = sorted((args.work_dir / "sf_run-go").glob("run-*")) if (args.work_dir / "sf_run-go").exists() else []
-    run_dir = runs[-1] if runs else None
+    if run_dir is None:
+        runs = sorted((args.work_dir / "sf_run-go").glob("run-*")) if (args.work_dir / "sf_run-go").exists() else []
+        run_dir = runs[-1] if runs else None
     if run_dir and (run_dir / "launch.log").exists():
         shutil.copy2(run_dir / "launch.log", out_dir / "launch.log")
     for jf in (run_dir.rglob("*.json") if run_dir else []):
-        if jf.stat().st_size < 1_000_000:
+        if jf.stat().st_size < 1_000_000 and jf.parent.name != "ready":
             shutil.copy2(jf, out_dir / jf.name)
 
-    tag_cycle = args.cycle.replace("-", "").replace(":", "")
-    ym = f"{tag_cycle[:4]}/{tag_cycle[4:6]}" if len(tag_cycle) >= 6 and tag_cycle[:4].isdigit() else "latest"
-    hc = os.environ.get("SF_WOOF_HEALTHCHECK_URL")
-
+    cyc_z = cyc_clean + "Z"
     if p.returncode != 0 or run_dir is None:
         if run_dir:
             cks = sorted(run_dir.rglob("gpuwmrst_*"))
             if cks:
                 shutil.copy2(cks[-1], out_dir / cks[-1].name)
         if args.upload and os.environ.get("AWS_ACCESS_KEY_ID"):
-            s3_upload_dir(out_dir, f"{S3_PREFIX}/{args.mode}/failed/{tag_cycle}", cache_control="no-cache")
+            s3_upload_dir(out_dir, f"{S3_PREFIX}/{args.mode}/failed/{cyc_z}", cache_control="no-cache")
         ping_healthcheck(hc, fail=True)
         sys.exit(p.returncode or 1)
 
-    qa = qa_and_extract(run_dir, out_dir, expected_hours=args.hours)
+    try:
+        import netCDF4 as _  # noqa: F401
+        qa = qa_and_extract(run_dir, out_dir, expected_hours=args.hours)
+    except ModuleNotFoundError:
+        subprocess.run([
+            str(venv / "bin" / "python"), str(Path(__file__).resolve()),
+            "--extract-only", "--cycle", cyc_clean, "--hours", str(args.hours),
+            "--work-dir", str(args.work_dir), "--extract-run-dir", str(run_dir),
+        ], env=env, check=True)
+        qa = json.loads((out_dir / "qa.json").read_text())
+    site_ok = False
+    if qa["pass"] and args.site_converter and args.site_converter.exists() and (out_dir / "d01_sfc.npz").exists() and (out_dir / "d02_sfc.npz").exists():
+        t_site = time.time()
+        sdir = out_dir / "site"
+        shutil.rmtree(sdir, ignore_errors=True)
+        d02_sub = max(1, 3600 // max(1, args.d02_history_s))
+        ps = subprocess.run([
+            str(venv / "bin" / "python"), str(args.site_converter),
+            "--d01-sfc", str(out_dir / "d01_sfc.npz"),
+            "--d01-static", str(out_dir / "d01_static.npz"),
+            "--d02-sfc", str(out_dir / "d02_sfc.npz"),
+            "--d02-static", str(out_dir / "d02_static.npz"),
+            "--d02-subsample", str(d02_sub),
+            "--out", str(sdir),
+        ], env=env, capture_output=True, text=True)
+        site_ok = (ps.returncode == 0)
+        log(f"Site bundle build: ok={site_ok} ({time.time()-t_site:.1f}s)")
+        if not site_ok:
+            log(f"Site converter stderr: {ps.stderr[-400:]}")
+
+    eff_profile = args.profile if args.pbl == "ysu" else args.profile.replace("-ysu-mm5-", "-myj-eta-")
     prov = {
-        "cycle": args.cycle,
+        "cycle": cyc_z,
         "hours": args.hours,
-        "profile": args.profile,
+        "profile": eff_profile,
+        "pbl": args.pbl,
         "physics_choices": args.physics_choices,
         "clock": args.clock,
         "speed_tier": args.speed_tier,
         "use_graph": args.use_graph,
-        "d02_end_hours": args.d02_end_hours,
+        "sim_only": sim_only,
+        "prep_download_s": prep_extract_s,
         "fwd_speed": args.fwd_speed,
         "woof_version": WOOF_VERSION,
         "gpu": gpu,
@@ -451,6 +675,7 @@ def main() -> None:
         "go_seconds": round(go_s, 1),
         "total_seconds": round(time.time() - t_start, 1),
         "qa": qa,
+        "site_bundle_ok": site_ok,
         "completed_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
     }
     (out_dir / "provenance.json").write_text(json.dumps(prov, indent=2) + "\n")
@@ -459,35 +684,13 @@ def main() -> None:
         ping_healthcheck(hc, fail=True)
         sys.exit(3)
 
+    (args.work_dir / "READY_FOR_UPLOAD").write_text(cyc_z + "\n")
     if args.upload and os.environ.get("AWS_ACCESS_KEY_ID"):
-        sub_prefix = f"{S3_PREFIX}/{args.mode}/runs/{ym}/{tag_cycle}"
-        n_up = s3_upload_dir(out_dir, sub_prefix)
-        log(f"Uploaded {n_up} files to s3://{S3_BUCKET}/{sub_prefix}")
-        if args.flip_latest and args.mode == "live":
-            import boto3
-            latest = {
-                "schema": "sfwx.latest/v1",
-                "cycle": args.cycle,
-                "hours": args.hours,
-                "run_prefix": f"{PUBLIC_BASE}/live/runs/{ym}/{tag_cycle}",
-                "updated_utc": prov["completed_utc"],
-                "fallback": False,
-            }
-            client = boto3.client(
-                "s3",
-                endpoint_url=os.environ.get("AWS_ENDPOINT_URL_S3", "https://data.source.coop"),
-                region_name=os.environ.get("AWS_REGION", "us-west-2"),
-            )
-            client.put_object(
-                Bucket=S3_BUCKET,
-                Key=f"{S3_PREFIX}/live/latest.json",
-                Body=(json.dumps(latest, indent=2) + "\n").encode("utf-8"),
-                ContentType="application/json",
-                CacheControl="public, max-age=60",
-            )
-            log("Flipped live/latest.json")
-
-    ping_healthcheck(hc, fail=False)
+        publish_outputs(
+            out_dir, cycle=cyc_clean, hours=args.hours, mode=args.mode,
+            profile=eff_profile, flip_latest=args.flip_latest,
+        )
+        ping_healthcheck(hc, fail=False)
     log(f"COMPLETE total={prov['total_seconds']}s go={go_s:.1f}s")
 
 

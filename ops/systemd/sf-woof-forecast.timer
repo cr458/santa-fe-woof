@@ -1,10 +1,11 @@
 [Unit]
-Description=Run Santa Fe WOOF 4x/day at T+55 min after HRRR 00/06/12/18Z (5:55/11:55 MST)
+Description=Run Santa Fe WOOF operational forecast 2x/day (00Z & 12Z at T+80 min)
 
 [Timer]
-OnCalendar=*-*-* 00,06,12,18:55:00 UTC
-RandomizedDelaySec=60
+# 01:20 UTC & 13:20 UTC (~6:20 am & 6:20 pm MST, after HRRR f48 posts)
+OnCalendar=*-*-* 01,13:20:00 UTC
 Persistent=true
+RandomizedDelaySec=60
 
 [Install]
 WantedBy=timers.target

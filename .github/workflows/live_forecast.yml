@@ -1,13 +1,16 @@
-# Santa Fe WOOF operational forecast runner (off-VM scheduler template).
-# Uses native Source Cooperative GitHub OIDC (ZERO static Source Coop API keys!).
+# Santa Fe WOOF 2x/day Operational Forecast (Free 4-vCPU CI prep -> Colab GPU sim -> Source Coop Icechunk + Web).
+# Uses native Source Cooperative GitHub OIDC (ZERO static Source Coop API keys!) and mints fresh 1-h STS
+# tokens on demand (both before staging upload AND after the ~2 h GPU sim completes).
 #
-# Before activating:
-#   1. In Source Coop (`geovibes` -> Service Accounts -> `geovibes--sf-woof`),
-#      add a GitHub workflow sign-in linked to `cr458/santa-fe-woof` branch `main`.
-#   2. Add Colab CLI OAuth/ADC secret OR RunPod fallback API key in repo Secrets.
-#   3. Uncomment the `schedule:` cron lines below when ready to go live.
+# 3-step activation checklist:
+#   1. In Source Coop (`geovibes` -> Service Accounts -> `geovibes--sf-woof`), add a GitHub OIDC
+#      trust for `cr458/santa-fe-woof` branch `main`.
+#   2. Export your Colab CLI OAuth token JSON into GitHub Actions repo Secret
+#      `COLAB_OAUTH_TOKEN_JSON` (read from OS keyring; written to `~/.config/colab-cli/token.json`
+#      with `PYTHON_KEYRING_BACKEND=keyring.backends.fail.Keyring` for headless CI).
+#   3. Uncomment the `schedule:` cron below (runs 2x/day at 01:20Z & 13:20Z = ~T+80m after 00Z/12Z HRRR).
 
-name: Live Santa Fe WOOF Forecast
+name: Live Santa Fe WOOF Forecast (2x/day)
 
 on:
   workflow_dispatch:
@@ -17,23 +20,31 @@ on:
         required: true
         default: "latest"
       hours:
-        description: "Forecast length in hours (18, 24, or 48)"
+        description: "Forecast length in hours (24, 36, or 48)"
         required: true
         default: "48"
-      gpu:
-        description: "Colab GPU variant (L4 or T4)"
+      speed_tier:
+        description: "Speed tier (fast | balanced | near-exact)"
         required: true
-        default: "L4"
+        default: "fast"
+      pbl:
+        description: "PBL suite (ysu | myj)"
+        required: true
+        default: "ysu"
+      prep_mode:
+        description: "Prep mode (free-cpu | on-gpu)"
+        required: true
+        default: "free-cpu"
       flip_latest:
-        description: "Update live/latest.json after QA passes"
+        description: "Update live/latest.json after QA + Icechunk commit"
         type: boolean
-        default: false
-  # Uncomment to run 4x/day at ~T+55 min after 00/06/12/18Z (5:55/11:55 am & pm MST):
+        default: true
+  # Uncomment for 2x/day automated 00Z + 12Z runs (6:20 am & 6:20 pm MST):
   # schedule:
-  #   - cron: "55 0,6,12,18 * * *"
+  #   - cron: "20 1,13 * * *"
 
 permissions:
-  id-token: write   # Native OIDC token for Source Cooperative STS
+  id-token: write   # Native GitHub OIDC -> Source Cooperative STS (refreshed automatically post-sim!)
   contents: read
 
 concurrency:
@@ -43,47 +54,64 @@ concurrency:
 jobs:
   forecast:
     runs-on: ubuntu-latest
-    timeout-minutes: 210
+    timeout-minutes: 240
     env:
-      AWS_ENDPOINT_URL_S3: https://data.source.coop
-      AWS_ENDPOINT_URL_STS: https://data.source.coop/.sts
-      AWS_REGION: us-west-2
       SF_WOOF_S3_BUCKET: geovibes
       SF_WOOF_S3_PREFIX: aeromancy/forecasts/santa-fe-woof
       SF_WOOF_PUBLIC_BASE: https://data.source.coop/geovibes/aeromancy/forecasts/santa-fe-woof
+      SOURCE_COOP_ROLE_ARN: ${{ vars.SOURCE_COOP_ROLE_ARN || 'arn:aws:iam::geovibes--sf-woof:role/FullAccess' }}
+      PYTHON_KEYRING_BACKEND: keyring.backends.fail.Keyring
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Configure short-lived Source Cooperative STS via GitHub OIDC
-        env:
-          SOURCE_COOP_ROLE_ARN: ${{ vars.SOURCE_COOP_ROLE_ARN || 'arn:aws:iam::geovibes--sf-woof:role/FullAccess' }}
-        run: |
-          OIDC_TOKEN=$(curl -fsSL -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=https://data.source.coop" | jq -r .value)
-          CREDS=$(aws sts assume-role-with-web-identity \
-            --role-arn "$SOURCE_COOP_ROLE_ARN" \
-            --role-session-name "gha-sf-woof-${GITHUB_RUN_ID}" \
-            --web-identity-token "$OIDC_TOKEN" \
-            --endpoint-url "$AWS_ENDPOINT_URL_STS" \
-            --region "$AWS_REGION" --output json)
-          echo "::add-mask::$(echo "$CREDS" | jq -r .Credentials.SecretAccessKey)"
-          echo "::add-mask::$(echo "$CREDS" | jq -r .Credentials.SessionToken)"
-          {
-            echo "AWS_ACCESS_KEY_ID=$(echo "$CREDS" | jq -r .Credentials.AccessKeyId)"
-            echo "AWS_SECRET_ACCESS_KEY=$(echo "$CREDS" | jq -r .Credentials.SecretAccessKey)"
-            echo "AWS_SESSION_TOKEN=$(echo "$CREDS" | jq -r .Credentials.SessionToken)"
-          } >> "$GITHUB_ENV"
+      - name: Restore static prep cache (WPS_GEOG + CGLC + SoilGrids)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.woof
+            ~/.local/share/woof
+            ~/.cache/woof
+          key: sf-woof-static-v1.2.2-1
 
-      - name: Install Colab CLI (via uv)
+      - name: Install uv, Colab CLI, CPU WOOF 1.2.2, and Icechunk/Zarr env
         run: |
           curl -LsSf https://astral.sh/uv/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/uv" tool install google-colab-cli
+          "$HOME/.local/bin/uv" venv /tmp/woof-ops-env --python 3.13
+          "$HOME/.local/bin/uv" pip install --python /tmp/woof-ops-env/bin/python \
+            "recast-woof[geog]==1.2.2" "icechunk>=2.0" "zarr>=3.0" boto3 netCDF4 numpy scipy pillow
 
-      - name: Run ephemeral Colab GPU forecast (with fallback notice)
+      - name: Configure headless Colab CLI OAuth token from repo secret
+        env:
+          COLAB_OAUTH_TOKEN_JSON: ${{ secrets.COLAB_OAUTH_TOKEN_JSON }}
+        run: |
+          if [ -z "$COLAB_OAUTH_TOKEN_JSON" ]; then
+            echo "::error::Set COLAB_OAUTH_TOKEN_JSON repo secret first (see ops/README.md)."
+            exit 1
+          fi
+          mkdir -p "$HOME/.config/colab-cli"
+          printf '%s\n' "$COLAB_OAUTH_TOKEN_JSON" > "$HOME/.config/colab-cli/token.json"
+          chmod 600 "$HOME/.config/colab-cli/token.json"
+          printf '{"enable_update_check": false}\n' > "$HOME/.config/colab-cli/settings.json"
+
+      - name: Run free-CPU prep -> Colab GPU sim -> Source Coop publish + Icechunk append
         env:
           SF_WOOF_HEALTHCHECK_URL: ${{ secrets.SF_WOOF_HEALTHCHECK_URL }}
         run: |
-          echo "Note: configure Colab ADC/OAuth secret before enabling automated schedule."
-          echo "Command: colab run --gpu ${{ inputs.gpu || 'L4' }} ops/live_job.py --cycle ${{ inputs.cycle || 'latest' }} --hours ${{ inputs.hours || '48' }} --upload"
+          FLIP_FLAG=""
+          if [ "${{ github.event_name == 'schedule' || inputs.flip_latest }}" = "true" ]; then
+            FLIP_FLAG="--flip-latest"
+          fi
+          /tmp/woof-ops-env/bin/python -u ops/run_live_scheduler.py \
+            --cycle "${{ inputs.cycle || 'latest' }}" \
+            --hours "${{ inputs.hours || '48' }}" \
+            --prep-mode "${{ inputs.prep_mode || 'free-cpu' }}" \
+            --woof-cpu-bin /tmp/woof-ops-env/bin/woof \
+            --icechunk-python /tmp/woof-ops-env/bin/python \
+            --speed-tier "${{ inputs.speed_tier || 'fast' }}" \
+            --pbl "${{ inputs.pbl || 'ysu' }}" \
+            --gpu L4 --allow-t4-fallback \
+            --min-cu-balance 20.0 \
+            $FLIP_FLAG

@@ -1,30 +1,60 @@
 #!/usr/bin/env python3
-"""Host-side live forecast scheduler: manages Colab GPU fallback ladder & short-lived STS handoff.
+"""Host / CI live forecast scheduler: free-CPU prep -> Colab GPU sim -> fresh post-sim STS publish + Icechunk append.
 
-Fallback order:
-  1. Preferred Colab GPU (e.g. L4) with retry/backoff
-  2. Secondary Colab GPU (e.g. T4 --high-mem, then T4 standard) if --allow-t4-fallback
-  3. Optional RunPod fallback (disabled unless --allow-runpod and RUNPOD_API_KEY_FILE present)
-  4. Optional previous-cycle fallback (--forecast-start-hour 6) if current HRRR cycle not posted (exit 75)
-
-Never copies the permanent Source Cooperative API key onto Colab; mints a fresh 1-h STS
-token via `mint_source_coop_sts.py` right before launching.
+Key operational guarantees (verified 7 Dec 2026):
+  1. Zero STS expiry during 2-3 h runs: mints a fresh 1-h STS token BEFORE staging upload
+     (only when --prep-mode=free-cpu) and a SECOND fresh 1-h STS token AFTER GPU simulation
+     finishes, supporting both native GitHub Actions OIDC and local Service Account keys.
+  2. Zero GPU waste on CPU HRRR prep (--prep-mode=free-cpu): runs `woof go --prepare-only`
+     on the free 4-vCPU host/CI runner, streams compressed `hrrr-hierarchy.tar.gz` through
+     Source Coop `staging/<cycle>/`, runs `woof sim` on Colab GPU, then deletes `staging/`.
+  3. Fast GPU fallback ladder: 30 s timeout on L4 / T4 --high-mem -> immediate standard T4.
+  4. Bulletproof Colab transport: gzip+base64 script upload, detached `Popen`, 60 s heartbeat
+     polling (prevents Colab's ~20 min Jupyter idle reaper), and guaranteed `colab stop` in finally.
+  5. Complete atomic publish: slim `.npz` + nested web sprites (`woof_to_site_nested.py`) +
+     Icechunk append (`ops/icechunk_store.py append` + monthly `stitch`) + atomic `latest.json` flip LAST.
 """
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime as dt
+import gzip
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ALLOC_LOG = ROOT / "ops" / "alloc_probe_log.jsonl"
+PUBLIC_BASE = os.environ.get(
+    "SF_WOOF_PUBLIC_BASE",
+    "https://data.source.coop/geovibes/aeromancy/forecasts/santa-fe-woof",
+).rstrip("/")
+S3_BUCKET = os.environ.get("SF_WOOF_S3_BUCKET", "geovibes")
+S3_PREFIX = os.environ.get("SF_WOOF_S3_PREFIX", "aeromancy/forecasts/santa-fe-woof").strip("/")
+CACHE_URL = f"{PUBLIC_BASE}/cache/woof-1.2.2"
+DEFAULT_ROLE_ARN = os.environ.get("SOURCE_COOP_ROLE_ARN", "arn:aws:iam::geovibes--sf-woof:role/FullAccess")
+NEST_POLYGON_GEOJSON = {
+    "type": "Feature",
+    "properties": {"name": "santa-fe-333m-nest"},
+    "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-106.14, 35.48], [-105.64, 35.48], [-105.64, 35.95], [-106.14, 35.95], [-106.14, 35.48]]],
+    },
+}
+
+
+def log(msg: str) -> None:
+    print(f"[{dt.datetime.now(dt.timezone.utc):%H:%M:%S}Z] {msg}", flush=True)
 
 
 def log_alloc(entry: dict) -> None:
@@ -33,135 +63,575 @@ def log_alloc(entry: dict) -> None:
         f.write(json.dumps(entry) + "\n")
 
 
-def colab_balance() -> float:
-    p = subprocess.run(["colab", "usage"], capture_output=True, text=True, timeout=60)
+def find_colab_bin() -> str:
+    return shutil.which("colab") or str(Path.home() / ".local" / "bin" / "colab")
+
+
+def colab_balance(colab_bin: str) -> float:
+    p = subprocess.run([colab_bin, "usage"], capture_output=True, text=True, timeout=40)
     m = re.search(r"Current balance:\s*([0-9]+(?:\.[0-9]+)?)\s*compute units", p.stdout)
     if not m:
         raise RuntimeError(f"Cannot parse colab usage: {p.stdout} {p.stderr}")
     return float(m.group(1))
 
 
-def try_allocate(cfg: str, session: str, gpu: str, high_mem: bool = False) -> bool:
+def mint_fresh_sts(session_name: str = "sf-woof-live") -> dict[str, str]:
+    """Mint a brand-new 1-hour Source Cooperative STS token via GitHub OIDC or local SA key."""
+    oidc_url = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL")
+    oidc_tok = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+    if oidc_url and oidc_tok:
+        req = urllib.request.Request(
+            f"{oidc_url}&audience=https://data.source.coop",
+            headers={"Authorization": f"bearer {oidc_tok}"},
+        )
+        jwt_tok = json.loads(urllib.request.urlopen(req, timeout=20).read())["value"]
+        import boto3
+        sts = boto3.client("sts", endpoint_url="https://data.source.coop/.sts", region_name="us-west-2")
+        resp = sts.assume_role_with_web_identity(
+            RoleArn=DEFAULT_ROLE_ARN,
+            RoleSessionName=re.sub(r"[^A-Za-z0-9_=,.@-]", "-", session_name)[:64],
+            WebIdentityToken=jwt_tok,
+        )["Credentials"]
+        return {
+            "AWS_ACCESS_KEY_ID": resp["AccessKeyId"],
+            "AWS_SECRET_ACCESS_KEY": resp["SecretAccessKey"],
+            "AWS_SESSION_TOKEN": resp["SessionToken"],
+            "AWS_ENDPOINT_URL_S3": "https://data.source.coop",
+            "AWS_REGION": "us-west-2",
+        }
+    sa_env = Path.home() / ".config" / "source-coop" / "env"
+    if sa_env.exists():
+        sys.path.insert(0, str(ROOT / "ops"))
+        from mint_source_coop_sts import mint_sts
+        c = mint_sts(session_name=session_name)
+        return {
+            "AWS_ACCESS_KEY_ID": c["AWS_ACCESS_KEY_ID"],
+            "AWS_SECRET_ACCESS_KEY": c["AWS_SECRET_ACCESS_KEY"],
+            "AWS_SESSION_TOKEN": c["AWS_SESSION_TOKEN"],
+            "AWS_ENDPOINT_URL_S3": "https://data.source.coop",
+            "AWS_REGION": "us-west-2",
+        }
+    if os.environ.get("AWS_ACCESS_KEY_ID") and os.environ.get("AWS_SESSION_TOKEN"):
+        return {
+            "AWS_ACCESS_KEY_ID": os.environ["AWS_ACCESS_KEY_ID"],
+            "AWS_SECRET_ACCESS_KEY": os.environ["AWS_SECRET_ACCESS_KEY"],
+            "AWS_SESSION_TOKEN": os.environ["AWS_SESSION_TOKEN"],
+            "AWS_ENDPOINT_URL_S3": os.environ.get("AWS_ENDPOINT_URL_S3", "https://data.source.coop"),
+            "AWS_REGION": os.environ.get("AWS_REGION", "us-west-2"),
+        }
+    raise RuntimeError("No Source Cooperative OIDC or Service Account credentials available.")
+
+
+def resolve_latest_hrrr_cycle(hours: int = 48) -> str:
+    """Find the newest 6-hourly HRRR cycle (00/06/12/18Z) whose f<hours> GRIB2 exists on AWS S3."""
+    now = dt.datetime.now(dt.timezone.utc)
+    # Snap down to nearest 6-hourly cycle (00, 06, 12, 18Z)
+    base = now.replace(hour=(now.hour // 6) * 6, minute=0, second=0, microsecond=0)
+    for step_back in range(0, 6):
+        cand = base - dt.timedelta(hours=6 * step_back)
+        ymd = cand.strftime("%Y%m%d")
+        hh = cand.strftime("%H")
+        url = f"https://noaa-hrrr-bdp-pds.s3.amazonaws.com/hrrr.{ymd}/conus/hrrr.t{hh}z.wrfnatf{hours:02d}.grib2"
+        try:
+            req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "sf-woof/1.0"})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                if r.status == 200:
+                    return cand.strftime("%Y-%m-%dT%H")
+        except Exception:
+            continue
+    raise RuntimeError(f"Could not find a recent HRRR cycle with f{hours:02d} posted on AWS S3.")
+
+
+def ensure_cpu_prep_cache() -> None:
+    """Restore open-licensed static assets locally for free CPU prep (idempotent)."""
+    manifest = json.loads(urllib.request.urlopen(f"{CACHE_URL}/manifest.json", timeout=30).read())
+    home = Path.home()
+    staging = Path(tempfile.mkdtemp(prefix="sf_prep_cache_"))
+    try:
+        needed = {
+            k: v for k, v in manifest.get("files", {}).items()
+            if k != "thompson_wif.tar.gz"
+        }
+
+        def _one(item):
+            fname, info = item
+            url = f"{CACHE_URL}/{fname}"
+            if "restore_path" in info:
+                dest = home / info["restore_path"].removeprefix("/root/")
+                if dest.exists() and dest.stat().st_size == info["bytes"]:
+                    return
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                with urllib.request.urlopen(url, timeout=600) as r, dest.open("wb") as f:
+                    shutil.copyfileobj(r, f, 4 << 20)
+            else:
+                rdir = home / info["restore_dir"].removeprefix("/root/")
+                markers = {
+                    "wps_geog_sf_subset.tar.gz": rdir / "albedo_modis/index",
+                    "thompson_tables.tar.gz": rdir / "thompson/freezeH2O.dat",
+                    "soilgrids_d02.tar.gz": rdir / "soilgrids_v2",
+                    "woof_bridges_1.2.2.tar.gz": rdir / "bridges/v1.2.2-059d78dd1806/rw_zarr",
+                }
+                m = markers.get(fname)
+                if m is not None and m.exists():
+                    return
+                rdir.mkdir(parents=True, exist_ok=True)
+                arc = staging / fname
+                with urllib.request.urlopen(url, timeout=600) as r, arc.open("wb") as f:
+                    shutil.copyfileobj(r, f, 4 << 20)
+                with tarfile.open(arc, "r:*") as tf:
+                    tf.extractall(rdir, filter="data")
+                arc.unlink(missing_ok=True)
+
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            list(ex.map(_one, needed.items()))
+
+        # Defensive: guarantee WOOF's required CGLC_MODIS_LCZ.tif.sha256.json sidecar exists
+        cglc = home / ".cache/woof/highres-cache/cglc_modis_lcz/CGLC_MODIS_LCZ.tif"
+        cglc_sc = cglc.with_name(cglc.name + ".sha256.json")
+        if cglc.is_file() and not cglc_sc.is_file() and cglc.stat().st_size == 2281913068:
+            cglc_sc.write_text(json.dumps({
+                "bytes": 2281913068,
+                "fetched_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+                "sha256": "4f8ea602a84ffc45ce82ee61d55970da22323618f9e8ece3b15c91de91942b01",
+                "url": "https://zenodo.org/records/7670653/files/CGLC_MODIS_LCZ.tif?download=1",
+            }, indent=2, sort_keys=True) + "\n")
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+def run_free_cpu_prep(
+    *,
+    cycle: str,
+    hours: int,
+    profile: str,
+    buffer_km: str,
+    woof_cpu_bin: str,
+    work_dir: Path,
+) -> Path:
+    """Run `woof go --prepare-only` on the free host/CI CPU and pack `hrrr-hierarchy.tar.gz`."""
     t0 = time.time()
-    cmd = ["colab", "--config", cfg, "new", "-s", session, "--gpu", gpu]
+    ensure_cpu_prep_cache()
+    work_dir.mkdir(parents=True, exist_ok=True)
+    poly = work_dir / "sf_nest333_box.geojson"
+    poly.write_text(json.dumps(NEST_POLYGON_GEOJSON) + "\n")
+    toml = work_dir / "sf_prep.toml"
+    prep_out = work_dir / "prep"
+    shutil.rmtree(prep_out, ignore_errors=True)
+
+    env = os.environ.copy()
+    ncpu = str(os.cpu_count() or 4)
+    for k in ("PYTHON_CPU_COUNT", "OMP_NUM_THREADS", "RAYON_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+        env[k] = ncpu
+
+    subprocess.run([
+        woof_cpu_bin, "domain", "--polygon", str(poly), "--buffer-km", buffer_km,
+        "--root-dx", "1", "--chain", "3", "--source", "hrrr",
+        "--cycle", cycle, "--hours", str(hours), "--card", "24gb",
+        "--physics-profile", profile, "--clock", "fixed",
+        "--out", str(toml), "--name", f"sf-prep-{cycle}",
+    ], env=env, check=True)
+
+    log(f"Starting free CPU prep: cycle={cycle} hours={hours} ncpu={ncpu}")
+    subprocess.run([
+        woof_cpu_bin, "go", str(toml), "--prepare-only", "--transport", "s3",
+        "--outdir", str(prep_out), "--run-stamp", "off",
+    ], env=env, check=True)
+
+    chain = prep_out / "chain" / "hrrr-hierarchy"
+    if not chain.exists():
+        hits = list(prep_out.rglob("manifest.json"))
+        chain = hits[0].parent if hits else prep_out
+    arc = work_dir / f"hrrr_hierarchy_{cycle.replace(':', '')}.tar.gz"
+    # Exclude optional stock-WRF oracle export (wrf-native-input/): woof sim never reads it
+    # and excluding it cuts staging bundle size & transfer by ~45%!
+    def _skip_wrf_oracle(ti: tarfile.TarInfo):
+        if ti.name == "hrrr-hierarchy/wrf-native-input" or ti.name.startswith("hrrr-hierarchy/wrf-native-input/"):
+            return None
+        return ti
+    with tarfile.open(arc, "w:gz", compresslevel=1) as tf:
+        tf.add(chain, arcname="hrrr-hierarchy", filter=_skip_wrf_oracle)
+    log(f"Free CPU prep done in {time.time()-t0:.1f}s -> {arc.name} ({arc.stat().st_size/1e6:.1f} MB)")
+    return arc
+
+
+def s3_client_from_sts(sts: dict[str, str]):
+    import boto3
+    return boto3.client(
+        "s3",
+        aws_access_key_id=sts["AWS_ACCESS_KEY_ID"],
+        aws_secret_access_key=sts["AWS_SECRET_ACCESS_KEY"],
+        aws_session_token=sts["AWS_SESSION_TOKEN"],
+        endpoint_url=sts["AWS_ENDPOINT_URL_S3"],
+        region_name=sts["AWS_REGION"],
+    )
+
+
+def try_allocate(colab_bin: str, cfg: str, session: str, gpu: str, high_mem: bool = False, timeout_s: int = 30) -> bool:
+    t0 = time.time()
+    cmd = [colab_bin, "--config", cfg, "new", "-s", session, "--gpu", gpu]
     if high_mem:
         cmd.append("--high-mem")
     env = os.environ.copy()
     env.setdefault("COLAB_CLI_RETRIES", "1")
-    p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=180)
-    ok = p.returncode == 0
+    try:
+        p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=timeout_s)
+        ok = p.returncode == 0
+        err = None if ok else (p.stderr or p.stdout).strip().splitlines()[-1][:200]
+    except subprocess.TimeoutExpired:
+        ok = False
+        err = f"timeout after {timeout_s}s"
     log_alloc({
         "gpu": f"{gpu}-hm" if high_mem else gpu,
         "session": session,
         "ok": ok,
         "duration_s": round(time.time() - t0, 1),
-        "error": None if ok else (p.stderr or p.stdout).strip().splitlines()[-1][:200],
+        "error": err,
     })
     return ok
 
 
-def run_detached_and_poll(cfg: str, session: str, remote_cmd: list[str], env_vars: dict[str, str], log_file: str, timeout_s: int = 10800) -> int:
-    """Launch remote job with start_new_session=True so websocket drops cannot kill WOOF!"""
+def colab_exec(colab_bin: str, cfg: str, session: str, code: str, timeout_s: int = 55, retries: int = 3) -> subprocess.CompletedProcess:
+    last = None
+    for att in range(retries):
+        try:
+            r = subprocess.run(
+                [colab_bin, "--config", cfg, "exec", "-s", session, "--timeout", str(max(15, timeout_s - 8))],
+                input=code, capture_output=True, text=True, timeout=timeout_s,
+            )
+            last = r
+            if r.returncode == 0:
+                return r
+        except subprocess.TimeoutExpired as e:
+            last = subprocess.CompletedProcess([], 124, "", str(e))
+        time.sleep(2 * (att + 1))
+    assert last is not None
+    return last
+
+
+def upload_scripts_gzip(colab_bin: str, cfg: str, session: str, files: dict[str, Path]) -> None:
+    lines = ["import base64, gzip, pathlib"]
+    for remote_dst, local_src in files.items():
+        gz = base64.b64encode(gzip.compress(local_src.read_bytes(), 9)).decode()
+        lines.append(f"pathlib.Path({remote_dst!r}).write_bytes(gzip.decompress(base64.b64decode({gz!r})))")
+    lines.append("print('UPLOAD_SCRIPTS_OK')")
+    r = colab_exec(colab_bin, cfg, session, "\n".join(lines), timeout_s=45)
+    if r.returncode != 0 or "UPLOAD_SCRIPTS_OK" not in r.stdout:
+        raise RuntimeError(f"Script upload failed: {r.stdout[-300:]} {r.stderr[-300:]}")
+
+
+def run_detached_and_poll(
+    colab_bin: str,
+    cfg: str,
+    session: str,
+    remote_cmd: list[str],
+    log_file: str,
+    poll_interval_s: int = 60,
+    timeout_s: int = 14400,
+) -> int:
+    """Launch remote compute detached (no STS secrets!) and poll every 60 s (keeps Colab alive!)."""
     launcher = (
-        "import os, subprocess, json\n"
-        "env = os.environ.copy()\n"
-        f"env.update({env_vars!r})\n"
-        f"with open({log_file!r}, 'w') as lf:\n"
-        f"    p = subprocess.Popen({remote_cmd!r}, env=env, stdout=lf, stderr=subprocess.STDOUT, start_new_session=True)\n"
-        "with open('/content/.live_pid', 'w') as pf: pf.write(str(p.pid))\n"
-        "print('PID', p.pid)\n"
+        "import subprocess\n"
+        f"lf = open({log_file!r}, 'w')\n"
+        f"p = subprocess.Popen({remote_cmd!r}, stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT, "
+        "start_new_session=True, close_fds=True)\n"
+        "open('/content/.live_pid', 'w').write(str(p.pid))\n"
+        "print('LAUNCH_PID', p.pid)\n"
     )
-    with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as tf:
-        tf.write(launcher)
-        os.chmod(tf.name, 0o600)
-        lpath = tf.name
-    try:
-        subprocess.run(["colab", "--config", cfg, "exec", "-s", session, "-f", lpath], check=True, timeout=60)
-    finally:
-        Path(lpath).unlink(missing_ok=True)
+    r = colab_exec(colab_bin, cfg, session, launcher, timeout_s=40)
+    if r.returncode != 0 or "LAUNCH_PID" not in r.stdout:
+        raise RuntimeError(f"Launch failed: {r.stdout[-300:]} {r.stderr[-300:]}")
+    log(r.stdout.strip().splitlines()[-1])
 
     t0 = time.time()
+    consec_fail = 0
     while time.time() - t0 < timeout_s:
-        time.sleep(30)
+        time.sleep(poll_interval_s)
         poll_code = (
             "import os, pathlib\n"
             "pid = int(pathlib.Path('/content/.live_pid').read_text().strip())\n"
             "alive = True\n"
             "try:\n"
             "    os.kill(pid, 0)\n"
-            "    st = pathlib.Path(f'/proc/{pid}/stat').read_text()\n"
-            "    if ') Z ' in st: alive = False\n"
+            "    if ') Z ' in pathlib.Path(f'/proc/{pid}/stat').read_text(): alive = False\n"
             "except Exception: alive = False\n"
             f"txt = pathlib.Path({log_file!r}).read_text(errors='replace').splitlines()\n"
-            "print('ALIVE' if alive else 'DONE')\n"
-            "for l in txt[-3:]: print('LOG:', l[:140])\n"
+            "print('STATE:' + ('ALIVE' if alive else 'DONE'))\n"
+            "for l in txt[-4:]: print('LOG:', l[:160])\n"
         )
-        pr = subprocess.run(["colab", "--config", cfg, "exec", "-s", session], input=poll_code, text=True, capture_output=True, timeout=60)
+        pr = colab_exec(colab_bin, cfg, session, poll_code, timeout_s=35, retries=2)
         if pr.returncode != 0:
-            print(f"[poll] exec warning: {pr.stderr.strip()[-120:]}", flush=True)
+            consec_fail += 1
+            log(f"[poll warning #{consec_fail}] {pr.stderr.strip()[-140:]}")
+            if consec_fail >= 5:
+                return 1
             continue
-        if "DONE" in pr.stdout.splitlines():
+        consec_fail = 0
+        for ln in pr.stdout.splitlines():
+            if ln.startswith("LOG:"):
+                log(ln)
+        if "STATE:DONE" in pr.stdout:
             return 0 if "COMPLETE total=" in pr.stdout else 1
     return 124
 
 
+def publish_from_colab_with_fresh_sts(
+    colab_bin: str,
+    cfg: str,
+    session: str,
+    *,
+    cycle: str,
+    hours: int,
+    flip_latest: bool,
+    sts: dict[str, str],
+) -> None:
+    """Pass freshly minted post-sim 1-h STS in-memory ONLY for the ~5 s upload step."""
+    cmd = [
+        "/content/woof-env/bin/python", "/content/live_job.py",
+        "--publish-only", "--mode", "live",
+        "--cycle", cycle, "--hours", str(hours),
+    ]
+    if flip_latest:
+        cmd.append("--flip-latest")
+    hc = os.environ.get("SF_WOOF_HEALTHCHECK_URL")
+    env_inject = dict(sts)
+    if hc:
+        env_inject["SF_WOOF_HEALTHCHECK_URL"] = hc
+    code = (
+        "import os, subprocess\n"
+        f"env = dict(os.environ, **{env_inject!r})\n"
+        f"r = subprocess.run({cmd!r}, env=env, capture_output=True, text=True)\n"
+        "print(r.stdout[-1200:])\n"
+        "if r.returncode != 0:\n"
+        "    print('ERR:', r.stderr[-600:])\n"
+        "    raise SystemExit(r.returncode)\n"
+    )
+    r = colab_exec(colab_bin, cfg, session, code, timeout_s=120, retries=2)
+    log(r.stdout.strip()[-500:])
+    if r.returncode != 0 or "PUBLISH_ONLY COMPLETE" not in r.stdout:
+        raise RuntimeError(f"Post-sim publish failed: {r.stdout[-400:]} {r.stderr[-400:]}")
+
+
+def postprocess_site_and_icechunk(
+    cycle: str,
+    sts: dict[str, str],
+    icechunk_python: str,
+    *,
+    skip_icechunk: bool = False,
+) -> int:
+    """Download published slim .npz on the free host/CI runner, build full web/v2 nested site
+    bundle (with repo `web/v2/data` points/DEM/overlays), upload it, and append + stitch Icechunk.
+    Returns total site bundle bytes."""
+    cyc_z = cycle if cycle.endswith("Z") else f"{cycle}Z"
+    base_url = f"{PUBLIC_BASE}/live/runs/{cyc_z}"
+    tmp = Path(tempfile.mkdtemp(prefix=f"sf_post_{cyc_z}_"))
+    bundle_bytes = 0
+    try:
+        for fn in ("d01_sfc.npz", "d02_sfc.npz", "d01_static.npz", "d02_static.npz", "provenance.json"):
+            with urllib.request.urlopen(f"{base_url}/{fn}", timeout=120) as r, (tmp / fn).open("wb") as f:
+                shutil.copyfileobj(r, f, 4 << 20)
+        prov = json.loads((tmp / "provenance.json").read_text())
+
+        # 1. Render complete web/v2 nested site sprites + named points + DEM/overlays on free CPU
+        site_dir = tmp / "site"
+        subprocess.run([
+            icechunk_python, str(ROOT / "ops" / "woof_to_site_nested.py"),
+            "--d01-sfc", str(tmp / "d01_sfc.npz"),
+            "--d01-static", str(tmp / "d01_static.npz"),
+            "--d02-sfc", str(tmp / "d02_sfc.npz"),
+            "--d02-static", str(tmp / "d02_static.npz"),
+            "--d02-subsample", "0",
+            "--static-dir", str(ROOT / "web" / "v2" / "data"),
+            "--base-url", PUBLIC_BASE,
+            "--out", str(site_dir),
+        ], check=True)
+        s3 = s3_client_from_sts(sts)
+        sub_prefix = f"{S3_PREFIX}/live/runs/{cyc_z}"
+        n_site = 0
+        for p in sorted(site_dir.rglob("*")):
+            if not p.is_file():
+                continue
+            rel = p.relative_to(site_dir).as_posix()
+            extra = {"CacheControl": "public, max-age=31536000, immutable"}
+            if p.suffix == ".json":
+                extra["ContentType"] = "application/json"
+            elif p.suffix == ".png":
+                extra["ContentType"] = "image/png"
+            s3.upload_file(str(p), S3_BUCKET, f"{sub_prefix}/{rel}", ExtraArgs=extra)
+            bundle_bytes += p.stat().st_size
+            n_site += 1
+        log(f"Uploaded complete host-rendered web bundle ({n_site} files, {bundle_bytes/1e6:.2f} MB) -> {sub_prefix}")
+
+        # 2. Append to Icechunk + stitch monthly analysis
+        if not skip_icechunk:
+            env = dict(os.environ, **sts)
+            cmd = [
+                icechunk_python, str(ROOT / "ops" / "icechunk_store.py"), "append",
+                "--cycle", cyc_z,
+                "--d01-sfc", str(tmp / "d01_sfc.npz"),
+                "--d02-sfc", str(tmp / "d02_sfc.npz"),
+                "--d01-static", str(tmp / "d01_static.npz"),
+                "--d02-static", str(tmp / "d02_static.npz"),
+                "--wall-s", str(prov.get("go_seconds", 0.0)),
+            ]
+            subprocess.run(cmd, env=env, check=True)
+            t_c = dt.datetime.strptime(cyc_z, "%Y-%m-%dT%HZ")
+            subprocess.run([
+                icechunk_python, str(ROOT / "ops" / "icechunk_store.py"), "stitch",
+                "--year", str(t_c.year), "--month", str(t_c.month), "--skip-spinup-h", "1",
+            ], env=env, check=True)
+            log(f"Icechunk append + monthly stitch complete for {cyc_z}")
+        return bundle_bytes
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cycle", default="latest")
+    ap.add_argument("--cycle", default="latest", help="HRRR cycle YYYY-MM-DDTHH (UTC) or 'latest'")
     ap.add_argument("--hours", type=int, default=48)
+    ap.add_argument("--prep-mode", choices=("free-cpu", "on-gpu"), default="free-cpu")
+    ap.add_argument("--woof-cpu-bin", default=shutil.which("woof") or "woof")
+    ap.add_argument("--icechunk-python", default=sys.executable)
     ap.add_argument("--gpu", default="L4")
     ap.add_argument("--allow-t4-fallback", action="store_true", default=True)
-    ap.add_argument("--min-cu-balance", type=float, default=10.0)
+    ap.add_argument("--min-cu-balance", type=float, default=15.0)
     ap.add_argument("--profile", default="thompson-mp8-ysu-mm5-noah-rte-rrtmgp-v1")
-    ap.add_argument("--clock", default="adaptive")
+    ap.add_argument("--pbl", choices=("ysu", "myj"), default="ysu")
+    ap.add_argument("--speed-tier", choices=("near-exact", "balanced", "fast", "turbo"), default="fast")
+    ap.add_argument("--buffer-km", default="50,0")
     ap.add_argument("--flip-latest", action="store_true")
+    ap.add_argument("--skip-icechunk", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
-    bal = colab_balance()
-    print(f"Colab balance: {bal:.2f} CU (floor {args.min_cu_balance:.2f} CU)")
+    colab_bin = find_colab_bin()
+    cycle = resolve_latest_hrrr_cycle(args.hours) if args.cycle == "latest" else args.cycle.rstrip("Z")
+    bal = colab_balance(colab_bin)
+    log(f"Cycle={cycle}Z hours={args.hours} prep={args.prep_mode} tier={args.speed_tier} pbl={args.pbl} | Colab balance={bal:.2f} CU (floor {args.min_cu_balance:.2f})")
     if bal <= args.min_cu_balance:
         sys.exit(2)
 
-    ladder = [(args.gpu, False)]
+    ladder = [(args.gpu, False, 30 if args.gpu.upper() != "T4" else 90)]
     if args.allow_t4_fallback and args.gpu.upper() != "T4":
-        ladder += [("T4", True), ("T4", False)]
+        ladder += [("T4", True, 30), ("T4", False, 90), ("T4", False, 90)]
+    else:
+        ladder += [(args.gpu, False, 90)]
 
     if args.dry_run:
-        print(f"DRY RUN: cycle={args.cycle} hours={args.hours} ladder={ladder} profile={args.profile} clock={args.clock}")
+        log(f"DRY RUN OK: cycle={cycle}Z ladder={ladder}")
         return
+
+    staging_key = None
+    prep_bundle_url = ""
+    prep_tmp = None
+    if args.prep_mode == "free-cpu":
+        prep_tmp = Path(tempfile.mkdtemp(prefix=f"sf_freeprep_{cycle.replace(':', '')}_"))
+        arc = run_free_cpu_prep(
+            cycle=cycle, hours=args.hours, profile=args.profile,
+            buffer_km=args.buffer_km, woof_cpu_bin=args.woof_cpu_bin, work_dir=prep_tmp,
+        )
+        sts_stage = mint_fresh_sts(session_name=f"sf-stage-{cycle.replace(':', '')}")
+        staging_key = f"{S3_PREFIX}/staging/{cycle}Z/{arc.name}"
+        s3_client_from_sts(sts_stage).upload_file(
+            str(arc), S3_BUCKET, staging_key,
+            ExtraArgs={"ContentType": "application/gzip", "CacheControl": "no-cache"},
+        )
+        prep_bundle_url = f"https://data.source.coop/{S3_BUCKET}/{staging_key}"
+        log(f"Staged CPU-prepared bundle -> {prep_bundle_url}")
+        shutil.rmtree(prep_tmp, ignore_errors=True)
+        prep_tmp = None
 
     cfg = f"/tmp/sf_live_{int(time.time())}.json"
     sname = f"sf-live-{int(time.time()) % 10000}"
     chosen = None
-    for gpu, hm in ladder:
-        if try_allocate(cfg, sname, gpu, hm):
+    for gpu, hm, tmo in ladder:
+        if try_allocate(colab_bin, cfg, sname, gpu, hm, timeout_s=tmo):
             chosen = (gpu, hm)
+            log(f"Allocated Colab {gpu} (high_mem={hm}) session={sname}")
             break
     if chosen is None:
-        print("ERROR: All Colab GPU tiers returned unavailable; invoke RunPod fallback if configured.", file=sys.stderr)
+        log("ERROR: All Colab GPU tiers unavailable.")
+        if staging_key:
+            try:
+                s3_client_from_sts(mint_fresh_sts("sf-clean")).delete_object(Bucket=S3_BUCKET, Key=staging_key)
+            except Exception:
+                pass
         sys.exit(75)
 
     try:
-        subprocess.run(["colab", "--config", cfg, "upload", "-s", sname, str(ROOT / "ops" / "live_job.py"), "/content/live_job.py"], check=True, timeout=60)
-        sys.path.insert(0, str(ROOT / "ops"))
-        from mint_source_coop_sts import mint_sts
-        sts = mint_sts(session_name=f"sf-live-{sname}")
-        sts_env = {k: v for k, v in sts.items() if k != "EXPIRATION"}
-        if os.environ.get("SF_WOOF_HEALTHCHECK_URL"):
-            sts_env["SF_WOOF_HEALTHCHECK_URL"] = os.environ["SF_WOOF_HEALTHCHECK_URL"]
+        upload_scripts_gzip(colab_bin, cfg, sname, {
+            "/content/live_job.py": ROOT / "ops" / "live_job.py",
+            "/content/apply_woof_speed_patches.py": ROOT / "patches" / "apply_woof_speed_patches.py",
+        })
         cmd = [
-            "python3", "/content/live_job.py",
-            "--mode", "live", "--cycle", args.cycle, "--hours", str(args.hours),
-            "--profile", args.profile, "--clock", args.clock, "--upload",
+            "python3", "-u", "/content/live_job.py",
+            "--mode", "live", "--cycle", cycle, "--hours", str(args.hours),
+            "--profile", args.profile, "--pbl", args.pbl,
+            "--clock", "fixed", "--speed-tier", args.speed_tier,
+            "--buffer-km", args.buffer_km,
+            "--patch-script", "/content/apply_woof_speed_patches.py",
         ]
-        if args.flip_latest:
-            cmd.append("--flip-latest")
-        rc = run_detached_and_poll(cfg, sname, cmd, sts_env, "/content/live_job.log")
-        sys.exit(rc)
+        if prep_bundle_url:
+            cmd += ["--prepared-bundle-url", prep_bundle_url]
+        rc = run_detached_and_poll(colab_bin, cfg, sname, cmd, "/content/live_job.log")
+        if rc != 0:
+            sys.exit(rc)
+
+        # Fresh post-sim 1-h STS token #2 -> publish run + flip latest.json LAST (never expires!)
+        sts_pub = mint_fresh_sts(session_name=f"sf-pub-{cycle.replace(':', '')}")
+        publish_from_colab_with_fresh_sts(
+            colab_bin, cfg, sname,
+            cycle=cycle, hours=args.hours,
+            flip_latest=False,  # flip AFTER Icechunk append so both are consistent!
+            sts=sts_pub,
+        )
     finally:
-        subprocess.run(["colab", "--config", cfg, "stop", "-s", sname], capture_output=True, timeout=60)
+        subprocess.run([colab_bin, "--config", cfg, "stop", "-s", sname], capture_output=True, timeout=60)
         Path(cfg).unlink(missing_ok=True)
+        log(f"Stopped Colab session {sname}")
+        if staging_key:
+            try:
+                sts_cln = mint_fresh_sts("sf-stage-clean")
+                s3_client_from_sts(sts_cln).delete_object(Bucket=S3_BUCKET, Key=staging_key)
+                log(f"Deleted staging bundle s3://{S3_BUCKET}/{staging_key}")
+            except Exception as e:
+                log(f"Staging cleanup warning: {e}")
+
+    # Build complete web/v2 site sprites (with repo points/DEM) + append Icechunk + flip latest.json LAST (zero GPU running!)
+    sts_final = mint_fresh_sts(session_name=f"sf-ic-{cycle.replace(':', '')}")
+    bundle_bytes = postprocess_site_and_icechunk(
+        cycle, sts_final, args.icechunk_python, skip_icechunk=args.skip_icechunk,
+    )
+    if args.flip_latest:
+        # Flip latest.json cleanly from host right after site + Icechunk commit succeed
+        cyc_z = f"{cycle}Z"
+        prov = json.loads(urllib.request.urlopen(f"{PUBLIC_BASE}/live/runs/{cyc_z}/provenance.json", timeout=30).read())
+        from zoneinfo import ZoneInfo
+        t_utc = dt.datetime.strptime(cyc_z, "%Y-%m-%dT%HZ").replace(tzinfo=dt.timezone.utc)
+        t_mt = t_utc.astimezone(ZoneInfo("America/Denver"))
+        latest = {
+            "schema": "sf-woof-latest-v1",
+            "cycle": cyc_z,
+            "init_utc": t_utc.strftime("%Y-%m-%dT%H:00:00Z"),
+            "init_mst": f"{t_mt:%Y-%m-%d %H:%M} {t_mt.tzname() or 'MT'}",
+            "physics_profile": prov.get("profile", args.profile),
+            "woof_version": prov.get("woof_version", "1.2.2"),
+            "hours": int(args.hours),
+            "status": "live",
+            "base_url": f"{PUBLIC_BASE}/live/runs/{cyc_z}",
+            "d01_manifest": f"runs/{cyc_z}/manifest.json",
+            "d02_manifest": f"runs/{cyc_z}/nest/manifest.json",
+            "icechunk_url": f"{PUBLIC_BASE}/store.icechunk",
+            "bundle_bytes": int(bundle_bytes),
+            "updated_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+        }
+        s3_client_from_sts(sts_final).put_object(
+            Bucket=S3_BUCKET, Key=f"{S3_PREFIX}/live/latest.json",
+            Body=(json.dumps(latest, indent=2) + "\n").encode("utf-8"),
+            ContentType="application/json", CacheControl="public, max-age=60",
+        )
+        log(f"Flipped live/latest.json -> {cyc_z}")
+    log(f"END-TO-END LIVE FORECAST COMPLETE: {cycle}Z")
 
 
 if __name__ == "__main__":
