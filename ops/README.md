@@ -1,7 +1,7 @@
 # Santa Fe WOOF Operations Runbook (`ops/`)
 
 Designed to run **off any temporary VM** using:
-- **Compute:** Google Colab CLI (`L4` primary `2.73 CU/hr`, `T4` standard fallback `1.32 CU/hr`), optional RunPod fallback.
+- **Compute:** Google Colab CLI (`T4` standard primary `1.32 CU/hr` + warm `sm_75` pack, upward fallback `T4 --high-mem` → `L4` `2.73 CU/hr`), optional RunPod fallback.
 - **Public storage & serving:** Source Cooperative (`https://data.source.coop/geovibes/aeromancy/forecasts/santa-fe-woof/`).
   - Verified capabilities (7 Dec 2026): `CORS: *`, HTTP `206` byte-range, immediate `latest.json` visibility (`CF-Cache-Status: DYNAMIC`), inline HTML (`text/html; charset=utf-8`), 1-hour STS exchange via `https://data.source.coop/.sts`, and S3 conditional writes (`If-None-Match` / `If-Match` → `PreconditionFailed`).
 - **Transactional archive:** **Icechunk v2 + Zarr v3** (`store.icechunk/`), readable directly in Python (`icechunk.http_storage`) and in browsers (`@earthmover/icechunk` WASM or `icechunk-js` + `zarrita`).
@@ -96,7 +96,7 @@ python3 ops/backfill_orchestrator.py run --gpu L4 --min-cu-balance 500 --max-run
 
 ## 4b. Activating Unattended 2×/day Live Forecasts (GitHub Actions)
 
-The workflow `.github/workflows/live_forecast.yml` runs **`woof go --prepare-only` on the free 4-vCPU GitHub Actions runner**, packs a slim `hrrr-hierarchy.tar.gz` (excluding the optional stock-WRF `wrf-native-input/` export, cutting transfer by 45%), streams it through Source Coop `staging/`, runs **`woof sim`** on Colab (`L4` 30 s probe → `T4` fallback) with **zero GPU prep time** (`60.2 s` parallel fresh-T4 bootstrap, skipping the 2.28 GB `CGLC_MODIS_LCZ.tif` / `WPS_GEOG` / `soilgrids` downloads), mints a **second fresh 1-h STS token post-sim** (preventing 1-h STS expiry during ~1.85 h runs), stops the Colab VM immediately, then renders the full nested `web/v2` site bundle (`ops/woof_to_site_nested.py` with repo `web/v2/data`), appends + stitches `store.icechunk`, flips `live/latest.json` LAST, and deletes `staging/`.
+The workflow `.github/workflows/live_forecast.yml` runs **`woof go --prepare-only` on the free 4-vCPU GitHub Actions runner**, packs a slim `hrrr-hierarchy.tar.gz` (excluding the optional stock-WRF `wrf-native-input/` export, cutting transfer by 45%), streams it through Source Coop `staging/`, runs **`woof sim`** on Colab (`T4` primary → `T4 --high-mem` → `L4` upward fallback) with **zero GPU prep time** (`60.2 s` parallel fresh-T4 bootstrap, skipping the 2.28 GB `CGLC_MODIS_LCZ.tif` / `WPS_GEOG` / `soilgrids` downloads), mints a **second fresh 1-h STS token post-sim** (preventing 1-h STS expiry during ~1.85 h runs), stops the Colab VM immediately, then renders the full nested `web/v2` site bundle (`ops/woof_to_site_nested.py` with repo `web/v2/data`), appends + stitches `store.icechunk`, flips `live/latest.json` LAST, and deletes `staging/`.
 
 - **Verified free-prep benchmark (7 Dec 2026, `docs/free_prep_benchmark.json`):** `78.0 s` warm / `83.0 s` cold GLO-30 for 6 h nested on 4 vCPUs (`147.2 MB` slim `tar.gz`) → projects `~5–6 min` & `~525 MB` for 48 h at **`0 CU`**, cutting `2×/day × 48 h` Colab T4 cost from **`~211 CU/mo` → `~147–155 CU/mo`** (**saving `~55–64 CU/mo`**!).
 - **Static cache fix (`CGLC_MODIS_LCZ.tif.sha256.json`):** Uploaded the 235-byte sidecar to `cache/woof-1.2.2/manifest.json` (plus defensive writes in `ops/live_job.py` and `ops/run_live_scheduler.py`) so fresh VMs never re-download the 2.28 GB Zenodo GeoTIFF.

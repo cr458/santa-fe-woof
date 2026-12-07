@@ -119,6 +119,6 @@ jobs:
             --icechunk-python /tmp/woof-ops-env/bin/python \
             --speed-tier "${{ inputs.speed_tier || 'fast' }}" \
             --pbl "${{ inputs.pbl || 'ysu' }}" \
-            --gpu L4 --allow-t4-fallback \
+            --gpu T4 --allow-fallback \
             --min-cu-balance 20.0 \
             $FLIP_FLAG

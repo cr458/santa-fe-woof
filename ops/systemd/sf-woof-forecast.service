@@ -8,6 +8,6 @@ Type=oneshot
 User=%i
 EnvironmentFile=%h/.config/source-coop/env
 WorkingDirectory=%h/santa_fe_woof
-ExecStart=/usr/bin/python3 %h/santa_fe_woof/ops/run_live_scheduler.py --cycle latest --hours 48 --prep-mode free-cpu --speed-tier fast --pbl ysu --gpu L4 --allow-t4-fallback --flip-latest
+ExecStart=/usr/bin/python3 %h/santa_fe_woof/ops/run_live_scheduler.py --cycle latest --hours 48 --prep-mode free-cpu --speed-tier fast --pbl ysu --gpu T4 --allow-fallback --flip-latest
 TimeoutStartSec=14400
 Nice=5

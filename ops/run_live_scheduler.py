@@ -8,7 +8,8 @@ Key operational guarantees (verified 7 Dec 2026):
   2. Zero GPU waste on CPU HRRR prep (--prep-mode=free-cpu): runs `woof go --prepare-only`
      on the free 4-vCPU host/CI runner, streams compressed `hrrr-hierarchy.tar.gz` through
      Source Coop `staging/<cycle>/`, runs `woof sim` on Colab GPU, then deletes `staging/`.
-  3. Fast GPU fallback ladder: 30 s timeout on L4 / T4 --high-mem -> immediate standard T4.
+  3. Cost-first GPU fallback ladder: T4 standard primary (1.32 CU/hr, cheapest per forecast
+     + warm sm_75 kernel pack) -> T4 retry -> T4 --high-mem -> L4 upward fallback.
   4. Bulletproof Colab transport: gzip+base64 script upload, detached `Popen`, 60 s heartbeat
      polling (prevents Colab's ~20 min Jupyter idle reaper), and guaranteed `colab stop` in finally.
   5. Complete atomic publish: slim `.npz` + nested web sprites (`woof_to_site_nested.py`) +
@@ -580,8 +581,8 @@ def main() -> None:
     ap.add_argument("--prep-mode", choices=("free-cpu", "on-gpu"), default="free-cpu")
     ap.add_argument("--woof-cpu-bin", default=shutil.which("woof") or "woof")
     ap.add_argument("--icechunk-python", default=sys.executable)
-    ap.add_argument("--gpu", default="L4")
-    ap.add_argument("--allow-t4-fallback", action="store_true", default=True)
+    ap.add_argument("--gpu", default="T4")
+    ap.add_argument("--allow-fallback", "--allow-t4-fallback", dest="allow_fallback", action="store_true", default=True)
     ap.add_argument("--min-cu-balance", type=float, default=15.0)
     ap.add_argument("--profile", default="thompson-mp8-ysu-mm5-noah-rte-rrtmgp-v1")
     ap.add_argument("--pbl", choices=("ysu", "myj"), default="ysu")
@@ -599,14 +600,19 @@ def main() -> None:
     if bal <= args.min_cu_balance:
         sys.exit(2)
 
-    ladder = [(args.gpu, False, 30 if args.gpu.upper() != "T4" else 90)]
-    if args.allow_t4_fallback and args.gpu.upper() != "T4":
-        ladder += [("T4", True, 30), ("T4", False, 90), ("T4", False, 90)]
+    g = args.gpu.upper()
+    if g == "T4":
+        ladder = [("T4", False, 90)]
+        if args.allow_fallback:
+            ladder += [("T4", True, 45), ("L4", False, 45)]
     else:
-        ladder += [(args.gpu, False, 90)]
+        ladder = [(g, False, 45)]
+        if args.allow_fallback:
+            ladder += [("T4", False, 90), ("T4", True, 45)]
+    round_waits_s = [0, 300, 600]  # Round 1 immediate, Round 2 +5 min, Round 3 +10 min
 
     if args.dry_run:
-        log(f"DRY RUN OK: cycle={cycle}Z ladder={ladder}")
+        log(f"DRY RUN OK: cycle={cycle}Z ladder={ladder} round_waits_s={round_waits_s}")
         return
 
     staging_key = None
@@ -632,10 +638,18 @@ def main() -> None:
     cfg = f"/tmp/sf_live_{int(time.time())}.json"
     sname = f"sf-live-{int(time.time()) % 10000}"
     chosen = None
-    for gpu, hm, tmo in ladder:
-        if try_allocate(colab_bin, cfg, sname, gpu, hm, timeout_s=tmo):
-            chosen = (gpu, hm)
-            log(f"Allocated Colab {gpu} (high_mem={hm}) session={sname}")
+    for r_idx, wait_s in enumerate(round_waits_s, start=1):
+        if wait_s > 0:
+            log(f"All Colab GPU tiers busy in round {r_idx-1}; waiting {wait_s}s before round {r_idx}/{len(round_waits_s)}...")
+            time.sleep(wait_s)
+        for t_idx, (gpu, hm, tmo) in enumerate(ladder):
+            if t_idx > 0:
+                time.sleep(15)
+            if try_allocate(colab_bin, cfg, sname, gpu, hm, timeout_s=tmo):
+                chosen = (gpu, hm)
+                log(f"Allocated Colab {gpu} (high_mem={hm}) session={sname} on round {r_idx}")
+                break
+        if chosen is not None:
             break
     if chosen is None:
         log("ERROR: All Colab GPU tiers unavailable.")
