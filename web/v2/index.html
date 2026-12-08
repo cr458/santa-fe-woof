@@ -1641,14 +1641,15 @@ boot().then(D => {
     if (!name && np.place && np.dist_mi < 0.35 && np.place.point && D.byId[np.place.point]) { A.select(SF.bySlug(D, np.place.slug)); return; }
     const sel = { name: name || np.label, near: near || null, lat, lon };
     A.select(sel);
-    D.live.forecastAt(lat, lon, { fields: ['t2', 'wspd', 'gust', 'wdir', 'snow', 'precip', 'rh', 'dt2', 'dsnow'] }).then(fc => {
+    // cloud cover too, so the spot's weather icons come with the rest of its forecast
+    D.live.forecastAt(lat, lon, { fields: ['t2', 'wspd', 'gust', 'wdir', 'snow', 'precip', 'rh', 'dt2', 'dsnow'].concat(HAS('sky') ? ['sky'] : []) }).then(fc => {
       if (A.st.sel !== sel || !fc.inside) return;
       if (spotId) delete D.byId[spotId];
       spotId = '_spot' + (++spotN);
       const f = fc.series;
       D.byId[spotId] = { id: spotId, name: sel.name, lat, lon, elev_ft: fc.real_ground_ft, model_ground_ft: fc.model_ground_ft, grid: fc.grid,
         series: { t: f.t, wspd: f.wspd, gust: f.gust, wdir: f.wdir, snow_acc: f.snow_acc, snow_hr: f.snow_hr, precip_acc: f.precip_acc, rh: f.rh,
-          wchill: f.wchill, hrrr_t: f.hrrr_t, hrrr_snow_acc: f.hrrr_snow_acc, hrrr_gust: [], snowlvl: [], sky: [], wx: [] } };
+          wchill: f.wchill, hrrr_t: f.hrrr_t, hrrr_snow_acc: f.hrrr_snow_acc, hrrr_gust: [], snowlvl: [], sky: f.sky || [], wx: [] } };
       sel.point = spotId;
       lastSel = null; A.render();
       const myId = spotId, dom = String(fc.grid).startsWith('d02') ? 'd02' : 'd01', man = dom === 'd02' ? D.live.d02 : D.live.d01;
@@ -2109,7 +2110,9 @@ boot().then(D => {
   // roads after the first paint (static site data, ~80 KB)
   fetch('data/roads.json').then(r => (r.ok ? r.json() : null)).then(j => { if (j && j.roads) { ROADS = j.roads; A.M.draw(); A.M.placeLabels(); } }).catch(() => {});
   if (!location.hash) { const last = savedLocations.getLast() || A.st.saved[0]; if (last && Number.isFinite(last.lat)) openSaved(last); }
-  // after the first paint: the other map fields (in the order the list shows them), then the nest's basics for spot forecasts
+  // the cloud cover first and at once (the weather icons need it), then redraw: the page may already be showing a spot
+  // without it; then the other map fields once the terrain is in, then the nest's basics for spot forecasts
+  if (HAS('sky')) D.need('sky').then(() => { lastSel = null; A.render(); });
   D.demReady.then(() => D.loadRest(['sky', ...ORDER])).then(() => D.live.startPrefetch(['t2', 'wspd', 'wdir']));
   let cw = 0;
   new ResizeObserver(() => { const w = $('chart').clientWidth; if (w !== cw && A.st.sel) { cw = w; renderChart(A.st); } }).observe($('chart'));
