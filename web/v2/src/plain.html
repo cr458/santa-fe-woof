@@ -115,6 +115,8 @@ aside{font-size:13px}
 .fz{display:flex;align-items:center;gap:8px}
 .fz i{flex:none;width:14px;height:14px;border:1px solid var(--rule2)}
 .utabs{display:inline-flex;border:1px solid var(--ink);margin-left:auto}
+.brand{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 14px;min-width:0}
+.disc{color:var(--mid);font-size:12px}
 .utabs button{font:inherit;font-size:12px;background:none;border:0;padding:0 10px;min-height:30px;color:var(--ink);cursor:pointer}
 .utabs button+button{border-left:1px solid var(--ink)}
 .utabs button[aria-pressed=true]{background:var(--ink);color:#fff}
@@ -363,17 +365,21 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
 @media (max-width:900px){ .status{flex-wrap:nowrap;padding:0 0 0 12px} .status .st-s,.status .st-tz,.status .st-rl{display:none} .status .st-r{font-size:18px;min-width:44px;min-height:42px} .status.new .st-r{font-size:13px} }
 .status.aging .st-n{color:#9a6700}
 @media (max-width:900px){ .status .st-n{display:block;padding-left:17px;color:var(--mid);font-size:12px} .status .st-sep{display:none} }
+@media (max-width:900px){ .brand{flex-direction:column;align-items:flex-start;gap:0} .disc{padding-left:34px;margin-top:-10px;padding-bottom:4px} }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <a class="mark" href="#" aria-label="Santa Fe 333 m, home">
-      <svg viewBox="0 0 128 128" aria-hidden="true"><path fill="#2C6A1E" d="M113.69,45.18l-11.26,4.32L80.09,98.67l-36.13,24.59c0,0,24.87,2.06,44.2-11.07  s29.09-30.22,32.29-44.11c3.19-13.89,1.69-18.02,1.69-18.02L113.69,45.18z"/><path fill="#46A03A" d="M82.53,36.17c0,0-7.13,0.94-10.89,13.51s-1.69,22.52-10.14,33.41S45.36,98.11,31.85,95.48  c-18.46-3.59-17.27-17.1-22.9-17.83C4.63,77.09,2,90.98,8.57,102.05s19.33,19.71,33.22,21.02c13.89,1.31,38.1-6.57,51.62-27.41  S108.62,60,109,50.62S96.42,36.35,96.42,36.35L82.53,36.17z"/><path fill="#B9E58E" d="M86.1,49.92c-3.1-2.39-7.04,1.27-8.59,7.04c-1.55,5.77-1.69,10.7-2.53,13.51s-3.1,6.76-0.14,8.45  c2.96,1.69,5.91-3.8,7.04-8.02c1.13-4.22,2.11-10,3.66-12.81S88.54,51.8,86.1,49.92z"/><path fill="#B9E58E" d="M72.77,82.53c-3.19-1.13-3.85,1.6-4.41,2.44s-1.6,2.91,0.19,4.04c1.99,1.26,3.57-0.19,4.5-1.6  C73.99,86,74.59,83.17,72.77,82.53z"/><path fill="#98B71E" d="M85.06,38.61c2.35,2.25-0.94,4.5,0.75,5.82c1.99,1.55,7.6-1.6,12.2-0.09s4.41,6.95,7.79,7.32  c3.38,0.38,3.28-2.82,7.88-2.16c4.6,0.66,6.76,6.66,9.01,6.01s1.03-8.07-4.41-13.23c-4.34-4.11-7.23-4.97-7.51-6.95  c-0.28-1.97,1.78-11.07,2.44-15.58c0.66-4.5,0.47-10.7-5.16-13.51c-5.63-2.82-10.42-0.19-11.36,1.41c-1.14,1.93-0.73,4.64,4.04,2.82  c4.41-1.69,7.41,2.35,6.85,6.29s-3.57,9.57-5.35,11.83s-2.72,3.57-4.04,3.85c-1.31,0.28-5.63-0.47-9.67-0.28  c-4.81,0.22-9.85,2.63-9.2,4.6S83.23,36.85,85.06,38.61z"/></svg>
-      santa fe 333 m
-    </a>
+    <div class="brand">
+      <a class="mark" href="#" aria-label="Santa Fe 333 m, home">
+        <svg viewBox="0 0 128 128" aria-hidden="true"><path fill="#2C6A1E" d="M113.69,45.18l-11.26,4.32L80.09,98.67l-36.13,24.59c0,0,24.87,2.06,44.2-11.07  s29.09-30.22,32.29-44.11c3.19-13.89,1.69-18.02,1.69-18.02L113.69,45.18z"/><path fill="#46A03A" d="M82.53,36.17c0,0-7.13,0.94-10.89,13.51s-1.69,22.52-10.14,33.41S45.36,98.11,31.85,95.48  c-18.46-3.59-17.27-17.1-22.9-17.83C4.63,77.09,2,90.98,8.57,102.05s19.33,19.71,33.22,21.02c13.89,1.31,38.1-6.57,51.62-27.41  S108.62,60,109,50.62S96.42,36.35,96.42,36.35L82.53,36.17z"/><path fill="#B9E58E" d="M86.1,49.92c-3.1-2.39-7.04,1.27-8.59,7.04c-1.55,5.77-1.69,10.7-2.53,13.51s-3.1,6.76-0.14,8.45  c2.96,1.69,5.91-3.8,7.04-8.02c1.13-4.22,2.11-10,3.66-12.81S88.54,51.8,86.1,49.92z"/><path fill="#B9E58E" d="M72.77,82.53c-3.19-1.13-3.85,1.6-4.41,2.44s-1.6,2.91,0.19,4.04c1.99,1.26,3.57-0.19,4.5-1.6  C73.99,86,74.59,83.17,72.77,82.53z"/><path fill="#98B71E" d="M85.06,38.61c2.35,2.25-0.94,4.5,0.75,5.82c1.99,1.55,7.6-1.6,12.2-0.09s4.41,6.95,7.79,7.32  c3.38,0.38,3.28-2.82,7.88-2.16c4.6,0.66,6.76,6.66,9.01,6.01s1.03-8.07-4.41-13.23c-4.34-4.11-7.23-4.97-7.51-6.95  c-0.28-1.97,1.78-11.07,2.44-15.58c0.66-4.5,0.47-10.7-5.16-13.51c-5.63-2.82-10.42-0.19-11.36,1.41c-1.14,1.93-0.73,4.64,4.04,2.82  c4.41-1.69,7.41,2.35,6.85,6.29s-3.57,9.57-5.35,11.83s-2.72,3.57-4.04,3.85c-1.31,0.28-5.63-0.47-9.67-0.28  c-4.81,0.22-9.85,2.63-9.2,4.6S83.23,36.85,85.06,38.61z"/></svg>
+        santa fe 333 m
+      </a>
+      <span class="disc">Not an official <a href="https://www.weather.gov/abq/">NWS</a> product</span>
+    </div>
     <span class="utabs" id="units" role="group" aria-label="Temperature unit"></span>
-    <nav aria-label="Sections"><a href="#places-s">places</a><a href="#trails-s">trails</a><a href="#scores-s">scores</a><a href="#about-s">about</a></nav>
+    <nav aria-label="Sections"><a href="#places-s">places</a><a href="#trails-s">trails</a><a href="#scores-s" id="nav-scores">scores</a><a href="#about-s">about</a></nav>
   </header>
 
   <h1>A 333-metre forecast for <b>Santa Fe</b> and the southern <b>Sangre de Cristo</b>, with 1&#8239;km around them.</h1>
@@ -393,7 +399,7 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
         <div class="time"><span class="now" id="now"></span><div class="scrubw"><div id="scrub"></div><div class="days" id="days" aria-hidden="true"></div></div><button class="lk" id="play" type="button">play</button></div>
       </div>
       <div class="key" id="key"></div>
-      <div class="trails" id="trails"></div>
+      <div class="trails" id="trails" hidden></div>
     </div>
     <aside>
       <div class="find">
@@ -412,7 +418,7 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
     <div class="tbl col"><table id="places"></table></div>
   </section>
 
-  <section id="chart-s">
+  <section id="chart-s" hidden>
     <h3 id="chart-h">48 hours</h3>
     <div class="chart" id="chart"></div>
   </section>
@@ -426,7 +432,7 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
     <div class="ski" id="ski"></div>
   </section>
 
-  <section id="scores-s">
+  <section id="scores-s" hidden>
     <h3>Scores</h3>
     <p class="lede" id="scores-lede"></p>
     <div class="tbl col"><table id="scores"></table></div>
@@ -447,8 +453,8 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
   </section>
 
   <footer>
-    <span>Not an official forecast. For watches and warnings: <a href="https://www.weather.gov/abq/">weather.gov/abq</a></span>
-    <span>WOOF-ArWen 1&#8239;km + 333&#8239;m · driven by HRRR · roads: US Census TIGER/Line · icons: Meteocons (MIT)</span>
+    <span>For watches and warnings: <a href="https://www.weather.gov/abq/">weather.gov/abq</a></span>
+    <span><a href="#about-s">about and credits</a></span>
   </footer>
 </div>
 <script src="palette.js"></script>
@@ -616,8 +622,9 @@ boot().then(D => {
 
   // ---------------------------------------------------------------- static text
   const c0 = SF.clock(D, 0);
-  $('meta').innerHTML = [`${SF.esc(D.m.model).replace(' 1 km', '&#8239;1&#8239;km')}, driven by ${SF.esc(D.m.driver)}`,
-    D.m.sample ? 'Sample data, not a forecast' : `${SF.esc(D.m.note)} · see <a href="https://www.weather.gov/abq/">weather.gov/abq</a>`].map((s, i) => `<span${i === 0 ? ' class="m-model"' : ''}>${s}</span>`).join('');
+  // the "not an official NWS product" note sits by the name in the header; this line is only for sample data
+  $('meta').innerHTML = D.m.sample ? '<span>Sample data, not a forecast</span>' : '';
+  $('meta').hidden = !D.m.sample;
 
   // field list (desktop) and select (phone)
   const F1 = ORDER.filter(k => k !== 'dt2' && k !== 'dsnow');
@@ -744,7 +751,6 @@ boot().then(D => {
     renderReadout(st, ro, a);
     renderHours(st, a, keep);
     renderPick(st, ro);
-    renderTrails(st);
     renderTrailsSection(st);
     renderSki(st);
     renderAbout(st, ro);
@@ -892,7 +898,7 @@ boot().then(D => {
     const title = shown >= 1 ? `Next ${shown} hours, to ${SF.tShort(D, items[items.length - 1].h)}` : 'This forecast run has ended';
     const head = `<div class="hh"><h4>${title}${wide ? ` at ${SF.esc(st.sel.name || 'this spot')}` : ''}<small>wind in mph</small></h4></div>`;
     const skySrc = D.m.fields.sky && D.m.fields.sky.source === 'hrrr' ? 'Sky icons: cloud cover from HRRR (3 km), the model that drives this forecast.' : '';
-    const note = noSky ? '<p class="hn">Icons show rain, snow and wind only: this run has no cloud cover, so dry hours have none.</p>' : skySrc ? `<p class="hn">${skySrc}</p>` : '';
+    const note = noSky ? '<p class="hn">Icons show rain, snow and wind only: this run has no cloud cover, so dry hours have none.</p>' : '';   // HRRR cloud credit: in About
     el.innerHTML = head + `<div class="grw">${graph(R, items, st, el.clientWidth || 360)}</div>` + note;
     // a tap or click on the graph picks the nearest hour
     const gs = el.querySelector('svg.gr');
@@ -1014,8 +1020,9 @@ boot().then(D => {
     }
     $('about').innerHTML = `<p>A research forecast, not an official one: for watches and warnings, see <a href="https://www.weather.gov/abq/">weather.gov/abq</a>.
       It is run with WOOF-ArWen, the GPU version of the WRF weather model in <a href="https://github.com/recastsystems/woof">WOOF</a> by <a href="https://www.recastsystems.com">Recast Systems</a>, started from NOAA’s HRRR. This run started ${c0.h12}${TS}${c0.am ? 'am' : 'pm'} ${SF.esc(c0.tz)} ${SF.esc(c0.dShort)} ${c0.date} ${SF.esc(c0.month.slice(0, 3))} and goes ${hrs[hrs.length - 1]} hours ahead, hour by hour.</p>
-      <p>Two grids: 1${TS}km over the whole map, and 333${TS}m in the dashed box around Santa Fe and the southern Sangre de Cristo. Spots inside the box are read from the 333${TS}m grid.</p>
+      <p>Two grids: 1${TS}km over the whole map, and 333${TS}m in the dashed box around Santa Fe and the southern Sangre de Cristo. Spots inside the box are read from the 333${TS}m grid. On the map each square is one model cell, over the terrain lit from the north-west.</p>
       <p>The model’s ground is smoother than the real ground, so temperatures are moved to each spot’s real height at ${lapse}.${spot}</p>
+      <p>Not scored yet: a running score against airport, SNOTEL and citizen weather stations is planned.</p>
       <p>With thanks to Recast Systems, who make <a href="https://github.com/recastsystems/woof">WOOF</a>.</p>
       <p>Roads: US Census TIGER/Line. Ski runs: OpenStreetMap contributors (ODbL). Weather icons: Meteocons (MIT licence). Chile: Noto Emoji (Apache 2.0), coloured green. ${D.m.fields.sky && D.m.fields.sky.source === 'hrrr' ? 'Cloud cover for the icons: HRRR, until this model’s own is in the run. ' : ''}Forecast data served from Source Cooperative.</p>`;
   }
@@ -1035,7 +1042,7 @@ boot().then(D => {
     const note = f === 'snow' ? 'Under 0.1 in: no fill.' : f === 'precip' ? 'Under 0.01 in: no fill.' : f === 'gust' && !D.m.sample ? 'The strongest 10 m wind in the past hour; none at the start of the run.' : f === 'dt2' && !D.m.sample ? 'HRRR moved to this model’s ground (3.6 °F per 1,000 ft) before subtracting.' : '';
     const nm = (D.m.fields[f] && D.m.fields[f].label) || NAME(f);
     const name = { dt2: 'Temperature, this model minus HRRR', dsnow: 'New snow, this model minus HRRR' }[f] || nm;
-    const terr = `Each square is one model cell: 1 km, and 333 m inside the dashed box. ${TERRAIN_NOTE}`;
+    const terr = '';   // the grids and shading are explained in About
     if (f === 'freeze') {
       const P = SF_PALETTE.freeze, row = (c, t) => `<span class="fz"><i style="background:${c}"></i>${t}</span>`;
       $('key').innerHTML = `<div class="key-h"><b>Freezing and frost, air at 2 m</b><span>NWS categories</span></div><div class="fzl">` +
@@ -1069,12 +1076,11 @@ boot().then(D => {
     const byEnd = SF.tShort(D, hEnd), snowLine = ahead >= 0.1 ? `<br><span class="snowx">Snow: ${SF.esc(fmt.inch(ahead))} by ${SF.esc(byEnd)}</span>` : '';
     const rows = [
       ['temperature', fmt.temp(ro.t2)], ['wind', `${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}`], ['wind chill', fmt.temp(ro.wchill)],
-      [`snow expected by ${SF.esc(byEnd)}`, fmt.inch(ahead)], ['new snow so far', fmt.inch(ro.snow)], ['snow on the ground', sd === null ? NA() : fmt.inch(sd)],
-      ['snow level', HAS('snowlvl') ? fmt.ft(Math.round(ro.snowlvl / 50) * 50) : NA()], ['humidity', fmt.pct(ro.rh)],
-    ];
+      [`snow expected by ${SF.esc(byEnd)}`, fmt.inch(ahead)], ['new snow so far', ro.snow >= 0.05 ? fmt.inch(ro.snow) : null], ['snow on the ground', sd === null ? null : fmt.inch(sd)],
+      ['snow level', HAS('snowlvl') && Number.isFinite(ro.snowlvl) ? fmt.ft(Math.round(ro.snowlvl / 50) * 50) : null], ['humidity', fmt.pct(ro.rh)],
+    ].filter(r => r[1] !== null);
     const gp = s.point && D.byId[s.point], grid = gp && gp.grid ? (String(gp.grid).startsWith('d02') ? '333 m grid' : '1 km grid') : '1 km grid';
-    $('ro').innerHTML = `<h2>${SF.esc(name)}</h2><div class="sub">${s.near ? SF.esc(s.near) + '<br>' : ''}${Number.isFinite(ro.real) ? fmt.ft(ro.real) + ' · ' : ''}${fmt.lat(s.lat)}, ${fmt.lon(s.lon)}</div>
-      <div class="when">${SF.esc(SF.tShort(D, ro.h))} ${SF.esc(D.m.tz.name)} · ${grid}</div>
+    $('ro').innerHTML = `<h2>${SF.esc(name)}</h2><div class="sub">${s.near ? SF.esc(s.near) + '<br>' : ''}${Number.isFinite(ro.real) ? fmt.ft(ro.real) + ' · ' : ''}${SF.esc(SF.tShort(D, ro.h))} ${SF.esc(D.m.tz.name)} · ${grid}</div>
       <div class="hero"><span class="big">${opt(ro.t2) ? SF.neg(Math.round(SF.tconv(ro.t2))) : '–'}<small>${SF.tu()}</small></span><span class="hw">${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}<br><span>feels like</span> ${fmt.temp(ro.wchill)}${cond}${snowLine}</span></div>
       <div class="hours" id="hours"></div>
       <dl>${rows.map(([k, v]) => { const hx = k === 'temperature' || k === 'wind' || k === 'wind chill' ? ' class="hx"' : ''; return `<dt${hx}>${k}</dt><dd${hx}>${v}</dd>`; }).join('')}</dl>
@@ -1094,16 +1100,17 @@ boot().then(D => {
   const PL = ['plaza', 'espanola', 'losalamos', 'pecos', 'vallegrande', 'skibase', 'snotel922', 'tesuque', 'deception', 'lake', 'baldy', 'truchas'];
   function renderPlaces(st) {
     const h = hrs[st.frame], h24 = Math.min(48, h + 24);
-    const head = `<thead><tr><th>Place</th><th class="hide-s">Elev</th><th>${SF.esc(SF.tShort(D, h))}</th><th>Next 24${TS}h</th><th>Snow 48${TS}h</th><th class="hide-s">${D.m.sample ? 'Gust' : 'Max wind'}</th></tr></thead>`;
+    const head = `<thead><tr><th>Place</th><th class="hide-s">Elev</th><th>${SF.esc(SF.tShort(D, h))}</th><th>Next 24${TS}h</th><th>Snow 48${TS}h</th>${HAS('gust') ? `<th class="hide-s">${D.m.sample ? 'Gust' : 'Max wind'}</th>` : ''}</tr></thead>`;
     const body = PL.filter(id => D.byId[id]).map(id => {
       const p = D.byId[id], s = p.series, smm = SF.summary(p, h, h24), sall = SF.summary(p, 0, 48);
       const on = st.sel && st.sel.point === id;
-      return `<tr class="${on ? 'sel' : ''}"><td><button class="lk" type="button" data-p="${id}">${SF.esc(p.name.replace(' (Valles Caldera)', '').replace(' (Aspen Vista)', ''))}</button></td><td class="hide-s">${fmt.num(p.elev_ft)}</td><td>${SF.tdeg(s.t[h])}</td><td>${SF.tdeg(smm.tmin)} to ${SF.tdeg(smm.tmax)}</td><td>${fmt.inch(sall.snow)}</td><td class="hide-s">${opt(sall.gust) ? Math.round(sall.gust) : '<span class="na">–</span>'}</td></tr>`;
+      return `<tr class="${on ? 'sel' : ''}"><td><button class="lk" type="button" data-p="${id}">${SF.esc(p.name.replace(' (Valles Caldera)', '').replace(' (Aspen Vista)', ''))}</button></td><td class="hide-s">${fmt.num(p.elev_ft)}</td><td>${SF.tdeg(s.t[h])}</td><td>${SF.tdeg(smm.tmin)} to ${SF.tdeg(smm.tmax)}</td><td>${fmt.inch(sall.snow)}</td>${HAS('gust') ? `<td class="hide-s">${opt(sall.gust) ? Math.round(sall.gust) : '<span class="na">–</span>'}</td>` : ''}</tr>`;
     }).join('');
     $('places').innerHTML = head + `<tbody>${body}</tbody>`;
     $('places').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = D.byId[b.dataset.p], pl = D.places.find(q => q.point === p.id); api.select(pl ? SF.bySlug(D, pl.slug) : { name: p.name, lat: p.lat, lon: p.lon, point: p.id }); window.scrollTo({ top: 0, behavior: 'smooth' }); });
   }
   function renderChart(st) {
+    if ($('chart-s').hidden) return;   // hidden: the card's graph shows the same hours
     if (!st.sel || !SF.inGrid(D, st.sel.lat, st.sel.lon)) { $('chart-h').textContent = '48 hours'; $('chart').innerHTML = '<p class="lede">Pick a place inside the grid.</p>'; return; }
     const nm = st.sel.name || `${fmt.lat(st.sel.lat)}, ${fmt.lon(st.sel.lon)}`;
     $('chart-h').textContent = `48 hours at ${nm}`;
@@ -1111,15 +1118,14 @@ boot().then(D => {
   }
   A = SF.app(D, { mapEl: $('map'), mapStyle: style, render, defaultSlug: 'santa-fe-plaza',
     onSelect: sel => savedLocations.setLast({ ...sel, point: sel.point && !String(sel.point).startsWith('_') ? sel.point : null }) });
-  // a tap on the map opens that spot in the card; on phones the card is above the map, so scroll back up to it
-  // whenever its top is out of view (on desktop it sits beside the map and nothing moves)
+  // a tap on the map opens that spot in the card. On phones and tablets the card is above the map, so always scroll
+  // back up to it; no position check, because inside a frame as tall as the page (the Claude app) the card always
+  // looks "in view" from here. On desktop the card sits beside the map and nothing moves.
   A.M.onPick = (lat, lon) => {
     spot(lat, lon);
-    const top = $('ro').getBoundingClientRect().top;
-    if (top < 0 || top > window.innerHeight * 0.6) {
-      const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      $('ro').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
-    }
+    if (WIDE.matches) return;
+    const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('ro').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
   };
   // roads after the first paint (static site data, ~80 KB)
   fetch('data/roads.json').then(r => (r.ok ? r.json() : null)).then(j => { if (j && j.roads) { ROADS = j.roads; A.M.draw(); A.M.placeLabels(); } }).catch(() => {});
@@ -1178,6 +1184,7 @@ boot().then(D => {
   }
   // scores
   const V = D.ver, mx = 6;
+  $('scores-s').hidden = $('nav-scores').hidden = !(V.rows && V.rows.length);
   if (!V.rows || !V.rows.length) { $('scores-lede').textContent = (SHOW_HRRR && V.note) || (SHOW_HRRR ? 'Not scored yet. A running score of this model and HRRR against airport, SNOTEL and citizen weather stations is planned.' : 'Not scored yet. A running score against airport, SNOTEL and citizen weather stations is planned.'); $('scores').closest('.tbl').hidden = true; }
   else {
   $('scores-lede').innerHTML = `Mean absolute error of 2&#8239;m temperature, ${SF.esc(V.window)}, with 90% intervals. Black: this model; grey: HRRR. Sample numbers; nothing has been scored yet.`;
