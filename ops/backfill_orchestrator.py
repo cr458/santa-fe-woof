@@ -24,8 +24,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.request
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -107,17 +109,83 @@ def _write_queue_unlocked(queue_path: Path, rows: list[dict]) -> None:
 
 
 def claim_next(queue_path: Path, max_attempts: int, worker_id: int) -> dict | None:
+    """Prefer already pre-prepared cycles (`prepared_url` set) so GPU workers have 0 idle prep wait!"""
     with file_lock(queue_path.with_suffix(".lock")):
         rows = _read_queue_unlocked(queue_path)
-        cand = next((r for r in rows if r["status"] in ("pending", "retry") and r["attempts"] < max_attempts), None)
-        if cand is None:
+        eligible = [r for r in rows if r["status"] in ("pending", "retry") and r["attempts"] < max_attempts]
+        if not eligible:
             return None
+        cand = next((r for r in eligible if r.get("prepared_url")), eligible[0])
         cand["status"] = "running"
         cand["attempts"] += 1
         cand["worker"] = worker_id
         cand["started_utc"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         _write_queue_unlocked(queue_path, rows)
         return dict(cand)
+
+
+def run_prep_feeder(
+    *,
+    queue_path: Path,
+    prefetch: int,
+    profile: str,
+    woof_cpu_bin: str,
+    poll_s: int = 20,
+    min_free_gib: float = 17.5,
+) -> None:
+    """Dedicated local CPU feeder: keeps up to `prefetch` pending cycles pre-staged on Source Coop."""
+    S.log(f"[prep-feeder] Started (prefetch={prefetch}, queue={queue_path})")
+    while True:
+        with file_lock(queue_path.with_suffix(".lock")):
+            rows = _read_queue_unlocked(queue_path)
+            pending = [r for r in rows if r["status"] in ("pending", "retry")]
+            running = [r for r in rows if r["status"] == "running"]
+            staged = [r for r in pending if r.get("prepared_url")]
+            need = next((r for r in pending if not r.get("prepared_url")), None)
+
+        if not pending and not running:
+            S.log("[prep-feeder] Queue empty and no workers running; exiting cleanly.")
+            break
+        if need is None or len(staged) >= prefetch:
+            time.sleep(poll_s)
+            continue
+
+        cyc = need["cycle"]
+        hrs = int(need["hours"])
+        cyc_z = f"{cyc}Z"
+        with file_lock(PREP_LOCK):
+            # Re-verify still pending and not yet prepared
+            with file_lock(queue_path.with_suffix(".lock")):
+                rows2 = _read_queue_unlocked(queue_path)
+                cur = next((r for r in rows2 if r["cycle"] == cyc), None)
+                if not cur or cur["status"] not in ("pending", "retry") or cur.get("prepared_url"):
+                    continue
+            free_gib = shutil.disk_usage("/tmp").free / (1024 ** 3)
+            if free_gib < min_free_gib:
+                S.log(f"[prep-feeder] Waiting for disk headroom ({free_gib:.1f} < {min_free_gib:.1f} GiB)...")
+                time.sleep(poll_s)
+                continue
+            ptmp = Path(tempfile.mkdtemp(prefix=f"sf_feeder_{cyc.replace(':', '')}_"))
+            try:
+                S.log(f"[prep-feeder] Prepping {cyc_z} ({hrs}h) ahead of GPU workers (staged={len(staged)}/{prefetch})...")
+                arc = S.run_free_cpu_prep(
+                    cycle=cyc, hours=hrs, profile=profile,
+                    buffer_km="50,0", woof_cpu_bin=woof_cpu_bin, work_dir=ptmp,
+                )
+                sts_st = S.mint_fresh_sts(f"sf-feed-{cyc.replace(':', '')}")
+                staging_key = f"{S.S3_PREFIX}/staging/bf/{cyc_z}/{arc.name}"
+                S.s3_client_from_sts(sts_st).upload_file(
+                    str(arc), S.S3_BUCKET, staging_key,
+                    ExtraArgs={"ContentType": "application/gzip", "CacheControl": "no-cache"},
+                )
+                prep_url = f"https://data.source.coop/{S.S3_BUCKET}/{staging_key}"
+                update_record(queue_path, cyc, {"prepared_url": prep_url, "staging_key": staging_key})
+                S.log(f"[prep-feeder] READY {cyc_z} ({arc.stat().st_size/1e6:.1f} MB) -> {prep_url}")
+            except Exception as e:
+                S.log(f"[prep-feeder] [warn] prep error for {cyc_z}: {e}")
+                time.sleep(poll_s)
+            finally:
+                shutil.rmtree(ptmp, ignore_errors=True)
 
 
 def update_record(queue_path: Path, cycle: str, updates: dict) -> None:
@@ -174,6 +242,7 @@ def run_worker_loop(
     profile: str,
     pbl: str,
     speed_tier: str,
+    use_graph: bool,
     prep_mode: str,
     woof_cpu_bin: str,
     worker_id: int,
@@ -189,9 +258,63 @@ def run_worker_loop(
     sname = f"sf-bf-{worker_id}-{int(time.time()) % 10000}"
     session_ready = False
     completed_here = 0
+    post_exec = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"post-w{worker_id}")
+    post_futures: list[Future] = []
 
     def logw(msg: str) -> None:
         S.log(f"[w{worker_id}] {msg}")
+
+    def _async_postprocess(cyc: str, cyc_z: str, wall_s: float) -> None:
+        """Runs on host CPU while Colab T4 immediately starts the next cycle!"""
+        snap_id = None
+        try:
+            with file_lock(COMMIT_LOCK):
+                with tempfile.TemporaryDirectory(prefix=f"sf_bfpost_{cyc.replace(':', '')}_") as td:
+                    tdp = Path(td)
+                    base_url = f"{S.PUBLIC_BASE}/backfill/runs/{cyc_z}"
+                    for fn in ("d01_sfc.npz", "d02_sfc.npz", "d01_static.npz", "d02_static.npz"):
+                        with urllib.request.urlopen(f"{base_url}/{fn}", timeout=120) as r, (tdp / fn).open("wb") as f:
+                            shutil.copyfileobj(r, f, 4 << 20)
+
+                    sts_ic = S.mint_fresh_sts(f"sf-bf-ic-{cyc.replace(':', '')}")
+                    env_ic = dict(os.environ, **sts_ic)
+
+                    if commit_icechunk:
+                        ic_cmd = [
+                            icechunk_python, str(ROOT / "ops" / "icechunk_store.py"), "append",
+                            "--cycle", cyc_z, "--wall-s", str(wall_s),
+                            "--d01-sfc", str(tdp / "d01_sfc.npz"),
+                            "--d02-sfc", str(tdp / "d02_sfc.npz"),
+                            "--d01-static", str(tdp / "d01_static.npz"),
+                            "--d02-static", str(tdp / "d02_static.npz"),
+                        ]
+                        pic = subprocess.run(ic_cmd, env=env_ic, capture_output=True, text=True, timeout=300)
+                        if pic.returncode == 0:
+                            snap_id = pic.stdout.strip().split()[-1] if pic.stdout.strip() else "ok"
+                            logw(f"[async] Icechunk appended {cyc_z} -> {snap_id}")
+                        else:
+                            logw(f"[async][warn] Icechunk append error for {cyc_z}: {pic.stderr[-250:]}")
+
+                    if score_verify:
+                        verify_out.mkdir(parents=True, exist_ok=True)
+                        v_cmd = [
+                            icechunk_python, str(ROOT / "ops" / "verify_score.py"),
+                            "--cycles", cyc_z, "--leads", verify_leads,
+                            "--run-dir", str(tdp),
+                            "--append-pairs", str(verify_out / "pairs.jsonl"),
+                            "--out-dir", str(verify_out),
+                            "--window-label", "Last 30 days (12Z nested, 6/12/24/36 h leads)",
+                        ]
+                        pv = subprocess.run(v_cmd, capture_output=True, text=True, timeout=300)
+                        if pv.returncode == 0:
+                            upload_verify_to_source_coop(verify_out, sts_ic, publish_live_verify=publish_live_verify)
+                            logw(f"[async] Scored {cyc_z} & uploaded live/verify.json")
+                        else:
+                            logw(f"[async][warn] verify_score error for {cyc_z}: {pv.stderr[-250:]}")
+            if snap_id:
+                update_record(queue_path, cyc, {"snapshot_id": snap_id})
+        except Exception as e:
+            logw(f"[async][warn] Postprocess failed for {cyc_z}: {e}")
 
     def ensure_session() -> bool:
         nonlocal session_ready
@@ -238,17 +361,17 @@ def run_worker_loop(
             logw(f"Claimed {cyc_z} ({hrs}h), attempt {cand['attempts']}, balance={bal_before:.2f} CU")
 
             t0 = time.time()
-            staging_key = None
-            prep_url = ""
+            staging_key = cand.get("staging_key")
+            prep_url = cand.get("prepared_url") or ""
             try:
-                # 1. Free local CPU prep (serialized so temp disk stays <= 16 GiB)
-                eff_prep = prep_mode
-                if eff_prep == "free-cpu":
+                # 1. Reuse pre-staged CPU bundle if prep-feeder already prepared it (0 s GPU idle!)
+                if prep_url:
+                    logw(f"Using pre-staged CPU bundle -> {prep_url}")
+                elif prep_mode == "free-cpu":
                     with file_lock(PREP_LOCK):
                         free_gib = shutil.disk_usage("/tmp").free / (1024 ** 3)
                         if free_gib < 17.0:
                             logw(f"Low local disk ({free_gib:.1f} GiB < 17 GiB); falling back to on-gpu prep for {cyc_z}")
-                            eff_prep = "on-gpu"
                         else:
                             ptmp = Path(tempfile.mkdtemp(prefix=f"sf_bfprep_w{worker_id}_"))
                             try:
@@ -287,6 +410,8 @@ def run_worker_loop(
                     "--patch-script", "/content/apply_woof_speed_patches.py",
                     "--work-dir", "/content/sf_bf_run",
                 ]
+                if use_graph:
+                    cmd.append("--use-graph")
                 if prep_url:
                     cmd += ["--prepared-bundle-url", prep_url]
                 rc = S.run_detached_and_poll(colab_bin, cfg, sname, cmd, "/content/sf_bf.log", poll_interval_s=60, timeout_s=10800)
@@ -318,52 +443,9 @@ def run_worker_loop(
 
                 wall_s = round(time.time() - t0, 1)
 
-                # 5. Single-writer Icechunk append + incremental verify_score + upload verify.json
-                snap_id = None
+                # 5. Offload Icechunk append + verify_score to async host thread (0 s GPU idle!)
                 if commit_icechunk or score_verify:
-                    with file_lock(COMMIT_LOCK):
-                        with tempfile.TemporaryDirectory(prefix=f"sf_bfpost_{cyc.replace(':', '')}_") as td:
-                            tdp = Path(td)
-                            base_url = f"{S.PUBLIC_BASE}/backfill/runs/{cyc_z}"
-                            for fn in ("d01_sfc.npz", "d02_sfc.npz", "d01_static.npz", "d02_static.npz"):
-                                with urllib.request.urlopen(f"{base_url}/{fn}", timeout=120) as r, (tdp / fn).open("wb") as f:
-                                    shutil.copyfileobj(r, f, 4 << 20)
-
-                            sts_ic = S.mint_fresh_sts(f"sf-bf-ic-{cyc.replace(':', '')}")
-                            env_ic = dict(os.environ, **sts_ic)
-
-                            if commit_icechunk:
-                                ic_cmd = [
-                                    icechunk_python, str(ROOT / "ops" / "icechunk_store.py"), "append",
-                                    "--cycle", cyc_z, "--wall-s", str(wall_s),
-                                    "--d01-sfc", str(tdp / "d01_sfc.npz"),
-                                    "--d02-sfc", str(tdp / "d02_sfc.npz"),
-                                    "--d01-static", str(tdp / "d01_static.npz"),
-                                    "--d02-static", str(tdp / "d02_static.npz"),
-                                ]
-                                pic = subprocess.run(ic_cmd, env=env_ic, capture_output=True, text=True, timeout=300)
-                                if pic.returncode == 0:
-                                    snap_id = pic.stdout.strip().split()[-1] if pic.stdout.strip() else "ok"
-                                    logw(f"Icechunk appended {cyc_z} -> {snap_id}")
-                                else:
-                                    logw(f"[warn] Icechunk append error for {cyc_z}: {pic.stderr[-250:]}")
-
-                            if score_verify:
-                                verify_out.mkdir(parents=True, exist_ok=True)
-                                v_cmd = [
-                                    icechunk_python, str(ROOT / "ops" / "verify_score.py"),
-                                    "--cycles", cyc_z, "--leads", verify_leads,
-                                    "--run-dir", str(tdp),
-                                    "--append-pairs", str(verify_out / "pairs.jsonl"),
-                                    "--out-dir", str(verify_out),
-                                    "--window-label", "Last 30 days (12Z nested, 6/12/24/36 h leads)",
-                                ]
-                                pv = subprocess.run(v_cmd, capture_output=True, text=True, timeout=300)
-                                if pv.returncode == 0:
-                                    upload_verify_to_source_coop(verify_out, sts_ic, publish_live_verify=publish_live_verify)
-                                    logw(f"Scored {cyc_z} & uploaded live/verify.json")
-                                else:
-                                    logw(f"[warn] verify_score error for {cyc_z}: {pv.stderr[-250:]}")
+                    post_futures.append(post_exec.submit(_async_postprocess, cyc, cyc_z, wall_s))
 
                 bal_after = S.colab_balance(colab_bin)
                 cu_delta = round(max(0.0, bal_before - bal_after), 3)
@@ -371,18 +453,19 @@ def run_worker_loop(
                     "status": "done",
                     "wall_s": wall_s,
                     "cu_delta": cu_delta,
-                    "snapshot_id": snap_id,
+                    "prepared_url": None,
+                    "staging_key": None,
                     "last_error": None,
                     "completed_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 })
                 completed_here += 1
-                logw(f"DONE {cyc_z}: wall={wall_s:.0f}s, cu_delta={cu_delta:.2f} (shared across parallel workers), bal={bal_after:.2f} CU")
+                logw(f"DONE {cyc_z}: wall={wall_s:.0f}s (graph={use_graph}), cu_delta={cu_delta:.2f}, bal={bal_after:.2f} CU")
 
             except Exception as e:
                 bal_after = S.colab_balance(colab_bin)
                 err_s = str(e)[-400:]
                 st = "failed" if cand["attempts"] >= max_attempts else "retry"
-                update_record(queue_path, cyc, {"status": st, "last_error": err_s})
+                update_record(queue_path, cyc, {"status": st, "prepared_url": None, "staging_key": None, "last_error": err_s})
                 logw(f"ERROR {cyc_z} -> {st}: {err_s}")
                 session_ready = False
             finally:
@@ -394,7 +477,13 @@ def run_worker_loop(
     finally:
         subprocess.run([colab_bin, "--config", cfg, "stop", "-s", sname], capture_output=True, timeout=40)
         Path(cfg).unlink(missing_ok=True)
-        logw(f"Stopped Colab session {sname}")
+        logw(f"Stopped Colab session {sname}; draining {len(post_futures)} async post-commit task(s)...")
+        for f in post_futures:
+            try:
+                f.result(timeout=600)
+            except Exception as e:
+                logw(f"[async] drain warning: {e}")
+        post_exec.shutdown(wait=True)
 
 
 def main() -> None:
@@ -413,6 +502,13 @@ def main() -> None:
     ps = sub.add_parser("status")
     ps.add_argument("--queue", type=Path, default=DEFAULT_QUEUE)
 
+    pf = sub.add_parser("prep-feeder")
+    pf.add_argument("--queue", type=Path, default=DEFAULT_QUEUE)
+    pf.add_argument("--prefetch", type=int, default=3)
+    pf.add_argument("--profile", default=DEFAULT_PROFILE)
+    pf.add_argument("--woof-cpu-bin", default=DEFAULT_WOOF_CPU)
+    pf.add_argument("--poll-s", type=int, default=20)
+
     pr = sub.add_parser("run")
     pr.add_argument("--queue", type=Path, default=DEFAULT_QUEUE)
     pr.add_argument("--gpu", default="T4")
@@ -422,6 +518,8 @@ def main() -> None:
     pr.add_argument("--profile", default=DEFAULT_PROFILE)
     pr.add_argument("--pbl", choices=("ysu", "myj"), default="ysu")
     pr.add_argument("--speed-tier", choices=("near-exact", "balanced", "fast"), default="fast")
+    pr.add_argument("--use-graph", action="store_true", default=True)
+    pr.add_argument("--no-use-graph", dest="use_graph", action="store_false")
     pr.add_argument("--prep-mode", choices=("free-cpu", "on-gpu"), default="free-cpu")
     pr.add_argument("--woof-cpu-bin", default=DEFAULT_WOOF_CPU)
     pr.add_argument("--worker-id", type=int, default=1)
@@ -439,6 +537,11 @@ def main() -> None:
         print(f"Initialized {args.queue} with {n} cycles ({args.end} -> {args.start}, {args.hours}h, skipped={len(done_set)})")
     elif args.cmd == "status":
         print(json.dumps(status_summary(args.queue), indent=2))
+    elif args.cmd == "prep-feeder":
+        run_prep_feeder(
+            queue_path=args.queue, prefetch=args.prefetch, profile=args.profile,
+            woof_cpu_bin=args.woof_cpu_bin, poll_s=args.poll_s,
+        )
     elif args.cmd == "run":
         run_worker_loop(
             queue_path=args.queue,
@@ -449,6 +552,7 @@ def main() -> None:
             profile=args.profile,
             pbl=args.pbl,
             speed_tier=args.speed_tier,
+            use_graph=args.use_graph,
             prep_mode=args.prep_mode,
             woof_cpu_bin=args.woof_cpu_bin,
             worker_id=args.worker_id,
