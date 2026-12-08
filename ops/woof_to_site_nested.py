@@ -194,12 +194,16 @@ def emit_grid_sprites(dom: dict, bbox: tuple[float, float, float, float], nx: in
             g["dsnow"].append(np.full((ny, nx), np.nan))
 
     out_dir.mkdir(parents=True, exist_ok=True)
+    eb = np.where(np.isfinite(zw), np.clip(np.round((zw * FT - 4000.0) / 40.0), 0, 254), 255).astype(np.uint8)
+    Image.fromarray(eb, "L").save(out_dir / "elev.png", optimize=True)
     meta_f = {}
+    planes = []
     for k in keys:
         label, short, units, off, sc, ramp, interp, note = ENC[k]
         stack = np.concatenate(g[k], axis=0)
         b = np.where(np.isfinite(stack), np.clip(np.round((stack - off) / sc), 0, 254), 255).astype(np.uint8)
         Image.fromarray(b, "L").save(out_dir / f"f_{k}.png", optimize=True)
+        planes.append(b.reshape(nt, ny, nx))
         fin = stack[np.isfinite(stack)]
         meta_f[k] = {
             "label": label, "short": short, "units": units, "file": f"f_{k}.png",
@@ -211,13 +215,22 @@ def emit_grid_sprites(dom: dict, bbox: tuple[float, float, float, float], nx: in
         if note:
             meta_f[k]["note"] = note
 
-    eb = np.where(np.isfinite(zw), np.clip(np.round((zw * FT - 4000.0) / 40.0), 0, 254), 255).astype(np.uint8)
-    Image.fromarray(eb, "L").save(out_dir / "elev.png", optimize=True)
+    # Point file for /api/forecast: the sprites' bytes, cell-major (see docs/HANDOFF_AGY_POINT_FILE.md)
+    cube = np.stack(planes)  # (F, T, ny, nx), same bytes as f_<k>.png
+    blk = np.concatenate([eb[:, :, None], cube.transpose(2, 3, 0, 1).reshape(ny, nx, len(keys) * nt)], axis=2)
+    (out_dir / "point.bin").write_bytes(np.ascontiguousarray(blk, dtype=np.uint8).tobytes())
+    point_meta = {
+        "file": "point.bin",
+        "fields": keys,
+        "frames": nt,
+        "block_bytes": 1 + len(keys) * nt,
+        "layout": "cell-major: for cell iy*nx+ix (row 0 north) one block: model ground (elev encoding), then each field's frames in 'fields' order, in that field's sprite encoding",
+    }
     grid_meta = {
         "nx": nx, "ny": ny, "lat0": lat0, "lat1": lat1, "lon0": lon0, "lon1": lon1,
         "dlat": dlat, "dlon": dlon, "row0": "north", "cell": "centre",
     }
-    return meta_f, grid_meta
+    return meta_f, grid_meta, point_meta
 
 
 def main() -> None:
@@ -265,14 +278,14 @@ def main() -> None:
     lon1 = min(-105.07, float(d1["xlon"].min(axis=0).max()) - 0.02)
     nx1 = max(80, int(round((lon1 - lon0) * np.cos(np.radians(0.5 * (lat0 + lat1))) * 111.0)))
     ny1 = max(80, int(round((lat1 - lat0) * 111.0)))
-    meta_f1, grid1 = emit_grid_sprites(d1, (lat0, lat1, lon0, lon1), nx1, ny1, args.out, hrrr)
+    meta_f1, grid1, point_meta1 = emit_grid_sprites(d1, (lat0, lat1, lon0, lon1), nx1, ny1, args.out, hrrr)
     grid1["dx_km"] = 1.0
 
     nest_block = None
     if d2 is not None:
         nlat0, nlat1, nlon0, nlon1 = 35.49, 35.94, -106.13, -105.65
         nx2, ny2 = 132, 150  # ~333 m regular lat/lon lattice strictly inside d02
-        meta_f2, grid2 = emit_grid_sprites(d2, (nlat0, nlat1, nlon0, nlon1), nx2, ny2, args.out / "nest", hrrr)
+        meta_f2, grid2, point_meta2 = emit_grid_sprites(d2, (nlat0, nlat1, nlon0, nlon1), nx2, ny2, args.out / "nest", hrrr)
         grid2["dx_km"] = 0.333
         nest_manifest = {
             "schema": "sfwx.nest/v1",
@@ -281,6 +294,7 @@ def main() -> None:
             "grid": grid2,
             "elev": {"file": "elev.png", "units": "ft", "offset": 4000.0, "scale": 40.0, "missing": 255},
             "fields": meta_f2,
+            "point": point_meta2,
         }
         (args.out / "nest" / "manifest.json").write_text(json.dumps(nest_manifest, indent=1, ensure_ascii=False))
         nest_block = {"manifest": "nest/manifest.json", "dx_km": 0.333, "bbox": [nlon0, nlat0, nlon1, nlat1], "nx": nx2, "ny": ny2}
@@ -516,6 +530,7 @@ def main() -> None:
         "nest": nest_block,
         "elev": {"file": "elev.png", "units": "ft", "offset": 4000.0, "scale": 40.0, "missing": 255},
         "fields": meta_f1,
+        "point": point_meta1,
         "not_available": not_avail,
         "source": {"d01_frames": [d1["files"][0], d1["files"][-1]], "hrrr": hmeta.get("source")},
         "points": "points.json", "places": "places.json", "dem": m0.get("dem"),

@@ -616,6 +616,8 @@ def postprocess_site_and_icechunk(
                 extra["ContentType"] = "application/json"
             elif p.suffix == ".png":
                 extra["ContentType"] = "image/png"
+            elif p.suffix == ".bin":
+                extra["ContentType"] = "application/octet-stream"
             _s3_call_with_retry(
                 f"upload {rel}",
                 lambda p=p, rel=rel, extra=extra: s3.upload_file(str(p), S3_BUCKET, f"{sub_prefix}/{rel}", ExtraArgs=extra),

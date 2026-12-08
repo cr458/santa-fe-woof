@@ -482,6 +482,8 @@ def s3_upload_dir(local_dir: Path, s3_prefix: str, cache_control: str = "public,
             extra["ContentType"] = "application/json"
         elif p.suffix == ".png":
             extra["ContentType"] = "image/png"
+        elif p.suffix == ".bin":
+            extra["ContentType"] = "application/octet-stream"
         elif p.suffix == ".log" or p.suffix == ".txt":
             extra["ContentType"] = "text/plain; charset=utf-8"
         client.upload_file(str(p), S3_BUCKET, key, ExtraArgs=extra)
