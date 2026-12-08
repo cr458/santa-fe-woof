@@ -232,6 +232,38 @@ def upload_verify_to_source_coop(verify_out: Path, sts: dict[str, str], publish_
         )
 
 
+def live_run_needs_gpu(lead_margin_min: int = 85, post_jitter_min: int = 45) -> tuple[bool, str]:
+    """Return (True, reason) when a scheduled or active live forecast needs the 2nd Colab T4 slot.
+
+    Checks:
+      1. Active GitHub Actions `live_forecast.yml` runs (`queued` / `in_progress` / `waiting`).
+      2. Upcoming scheduled `01:20Z` and `13:20Z` windows (within `lead_margin_min` before or
+         `post_jitter_min` after, so a 75-min T4 backfill cycle won't overlap the live run).
+    """
+    try:
+        r = subprocess.run(
+            ["gh", "run", "list", "--workflow", "live_forecast.yml", "--limit", "3", "--json", "status,event,databaseId"],
+            cwd=str(ROOT), capture_output=True, text=True, timeout=15,
+        )
+        if r.returncode == 0 and r.stdout.strip():
+            for run in json.loads(r.stdout):
+                if run.get("status") in ("queued", "in_progress", "waiting", "pending"):
+                    return True, f"live GHA run {run.get('databaseId')} is {run.get('status')}"
+    except Exception:
+        pass
+
+    now = dt.datetime.now(dt.timezone.utc)
+    # Scheduled live forecast cron: 01:20Z and 13:20Z daily
+    for day_off in (-1, 0, 1):
+        base_d = (now + dt.timedelta(days=day_off)).date()
+        for hh in (1, 13):
+            sched = dt.datetime(base_d.year, base_d.month, base_d.day, hh, 20, tzinfo=dt.timezone.utc)
+            delta_min = (now - sched).total_seconds() / 60.0
+            if -lead_margin_min <= delta_min <= post_jitter_min:
+                return True, f"scheduled {sched:%H:%MZ} live window (delta={delta_min:+.0f}m)"
+    return False, ""
+
+
 def run_worker_loop(
     *,
     queue_path: Path,
@@ -243,6 +275,7 @@ def run_worker_loop(
     pbl: str,
     speed_tier: str,
     use_graph: bool,
+    yield_to_live: bool,
     prep_mode: str,
     woof_cpu_bin: str,
     worker_id: int,
@@ -350,6 +383,18 @@ def run_worker_loop(
 
     try:
         while completed_here < max_runs:
+            if yield_to_live:
+                need_live, reason = live_run_needs_gpu()
+                if need_live:
+                    if session_ready:
+                        logw(f"Yielding Colab {gpu} slot to live forecast ({reason}); stopping session...")
+                        subprocess.run([colab_bin, "--config", cfg, "stop", "-s", sname], capture_output=True, timeout=40)
+                        session_ready = False
+                    else:
+                        logw(f"Waiting for live forecast priority ({reason})...")
+                    time.sleep(120)
+                    continue
+
             bal_before = S.colab_balance(colab_bin)
             if bal_before <= min_cu_balance:
                 logw(f"STOP: Colab balance {bal_before:.2f} <= floor {min_cu_balance:.2f} CU")
@@ -529,6 +574,8 @@ def main() -> None:
     pr.add_argument("--speed-tier", choices=("near-exact", "balanced", "fast"), default="fast")
     pr.add_argument("--use-graph", action="store_true", default=True)
     pr.add_argument("--no-use-graph", dest="use_graph", action="store_false")
+    pr.add_argument("--yield-to-live", action="store_true",
+                    help="Automatically release Colab GPU slot & pause whenever live_forecast.yml is active or within 85m of 01:20Z/13:20Z")
     pr.add_argument("--prep-mode", choices=("free-cpu", "on-gpu"), default="free-cpu")
     pr.add_argument("--woof-cpu-bin", default=DEFAULT_WOOF_CPU)
     pr.add_argument("--worker-id", type=int, default=1)
@@ -562,6 +609,7 @@ def main() -> None:
             pbl=args.pbl,
             speed_tier=args.speed_tier,
             use_graph=args.use_graph,
+            yield_to_live=args.yield_to_live,
             prep_mode=args.prep_mode,
             woof_cpu_bin=args.woof_cpu_bin,
             worker_id=args.worker_id,
