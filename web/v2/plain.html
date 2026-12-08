@@ -1633,6 +1633,22 @@ boot().then(D => {
   }
   // ---------------------------------------------------------------- phone: next 24 hours as a sideways strip; tap an hour to show it
   // the hourly series of a spot, with water and snow per hour and cloud cover (NaN where the run has none)
+  // interim sky icons: when the run has no cloud cover of its own, HRRR's for the same cycle from a side file
+  // (web/v2/data/sky_hrrr/<cycle>.json, made by scripts/hrrr_sky_sidecar.py); ignored once a run carries WOOF's own
+  let SKYX = null;
+  const skyX = (lat, lon, h) => {
+    const g = SKYX, i = Math.round((lat - g.lat0) / g.dlat), j = Math.round((lon - g.lon0) / g.dlon);
+    return i < 0 || j < 0 || i >= g.ny || j >= g.nx || h < 0 || h >= g.hours ? NaN : g.b[(h * g.ny + i) * g.nx + j] / 100;
+  };
+  if (!HAS('sky') && D.live.latest && D.live.latest.cycle) {
+    fetch(`data/sky_hrrr/${D.live.latest.cycle}.json`).then(r => (r.ok ? r.json() : null)).then(j => {
+      if (!j || !j.data) return;
+      const raw = atob(j.data), b = new Uint8Array(raw.length);
+      for (let k = 0; k < raw.length; k++) b[k] = raw.charCodeAt(k);
+      SKYX = Object.assign({}, j, { b });
+      if (A) A.render();
+    }).catch(() => {});
+  }
   function hourly(sel) {
     const ser = SF.series(D, sel), p = sel.point && D.byId[sel.point], H = ser.hours, num = v => (v == null ? NaN : v);
     const pacc = p ? (p.series.precip_acc || []) : H.map((h, f) => SF.sample(D, 'precip', f, sel.lat, sel.lon));
@@ -1640,13 +1656,13 @@ boot().then(D => {
       H, t: ser.t.map(num), wspd: ser.wspd.map(num), gust: (ser.gust || []).map(num), wdir: ser.wdir.map(num), snow_hr: (ser.snow_hr || []).map(num),
       precip_hr: H.map((h, i) => (i === 0 ? 0 : Math.max(0, num(pacc[i]) - num(pacc[i - 1])))),
       sky: p && p.series.sky && p.series.sky.some(v => v != null) ? p.series.sky.map(num)
-        : HAS('sky') ? H.map((h, f) => SF.sample(D, 'sky', f, sel.lat, sel.lon)) : H.map(() => NaN),
+        : HAS('sky') ? H.map((h, f) => SF.sample(D, 'sky', f, sel.lat, sel.lon)) : SKYX ? H.map(h => skyX(sel.lat, sel.lon, h)) : H.map(() => NaN),
     };
   }
   // snow on the ground (in): the point's series, else the 1 km field; null when the run has neither
   function snowDepthAt(s, ro) {
     const p = s.point && D.byId[s.point];
-    if (p && p.series.snow_depth && p.series.snow_depth.length) { const v = p.series.snow_depth[ro.h]; return v == null ? NaN : v; }
+    if (p && p.series.snow_depth && p.series.snow_depth.some(v => v != null)) { const v = p.series.snow_depth[ro.h]; return v == null ? NaN : v; }
     return HAS('snowd') ? SF.sample(D, 'snowd', ro.frame, s.lat, s.lon) : null;
   }
   // sun elevation (deg), low-precision solar position (USNO approximate formulas; ~0.1° near 2026)
@@ -1898,7 +1914,7 @@ boot().then(D => {
       <p>The model’s ground is smoother than the real ground, so temperatures are moved to each spot’s real height at ${lapse}.${spot}</p>
       <p>Not scored yet: a running score against airport, SNOTEL and citizen weather stations is planned.</p>
       <p>With thanks to Recast Systems, who make <a href="https://github.com/recastsystems/woof">WOOF</a>.</p>
-      <p>Roads: US Census TIGER/Line. Ski runs: OpenStreetMap contributors (ODbL). Weather icons: Meteocons (MIT licence). Chile: Noto Emoji (Apache 2.0), coloured green. ${D.m.fields.sky && D.m.fields.sky.source === 'hrrr' ? 'Cloud cover for the icons: HRRR, until this model’s own is in the run. ' : ''}Forecast data served from Source Cooperative.</p>`;
+      <p>Roads: US Census TIGER/Line. Ski runs: OpenStreetMap contributors (ODbL). Weather icons: Meteocons (MIT licence). Chile: Noto Emoji (Apache 2.0), coloured green. ${(D.m.fields.sky && D.m.fields.sky.source === 'hrrr') || SKYX ? 'Cloud cover for the icons: HRRR, until this model’s own is in the run. ' : ''}Forecast data served from Source Cooperative.</p>`;
   }
   // phone: what the map tap or the time slider just picked, right under the map
   function renderPick(st, ro) {
@@ -1950,7 +1966,7 @@ boot().then(D => {
     const byEnd = SF.tShort(D, hEnd), snowLine = ahead >= 0.1 ? `<br><span class="snowx">Snow: ${SF.esc(fmt.inch(ahead))} by ${SF.esc(byEnd)}</span>` : '';
     const rows = [
       ['temperature', fmt.temp(ro.t2)], ['wind', `${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}`], ['wind chill', fmt.temp(ro.wchill)],
-      [`snow expected by ${SF.esc(byEnd)}`, fmt.inch(ahead)], ['new snow so far', ro.snow >= 0.05 ? fmt.inch(ro.snow) : null], ['snow on the ground', sd === null ? null : fmt.inch(sd)],
+      [`snow expected by ${SF.esc(byEnd)}`, fmt.inch(ahead)], ['new snow so far', ro.snow >= 0.05 ? fmt.inch(ro.snow) : null], ['snow on the ground', sd === null || !Number.isFinite(sd) ? null : fmt.inch(sd)],
       ['snow level', HAS('snowlvl') && Number.isFinite(ro.snowlvl) ? fmt.ft(Math.round(ro.snowlvl / 50) * 50) : null], ['humidity', fmt.pct(ro.rh)],
     ].filter(r => r[1] !== null);
     const gp = s.point && D.byId[s.point], grid = gp && gp.grid ? (String(gp.grid).startsWith('d02') ? '333 m grid' : '1 km grid') : '1 km grid';
@@ -2068,6 +2084,20 @@ boot().then(D => {
   }
   }
   renderStatic();
+  // the run's points.json can come empty (the 7 Dec 12Z live run's did): rebuild the named places' hourly series from
+  // the live client, the same height-adjusted 333 m / 1 km forecast a tapped spot gets, so the card and Places still work
+  {
+    const want = [...new Map(D.places.filter(p => p.point && !D.byId[p.point]).map(p => [p.point, p])).values()];
+    const flds = ['t2', 'wspd', 'gust', 'wdir', 'snow', 'precip', 'rh'].concat(['snowd', 'sky', 'snowlvl'].filter(HAS));
+    if (want.length) Promise.all(want.map(p => D.live.forecastAt(p.lat, p.lon, { fields: flds }).then(fc => {
+      if (!fc || !fc.inside) return;
+      const f = fc.series;
+      const pt = { id: p.point, name: p.name, lat: p.lat, lon: p.lon, elev_ft: p.elev_ft || fc.real_ground_ft, model_ground_ft: fc.model_ground_ft, grid: fc.grid,
+        series: { t: f.t, wspd: f.wspd, gust: f.gust, wdir: f.wdir, snow_acc: f.snow_acc, snow_hr: f.snow_hr, precip_acc: f.precip_acc, rh: f.rh, wchill: f.wchill,
+          hrrr_t: [], hrrr_snow_acc: [], hrrr_gust: [], snow_depth: f.snow_depth || [], snowlvl: f.snowlvl || [], sky: f.sky || [], wx: [] } };
+      D.byId[pt.id] = pt; D.pts.push(pt);
+    }).catch(() => {}))).then(() => { lastSel = null; A.render(); });
+  }
   // °F / °C, remembered
   const renderUnits = () => {
     $('units').innerHTML = ['F', 'C'].map(u => `<button type="button" data-u="${u}" aria-pressed="${SF.unit() === u}">°${u}</button>`).join('');
