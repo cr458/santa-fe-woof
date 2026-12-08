@@ -271,10 +271,13 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
 .gr{display:block;width:100%;height:auto;cursor:pointer;touch-action:manipulation}
 .g-t{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .g-d{fill:var(--ink)} .g-d.on{stroke:#fff;stroke-width:2}
-.g-v{font:500 12px "IBM Plex Mono",monospace;fill:var(--ink)} .g-v.on{font-weight:700}
+.g-v{font:500 12px "IBM Plex Mono",monospace;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round} .g-v.on{font-weight:700}
 .g-w,.g-h{font:11px "IBM Plex Mono",monospace;fill:var(--mid)}
 .g-w.windy{fill:var(--ink);font-weight:600}
-.g-h.day{fill:var(--ink);font-weight:600}
+.g-h{fill:var(--ink)} .g-h.now{font-weight:600}
+@media (max-width:900px){ .g-h{font-size:12px} .g-day{font-size:13px} }
+.g-mid{stroke:var(--mid);stroke-width:1.5;stroke-dasharray:0 5;stroke-linecap:round}
+.g-day{font:600 12px "IBM Plex Mono",monospace;fill:var(--ink)}
 .g-sel{stroke:var(--ink);stroke-width:1;stroke-dasharray:2 3}
 .g-p{fill:#2a6fb0}
 .g-pl{font:11px "IBM Plex Mono",monospace;fill:#2a6fb0}
@@ -1394,7 +1397,7 @@ boot().then(D => {
   D.m.default_frame = Math.max(0, Math.min(D.m.frame_hours.length - 1, Math.round((Date.now() - Date.parse(D.m.init)) / 3600e3 / ((D.m.frame_hours[1] - D.m.frame_hours[0]) || 1))));
   const NA = k => `<span class="na">not in this run</span>`;
   const opt = v => Number.isFinite(v);
-  // ---------------------------------------------------------------- map style: NWS fill, fine grey contours, black 32 °F line
+  // ---------------------------------------------------------------- map style: NWS colour fill over the shaded terrain
   // ---------------------------------------------------------------- the model's own pixels: each square is one model cell,
   // 1 km everywhere and 333 m inside the nest (dashed box), drawn from the nest's own sprites through the live client
   const NEST = {};
@@ -1473,20 +1476,12 @@ boot().then(D => {
     return (SHADE = { c, sx: (D.g.lon0 - x0) / (x1 - x0) * w, sy: (y1 - D.g.lat1) / (y1 - y0) * h, sw: (D.g.lon1 - D.g.lon0) / (x1 - x0) * w, sh: (D.g.lat1 - D.g.lat0) / (y1 - y0) * h });
   }
   const style = {
-    paper: '#ffffff', terrainBlend: 'multiply', order: ['fill', 'terrain', 'iso'],
+    paper: '#ffffff', terrainBlend: 'multiply', order: ['fill', 'terrain'],
     fill: { alpha: 1, raw: true, stepped: ['freeze'] },
     after: (ctx, M) => drawRef(ctx, M), afterFill: (ctx, M) => drawNest(ctx, M),
     drawTerrain(ctx, M) {
       const sh = hillshade();
       if (sh) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(sh.c, sh.sx, sh.sy, sh.sw, sh.sh, 0, 0, M.W, M.H); }
-    },
-    drawIso(ctx, M) {
-      if (M.field !== 'freeze') return;   // the freezing line belongs to the freezing map
-      const em = SF.emphasis(M.field);
-      const [l32] = M.fieldLines([em.value]);
-      ctx.strokeStyle = '#111'; ctx.lineWidth = 1.4; ctx.lineJoin = 'round';
-      SF.strokeLines(ctx, l32.lines);
-      SF.labelLines(ctx, [l32], () => (SF.unit() === 'C' ? '0°C' : '32°F'), { font: '600 10px "IBM Plex Mono", monospace', ink: '#111', halo: '#fff', haloW: 3.5, W: M.W, H: M.H, minLen: 60, minGap: 110, perLevel: 3 });
     },
     labels(M) {
       const out = [], tw = Object.fromEntries(D.towns.map(t => [t.name, t]));
@@ -1783,19 +1778,30 @@ boot().then(D => {
     GX = items.map((o, k) => x(k));
     const line = (vals, y) => { let d = '', pen = false; vals.forEach((v, k) => { if (Number.isFinite(v)) { d += `${pen ? 'L' : 'M'}${f1(x(k))},${f1(y(v))}`; pen = true; } else pen = false; }); return d; };
     // rows
-    const yI = 8, yT0 = 58, yT1 = 116, yP = 140, yW0 = 158, yW1 = 196, yA = 212, yS = 232, yD = 246, Hh = 272;
+    const yI = 8, yT0 = 58, yT1 = 116, yP = 140, yW0 = 158, yW1 = 196, yA = 212, yS = 232, yD = 246, yH = 264, yDay = 286, Hh = 294;
+    // labelled hours fall on the clock (midnight, 6 am, noon, 6 pm with a 6-hour step), plus "now" at the start
+    const tickAt = items.map((o, k) => k === 0 || (o.c.hr % step === 0 && x(k) - x(0) >= 34));
     const ts = items.map(o => R.t[o.i]).filter(Number.isFinite), lo = Math.min(...ts), hi = Math.max(...ts);
     const yT = v => yT1 - (v - lo) / Math.max(4, hi - lo) * (yT1 - yT0);
     const ws = items.map(o => R.wspd[o.i]), gs = items.map(o => R.gust[o.i]), hasG = gs.some(Number.isFinite);
     const wMax = Math.max(20, Math.ceil(Math.max(...ws.filter(Number.isFinite), ...gs.filter(Number.isFinite), 0) / 10) * 10), yWv = v => yW1 - v / wMax * (yW1 - yW0);
     let g = `<svg class="gr" viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="Next 24 hours: weather, temperature, precipitation and wind">`;
+    // days: a dotted line at each midnight, and each day's name under its stretch of hours
+    const mids = items.map((o, k) => (k > 0 && o.c.hr === 0 ? k : -1)).filter(k => k >= 0), cuts = [0, ...mids, n - 1];
+    // (below the icons, and broken where the wind, direction and hour labels are)
+    mids.forEach(k => { const X = f1(x(k)); g += `<line class="g-mid" x1="${X}" x2="${X}" y1="40" y2="${yW1}"/><line class="g-mid" x1="${X}" x2="${X}" y1="${yH + 8}" y2="${Hh - 2}"/>`; });
+    for (let j = 0; j + 1 < cuts.length; j++) {
+      const a = x(cuts[j]), b = x(cuts[j + 1]), c = items[cuts[j]].c, wd = b - a;
+      const t = wd >= 80 ? `${c.dShort} ${c.date}` : wd >= 36 ? c.dShort : '';
+      if (t) g += `<text class="g-day" x="${f1((a + b) / 2)}" y="${yDay}" text-anchor="middle">${SF.esc(t)}</text>`;
+    }
     // water / snow per hour, labelled
     items.forEach((o, k) => {
       const sn = R.snow_hr[o.i], pr = R.precip_hr[o.i], snowy = sn >= 0.05, wet = pr >= 0.01;
       if (!snowy && !wet) return;
       const hh = Math.max(3, Math.min(1, snowy ? sn / 1 : pr / 0.1) * 20);
       g += `<rect class="g-p" x="${f1(x(k) - 3)}" y="${f1(yP - hh)}" width="6" height="${f1(hh)}"/>`;
-      if (k % step === 0) g += `<text class="g-pl" x="${f1(x(k))}" y="${f1(yP - hh - 3)}" text-anchor="middle">${snowy ? sn.toFixed(1) : pr.toFixed(2)}″</text>`;
+      if (tickAt[k]) g += `<text class="g-pl" x="${f1(x(k))}" y="${f1(yP - hh - 3)}" text-anchor="middle">${snowy ? sn.toFixed(1) : pr.toFixed(2)}″</text>`;
     });
     // the wind band: gridline, sustained speed as a shaded area, gusts dashed
     g += `<line class="g-base" x1="${padX}" x2="${W - padX}" y1="${yW1}" y2="${yW1}"/><text class="g-r" x="${padX - 4}" y="${yW0 - 6}">wind${hasG ? ', gusts dashed' : ''} · mph</text>`;
@@ -1804,11 +1810,11 @@ boot().then(D => {
     if (hasG) g += `<path class="g-gl" d="${line(gs, yWv)}"/>`;
     g += `<text class="g-r" x="${W - padX + 4}" y="${f1(yWv(wMax) + 4)}" text-anchor="end">${wMax}</text>`;
     // selected hour
-    if (sel >= 0) g += `<line class="g-sel" x1="${f1(x(sel))}" x2="${f1(x(sel))}" y1="38" y2="${yD + 4}"/>`;
+    if (sel >= 0) g += `<line class="g-sel" x1="${f1(x(sel))}" x2="${f1(x(sel))}" y1="38" y2="${yW1}"/>`;
     g += `<path class="g-t" d="${line(items.map(o => R.t[o.i]), yT)}"/>`;
     const near = k => sel >= 0 && k !== sel && Math.abs(x(k) - x(sel)) < 30;
     items.forEach((o, k) => {
-      const v = R.t[o.i], tick = k % step === 0, isSel = k === sel;
+      const v = R.t[o.i], tick = tickAt[k], isSel = k === sel;
       if (!tick && !isSel) return;
       const ic = tick ? icon(o.W, ` x="${f1(x(k) - 15)}" y="${yI - 4}" width="30" height="30"`) : '';
       if (ic) g += ic;
@@ -1819,7 +1825,7 @@ boot().then(D => {
         g += arrow(x(k), yA, d);
         g += `<text class="g-w${o.W.windy ? ' windy' : ''}" x="${f1(x(k))}" y="${yS}" text-anchor="middle">${Number.isFinite(w) ? Math.round(w) : '–'}${showG ? `<tspan class="g-g"> G${Math.round(gu)}</tspan>` : ''}</text>`;
         g += `<text class="g-dir" x="${f1(x(k))}" y="${yD}" text-anchor="middle">${SF.dir16(d)}</text>`;
-        g += `<text class="g-h${o.c.hr === 0 && !o.isNow ? ' day' : ''}" x="${f1(x(k))}" y="${Hh - 8}" text-anchor="middle">${o.lab}</text>`;
+        g += `<text class="g-h${o.isNow ? ' now' : ''}" x="${f1(x(k))}" y="${yH}" text-anchor="middle">${o.lab}</text>`;
       }
     });
     return g + '</svg>';
@@ -1836,7 +1842,7 @@ boot().then(D => {
       const h = H[i], fi = hrs.indexOf(h);
       if (fi < 0) continue;
       const c = SF.clock(D, h), isNow = Math.abs(nowH - h) <= 0.5;
-      items.push({ i, h, fi, c, isNow, lab: isNow ? 'now' : c.hr === 0 ? c.dShort : `${c.h12}${TS}${c.am ? 'am' : 'pm'}`, W: wx(R, i, st.sel.lat, st.sel.lon) });
+      items.push({ i, h, fi, c, isNow, lab: isNow ? 'now' : c.hr === 12 ? 'noon' : `${c.h12}${TS}${c.am ? 'am' : 'pm'}`, W: wx(R, i, st.sel.lat, st.sel.lon) });
     }
     const snowy = items.some(o => R.snow_hr[o.i] >= 0.05), icons = items.some(o => icon(o.W));
     const noSky = items.every(o => !Number.isFinite(R.sky[o.i]));
@@ -2017,7 +2023,7 @@ boot().then(D => {
         (SF.unit() === 'C'
           ? row(P.under, 'hard freeze: −2 °C and below') + row(P.colors[0], 'freeze: −2 to 0 °C') + row(P.colors[1], 'frost possible: 0 to 2 °C') + row(P.colors[2], 'above 2 °C')
           : row(P.under, 'hard freeze: 28 °F and below') + row(P.colors[0], 'freeze: 28 to 32 °F') + row(P.colors[1], 'frost possible: 32 to 36 °F') + row(P.colors[2], 'above 36 °F')) +
-        `</div><div class="key-n">${[`The black line marked ${SF.unit() === 'C' ? '0°C' : '32°F'} is the freezing line: the blue side is below freezing at this hour.`, terr].filter(Boolean).join(' ')}</div>`;
+        `</div>${terr ? `<div class="key-n">${terr}</div>` : ''}`;
       return;
     }
     $('key').innerHTML = `<div class="key-h"><b>${SF.esc(name)}, ${SF.esc(u === '°F' ? SF.tu() : u)}</b><span>${src}</span></div>` + SF.keyStrip(D, f, $('key').clientWidth || 360) +
