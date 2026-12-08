@@ -60,7 +60,7 @@ h1 b{font-weight:600}
 .fl2 .fields{display:inline-flex}
 .fields button{font:inherit;background:none;border:0;padding:6px 0;margin:-6px 0;color:var(--link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;cursor:pointer}
 .fields button[aria-pressed=true]{color:var(--ink);font-weight:600;text-decoration:none;cursor:default}
-.fsel{display:none}
+.fsel,.mlab{display:none}
 .time{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:16px;margin-top:16px}
 .time .now,.time #play{line-height:28px}
 .time .now{font-weight:600;min-width:9.5ch}
@@ -119,6 +119,7 @@ aside{font-size:13px}
 .utabs button[aria-pressed=true]{background:var(--ink);color:#fff}
 .relief+.relief{margin-top:8px}
 .cmpw{max-width:760px}
+#ro{scroll-margin-top:12px}
 .status{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px;font-size:13px;border:1px solid var(--rule);padding:2px 4px 2px 12px;margin:0 0 12px;max-width:760px}
 .status .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2e8b3a;margin-right:8px;vertical-align:1px}
 .status.aging .dot{background:#d08a00}
@@ -216,10 +217,11 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
   #map{width:165vw}
   .swipe{display:block;font-size:11px;color:var(--soft);margin-top:6px}
   .fields{display:none}
-  .fsel{display:inline-block;font:inherit;font-weight:600;color:var(--ink);background:transparent;border:0;border-bottom:1px solid var(--ink);border-radius:0;padding:6px 18px 6px 0;-webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(135deg,var(--ink) 50%,transparent 50%);background-position:calc(100% - 7px) 55%,calc(100% - 3px) 55%;background-size:4px 4px;background-repeat:no-repeat}
+  .fsel{display:inline-block;font:inherit;font-weight:600;color:var(--link);background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231f5fbf' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 2px center/11px 7px;border:0;border-radius:0;padding:10px 20px 10px 0;-webkit-appearance:none;appearance:none;cursor:pointer}
+  .mlab{display:inline;color:var(--mid);margin-right:6px}
   .dsk{display:none}
   .ctl{position:relative;padding-top:12px}
-  .fsel{max-width:62%}
+  .fsel{max-width:62%;text-overflow:ellipsis}
   .time{grid-template-columns:minmax(0,1fr) auto;margin-top:4px;gap:12px}
   .time .now{position:absolute;right:0;top:18px;min-width:0;text-align:right}
   section{margin-top:56px}
@@ -328,7 +330,8 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
   .pick .lk{display:inline-block;padding:10px 0;white-space:nowrap;flex:none}
   .pick>span{min-width:0}
   .ctl{padding-top:6px}
-  .fsel{font-size:15px;min-height:44px;max-width:60%;min-width:11em;text-align:center;text-align-last:center;padding:6px 24px}
+  .fsel,.mlab{font-size:16px}
+  .fsel{min-height:44px;max-width:62%}
   .rtabs button{min-height:44px;font-size:13px;padding:0 9px}
   header nav{order:3;flex-basis:100%}
   .csel{min-height:44px;font-size:14px;min-width:11em}
@@ -383,7 +386,7 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
       <div class="ctl">
         <ul class="fields" id="fields" aria-label="Map field"></ul>
         <div class="fl2 dsk">difference from HRRR: <ul class="fields" id="fields2" aria-label="Difference from HRRR"></ul></div>
-        <select class="fsel" id="fsel" aria-label="Map field"></select>
+        <span class="mlab" aria-hidden="true">map:</span><select class="fsel" id="fsel" aria-label="Map field"></select>
         <div class="time"><span class="now" id="now"></span><div class="scrubw"><div id="scrub"></div><div class="days" id="days" aria-hidden="true"></div></div><button class="lk" id="play" type="button">play</button></div>
       </div>
       <div class="key" id="key"></div>
@@ -1361,7 +1364,10 @@ boot().then(D => {
     if (D.fields.t2) D.fields.freeze = D.fields.t2;
   }
   const HAS = k => SF.hasField(D, k), NAME = k => SF.fieldName(D, k);
-  const ORDER = SF.FIELD_ORDER.flatMap(k => (k === 't2' ? ['t2', 'freeze'] : [k])).filter(HAS);
+  // the comparison with HRRR is hidden for now (7 Dec): its section, the map's difference layers and the score note;
+  // set this to true (and un-hide #hrrr-s, restore its nav link) to bring it back
+  const SHOW_HRRR = false;
+  const ORDER = SF.FIELD_ORDER.flatMap(k => (k === 't2' ? ['t2', 'freeze'] : [k])).filter(HAS).filter(k => SHOW_HRRR || (k !== 'dt2' && k !== 'dsnow'));
   // open on the hour nearest now, inside the run
   D.m.default_frame = Math.max(0, Math.min(D.m.frame_hours.length - 1, Math.round((Date.now() - Date.parse(D.m.init)) / 3600e3 / ((D.m.frame_hours[1] - D.m.frame_hours[0]) || 1))));
   const NA = k => `<span class="na">not in this run</span>`;
@@ -1487,11 +1493,19 @@ boot().then(D => {
   // field list (desktop) and select (phone)
   const F1 = ORDER.filter(k => k !== 'dt2' && k !== 'dsnow');
   $('fields').innerHTML = F1.map(k => `<li><button type="button" data-f="${k}" aria-pressed="false">${NAME(k)}</button></li>`).join('');
-  $('fields2').innerHTML = [['dt2', 'temperature'], ['dsnow', 'snow']].filter(([k]) => HAS(k)).map(([k, t]) => `<li><button type="button" data-f="${k}" aria-pressed="false">${t}</button></li>`).join('');
+  if (!SHOW_HRRR) $('fields2').closest('.fl2').hidden = true;
+  $('fields2').innerHTML = [['dt2', 'temperature'], ['dsnow', 'snow']].filter(([k]) => SHOW_HRRR && HAS(k)).map(([k, t]) => `<li><button type="button" data-f="${k}" aria-pressed="false">${t}</button></li>`).join('');
   $('fields2').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (b) A.setField(b.dataset.f); });
   $('fsel').innerHTML = ORDER.map(k => `<option value="${k}">${NAME(k)}</option>`).join('');
   $('fields').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (b) A.setField(b.dataset.f); });
   $('fsel').addEventListener('change', e => A.setField(e.target.value));
+  const fitSel = () => {
+    const el = $('fsel'), o = el.options[el.selectedIndex]; if (!o || !el.offsetParent) return;
+    const cs = getComputedStyle(el), c = (fitSel.c = fitSel.c || document.createElement('canvas').getContext('2d'));
+    c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    el.style.width = Math.ceil(c.measureText(o.text).width + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 2) + 'px';
+  };
+  window.addEventListener('resize', fitSel);
 
   // time
   const SC = SF.scrubber($('scrub'), D, i => A.setFrame(i));
@@ -1588,7 +1602,7 @@ boot().then(D => {
   function render(st, ro, a) {
     api = a;
     document.querySelectorAll('#fields button, #fields2 button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === st.field)));
-    $('fsel').value = st.field;
+    $('fsel').value = st.field; fitSel();
     const h = hrs[st.frame];
     $('now').textContent = SF.tShort(D, h);
     SC.set(st.frame);
@@ -1955,7 +1969,16 @@ boot().then(D => {
   }
   A = SF.app(D, { mapEl: $('map'), mapStyle: style, render, defaultSlug: 'santa-fe-plaza',
     onSelect: sel => savedLocations.setLast({ ...sel, point: sel.point && !String(sel.point).startsWith('_') ? sel.point : null }) });
-  A.M.onPick = (lat, lon) => spot(lat, lon);
+  // a tap on the map opens that spot in the card; on phones the card is above the map, so scroll back up to it
+  // whenever its top is out of view (on desktop it sits beside the map and nothing moves)
+  A.M.onPick = (lat, lon) => {
+    spot(lat, lon);
+    const top = $('ro').getBoundingClientRect().top;
+    if (top < 0 || top > window.innerHeight * 0.6) {
+      const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      $('ro').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+    }
+  };
   // roads after the first paint (static site data, ~80 KB)
   fetch('data/roads.json').then(r => (r.ok ? r.json() : null)).then(j => { if (j && j.roads) { ROADS = j.roads; A.M.draw(); A.M.placeLabels(); } }).catch(() => {});
   if (!location.hash) { const last = savedLocations.getLast() || A.st.saved[0]; if (last && Number.isFinite(last.lat)) openSaved(last); }
@@ -2013,7 +2036,7 @@ boot().then(D => {
   }
   // scores
   const V = D.ver, mx = 6;
-  if (!V.rows || !V.rows.length) { $('scores-lede').textContent = V.note || 'Not scored yet. A running score of this model and HRRR against airport, SNOTEL and citizen weather stations is planned.'; $('scores').closest('.tbl').hidden = true; }
+  if (!V.rows || !V.rows.length) { $('scores-lede').textContent = (SHOW_HRRR && V.note) || (SHOW_HRRR ? 'Not scored yet. A running score of this model and HRRR against airport, SNOTEL and citizen weather stations is planned.' : 'Not scored yet. A running score against airport, SNOTEL and citizen weather stations is planned.'); $('scores').closest('.tbl').hidden = true; }
   else {
   $('scores-lede').innerHTML = `Mean absolute error of 2&#8239;m temperature, ${SF.esc(V.window)}, with 90% intervals. Black: this model; grey: HRRR. Sample numbers; nothing has been scored yet.`;
   const pos = v => `${(v / mx * 100).toFixed(1)}%`;
