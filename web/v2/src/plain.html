@@ -364,6 +364,11 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
 @media (max-width:360px){ nav{gap:0 14px} }
 @media (max-width:900px){ .status{flex-wrap:nowrap;padding:0 0 0 12px} .status .st-s,.status .st-tz,.status .st-rl{display:none} .status .st-r{font-size:18px;min-width:44px;min-height:42px} .status.new .st-r{font-size:13px} }
 .status.aging .st-n{color:#9a6700}
+.status .st-p{display:none}
+@media (max-width:900px){ .status .st-w{display:none} .status .st-p{display:inline} }
+.status.run .dot{animation:st-pulse 2s ease-in-out infinite}
+@keyframes st-pulse{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){ .status.run .dot{animation:none} }
 @media (max-width:900px){ .status .st-n{display:block;padding-left:17px;color:var(--mid);font-size:12px} .status .st-sep{display:none} }
 @media (max-width:900px){ .brand{flex-direction:column;align-items:flex-start;gap:0} .disc{padding-left:34px;margin-top:-10px;padding-bottom:4px} }
 nav .ext{margin-left:auto;white-space:nowrap}
@@ -982,7 +987,7 @@ boot().then(D => {
   }
   // ---------------------------------------------------------------- status bar: how old this forecast is, whether a newer one
   // is out (latest.json, checked every 10 minutes while the page is open and when it comes back to the front), and a refresh
-  const ST = { checked: Date.now(), newer: null, err: false, busy: false }, INIT = Date.parse(D.m.init);
+  const ST = { checked: Date.now(), newer: null, err: false, busy: false, run: null }, INIT = Date.parse(D.m.init);
   const ampm = c => `${c.dShort} ${c.h12}${TS}${c.am ? 'am' : 'pm'}`;
   const nowFrame = () => Math.max(0, Math.min(hrs.length - 1, Math.round((Date.now() - INIT) / 3600e3 / ((hrs[1] - hrs[0]) || 1))));
   // when the next forecast should be out: runs start from HRRR's 00Z and 12Z cycles (cron 01:20Z and 13:20Z in
@@ -999,27 +1004,44 @@ boot().then(D => {
     // green until the next run is an hour overdue, amber while it is late, red once another one is due as well
     const now = Date.now(), ageH = (now - INIT) / 3.6e6, late = now - NEXT;
     const state = ST.newer ? 'new' : late < GRACE_H * 3.6e6 ? 'fresh' : late < CYCLE_H * 3.6e6 ? 'aging' : 'stale';
-    const nxt = state === 'fresh' ? (late < 0 ? `next forecast about ${atTime(NEXT)}` : 'next forecast due now') : state === 'aging' ? `next was due about ${atTime(NEXT)}` : '';
+    // a forecast run going on GitHub Actions right now (/api/run): say so, with when it should be out
+    const run = !ST.newer && ST.run, eta = run ? run.eta : 0;
+    const nw = 'new <span class="st-w">forecast</span><span class="st-p">one</span> being made';
+    const nxt = run ? (now < eta + 20 * 6e4 ? `${nw}, out about ${atTime(eta)}` : `${nw}, <span class="st-w">taking longer than usual</span><span class="st-p">running late</span>`)
+      : state === 'fresh' ? (late < 0 ? `next forecast about ${atTime(NEXT)}` : 'next forecast due now') : state === 'aging' ? `next was due about ${atTime(NEXT)}` : '';
     const mins = Math.round((Date.now() - ST.checked) / 6e4), chk = mins < 1 ? 'just now' : mins < 60 ? `${mins}${TS}min ago` : `${Math.round(mins / 60)}${TS}h ago`;
     const main = ST.newer
       ? `<b>A newer forecast is out</b>, from ${ampm(SF.clock(D, (Date.parse(ST.newer.init_utc) - INIT) / 3.6e6))}`
       : `Forecast from ${ampm(SF.clock(D, 0))}<span class="st-tz"> ${SF.esc(D.m.tz.name)}</span> · <span class="st-age">${ageH < 1 ? 'under an hour' : Math.round(ageH) + TS + 'h'} old</span>${state === 'stale' ? ' · newer runs are late' : ''}${nxt ? `<span class="st-n"><span class="st-sep"> · </span>${nxt}</span>` : ''}`;
     const sub = ST.busy ? 'checking…' : ST.err ? 'couldn’t check for a newer one' : `checked ${chk}`;
     const el = $('status');
-    el.className = 'status ' + state;
+    el.className = 'status ' + state + (run ? ' run' : '');
     el.innerHTML = `<span class="st-m"><span class="dot" aria-hidden="true"></span>${main}</span><span class="st-s">${sub}</span>` +
       `<button type="button" class="st-r" id="st-r" aria-label="${ST.newer ? 'load the newer forecast' : `check for a newer forecast (${sub})`}">${ST.newer ? 'load it' : '↻<span class="st-rl"> refresh</span>'}</button>`;
     $('st-r').onclick = () => (ST.newer ? location.reload() : check());
   }
+  // only on the deployed site, where the Pages Function exists; a run that started before this forecast's own start
+  // time cannot be a newer one
+  const RUN_API = D.live._root === EDGE_DATA_ROOT.replace(/\/$/, '') ? '/api/run' : null;
+  async function checkRun() {
+    if (!RUN_API) return;
+    try {
+      const j = await fetch(RUN_API, { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null));
+      const r = j && j.ok && j.running, t0 = r ? Date.parse(r.started_utc) : NaN;
+      ST.run = t0 > INIT ? { started: t0, eta: t0 + (j.typical_min || 130) * 6e4 } : null;
+    } catch (e) { /* keep what we had */ }
+  }
   async function check() {
     if (ST.busy) return;
-    ST.busy = true; renderStatus();
+    ST.busy = true; ST.tried = Date.now(); renderStatus();
+    checkRun();
     try {
       const r = await fetch(`${D.live._root}/live/latest.json`, { cache: 'no-cache' }), j = r.ok ? await r.json() : null;
       if (!j) throw new Error('no latest.json');
       ST.err = false; ST.checked = Date.now();
       ST.newer = j.init_utc && Date.parse(j.init_utc) > INIT ? j : null;
     } catch (e) { ST.err = true; }
+    if (ST.newer) ST.run = null;
     ST.busy = false;
     // the clock moves on: keep the page's "now" on the current hour, and the reader's chosen hour if they picked one
     const nf = nowFrame();
@@ -1027,8 +1049,12 @@ boot().then(D => {
     renderStatus();
   }
   renderStatus();
-  setInterval(() => { if (document.visibilityState === 'visible') check(); }, 10 * 60e3);
-  setInterval(renderStatus, 60e3);
+  checkRun().then(renderStatus);
+  // look again every 10 minutes while the page is in front, every 2 once a run in progress is nearly done
+  setInterval(() => {
+    const soon = ST.run && Date.now() > ST.run.eta - 15 * 6e4;
+    if (document.visibilityState === 'visible' && Date.now() - (ST.tried || ST.checked) >= (soon ? 2 : 10) * 60e3 - 5e3) check(); else renderStatus();
+  }, 60e3);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - ST.checked > 5 * 60e3) check(); });
   // About, at the bottom: what this is, the two grids, how temperatures meet the real ground (for the spot shown), credits
   function renderAbout(st, ro) {
