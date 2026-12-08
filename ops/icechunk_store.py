@@ -59,6 +59,9 @@ SFC_VARS: dict[str, dict[str, Any]] = {
     "GLW":        {"units": "W m-2",   "long_name": "Downward longwave flux at ground",     "keepbits": 11},
     "PBLH":       {"units": "m",       "long_name": "Planetary boundary layer height",      "keepbits": 11},
     "UST":        {"units": "m s-1",   "long_name": "Friction velocity",                    "keepbits": 11},
+    "SNOWLVL_WBZ": {"units": "m",      "long_name": "Wet-bulb 0 C snow level ASL",          "keepbits": 12},
+    "FZLEV":      {"units": "m",       "long_name": "Dry-bulb 0 C freezing level ASL",      "keepbits": 12},
+    "TCC":        {"units": "1",       "long_name": "Total cloud cover fraction (MRO)",     "keepbits": 10},
 }
 
 STATIC_VARS = [
@@ -303,7 +306,24 @@ def append_cycle_npz(
         dg = fc[dom]
         lead_step = int(dg.attrs.get("lead_step_minutes", 60))
         with np.load(npz_path, allow_pickle=False) as d:
+            ref_arr = dg["T2"]
+            comp = _zstd_compressor(4)
             for vname, meta in SFC_VARS.items():
+                if vname in d and vname not in dg:
+                    new_a = dg.create_array(
+                        vname,
+                        shape=ref_arr.shape,
+                        shards=ref_arr.shards,
+                        chunks=ref_arr.chunks,
+                        dtype="float32",
+                        fill_value=np.nan,
+                        compressors=comp,
+                    )
+                    new_a.attrs.update({
+                        "units": meta["units"],
+                        "long_name": meta["long_name"],
+                        "bitround_keepbits": meta["keepbits"] if meta["keepbits"] is not None else "lossless",
+                    })
                 if vname in d and vname in dg:
                     arr = d[vname]
                     # If d02 npz is 15-min but store is hourly, subsample ::4

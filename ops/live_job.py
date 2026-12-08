@@ -223,8 +223,152 @@ def verify_woof_assets(venv: Path, fallback_geog: bool, need_wif: bool, sim_only
     return {"verify_s": round(time.time() - t0, 1), "fetched": fetched}
 
 
+def _wetbulb_isobaric_c(tc, p_pa, qv):
+    """Vectorized isobaric psychrometric wet-bulb temperature (deg C) via Newton-Raphson.
+
+    Solves c_p * (Tw - T) + L_v(Tw) * (w_s(Tw, p) - qv) = 0 with Bolton (1980) e_s(T)
+    over liquid water. Accurate at high elevations (700-500 hPa) where sea-level Stull drifts.
+    """
+    import numpy as np
+
+    tc = np.asarray(tc, dtype=np.float64)
+    p = np.maximum(np.asarray(p_pa, dtype=np.float64), 1000.0)
+    w = np.maximum(np.asarray(qv, dtype=np.float64), 0.0)
+
+    cp = 1004.5
+    eps = 0.62198
+    # Initial bracket guess midway between dewpoint and dry-bulb temperature
+    e = np.maximum(w * p / (eps + w), 1e-3)
+    ln_e = np.log(e / 611.2)
+    td = np.clip(243.5 * ln_e / np.maximum(17.67 - ln_e, 1e-3), -85.0, tc)
+    tw = np.clip(0.5 * (tc + td), -85.0, 55.0)
+
+    for _ in range(7):
+        denom_t = tw + 243.5
+        es = 611.2 * np.exp(17.67 * tw / denom_t)
+        des_dt = es * (17.67 * 243.5) / (denom_t * denom_t)
+        p_me = np.maximum(p - es, 100.0)
+        ws = eps * es / p_me
+        dws_dt = eps * p * des_dt / (p_me * p_me)
+        lv = (2.501 - 0.00237 * tw) * 1.0e6
+        f = cp * (tw - tc) + lv * (ws - w)
+        df = np.maximum(cp + lv * dws_dt - 2370.0 * (ws - w), 100.0)
+        tw = np.clip(tw - np.clip(f / df, -20.0, 20.0), -85.0, 55.0)
+
+    return tw.astype(np.float32)
+
+
+def _zero_crossing_height_m(val_c, z_m, hgt_m):
+    """Highest mass-level 0 C crossing (m ASL), scanning from model top downward.
+
+    Returns the linear-interpolated height between the highest level k with val_c[k] > 0
+    and level k+1 (<= 0). Where the whole column is <= 0 C, returns model ground `hgt_m`.
+    """
+    import numpy as np
+
+    val = np.asarray(val_c, dtype=np.float32)
+    z = np.asarray(z_m, dtype=np.float32)
+    hgt = np.asarray(hgt_m, dtype=np.float32)
+    nz, ny, nx = val.shape
+    warm = val > 0.0
+    any_warm = np.any(warm, axis=0)
+    k_top = (nz - 1) - np.argmax(warm[::-1], axis=0)
+    k0 = np.minimum(k_top, nz - 2)
+    k1 = k0 + 1
+    jj, ii = np.indices((ny, nx))
+    v0 = val[k0, jj, ii]
+    v1 = val[k1, jj, ii]
+    z0 = z[k0, jj, ii]
+    z1 = z[k1, jj, ii]
+    denom = v0 - v1
+    safe_denom = np.where(denom > 1e-6, denom, 1.0)
+    frac = np.clip(np.where(denom > 1e-6, v0 / safe_denom, 0.0), 0.0, 1.0)
+    z_cross = z0 + frac * (z1 - z0)
+    out = np.where(any_warm, np.where(k_top >= nz - 1, z[-1], z_cross), hgt)
+    return np.maximum(out, hgt).astype(np.float32)
+
+
+def _cal_cldfra1_np(qv, qc, qi, qs, t_k, p_pa):
+    """WRF v4.6.1 icloud=1 Xu-Randall (1996) cloud fraction (used for t=0 pre-radiation frame)."""
+    import numpy as np
+
+    qv = np.maximum(np.asarray(qv, dtype=np.float32), 0.0)
+    qc = np.maximum(np.asarray(qc, dtype=np.float32), 0.0)
+    qi = np.maximum(np.asarray(qi, dtype=np.float32), 0.0)
+    qs = np.maximum(np.asarray(qs, dtype=np.float32), 0.0)
+    tlay = np.asarray(t_k, dtype=np.float32)
+    play = np.maximum(np.asarray(p_pa, dtype=np.float32), 100.0)
+
+    qcldmin = np.float32(1.0e-12)
+    tc = tlay - np.float32(273.15)
+    esw = np.float32(610.78) * np.exp(np.float32(17.2693882) * tc / np.maximum(tlay - np.float32(35.86), np.float32(1.0)))
+    esi = np.float32(610.78) * np.exp(np.float32(21.8745584) * tc / np.maximum(tlay - np.float32(7.66), np.float32(1.0)))
+    ep2 = np.float32(287.0 / 461.6)
+    qvsw = ep2 * esw / np.maximum(play - esw, np.float32(100.0))
+    qvsi = ep2 * esi / np.maximum(play - esi, np.float32(100.0))
+    qcld = qi + qc + qs
+    weight = np.where(qcld < qcldmin, np.float32(0.0), (qi + qs) / np.maximum(qcld, qcldmin))
+    qvs_weight = (np.float32(1.0) - weight) * qvsw + weight * qvsi
+    rhum = qv / np.maximum(qvs_weight, np.float32(1.0e-10))
+    subsat = np.maximum(np.float32(1.0e-10), qvs_weight - qv)
+    arg = np.maximum(np.float32(-6.9), np.float32(-100.0) * qcld / np.power(subsat, np.float32(0.49)))
+    frac = np.power(np.maximum(np.float32(1.0e-10), rhum), np.float32(0.25)) * (np.float32(1.0) - np.exp(arg))
+    frac = np.where(frac < np.float32(0.01), np.float32(0.0), frac)
+    return np.where(qcld < qcldmin, np.float32(0.0), np.where(rhum >= np.float32(1.0), np.float32(1.0), frac))
+
+
+def _tcc_max_random_overlap(cldfra):
+    """Total cloud cover [0, 1] via Geleyn & Hollingsworth (1979) maximum-random overlap."""
+    import numpy as np
+
+    c = np.clip(np.asarray(cldfra, dtype=np.float64), 0.0, 1.0)
+    overcast = np.any(c >= 1.0 - 1e-6, axis=0)
+    c_safe = np.minimum(c, 1.0 - 1e-6)
+    clear = 1.0 - c_safe[0]
+    if c.shape[0] > 1:
+        num = 1.0 - np.maximum(c_safe[:-1], c_safe[1:])
+        den = 1.0 - c_safe[:-1]
+        clear = clear * np.prod(num / den, axis=0)
+    tcc = np.where(overcast, 1.0, 1.0 - clear)
+    return np.clip(tcc, 0.0, 1.0).astype(np.float32)
+
+
+def _derive_column_diagnostics(nc, hgt_m, frame_idx: int) -> dict:
+    """Derive 2-D SNOWLVL_WBZ (m ASL), FZLEV (m ASL), and TCC [0, 1] from one full wrfout frame."""
+    import numpy as np
+
+    have = set(nc.variables)
+    out = {}
+    need_thermo = {"T", "P", "PB", "QVAPOR", "PH", "PHB"}
+    tk = p_pa = qv = None
+    if need_thermo.issubset(have):
+        p_pa = np.asarray(nc.variables["P"][0], dtype=np.float32) + np.asarray(nc.variables["PB"][0], dtype=np.float32)
+        theta = np.asarray(nc.variables["T"][0], dtype=np.float32) + np.float32(300.0)
+        tk = theta * np.power(np.maximum(p_pa, np.float32(100.0)) / np.float32(100000.0), np.float32(287.0 / 1004.5))
+        tc = tk - np.float32(273.15)
+        qv = np.maximum(np.asarray(nc.variables["QVAPOR"][0], dtype=np.float32), np.float32(0.0))
+        ph_stag = (np.asarray(nc.variables["PH"][0], dtype=np.float32) + np.asarray(nc.variables["PHB"][0], dtype=np.float32)) / np.float32(9.81)
+        z_m = np.float32(0.5) * (ph_stag[:-1] + ph_stag[1:])
+        tw_c = _wetbulb_isobaric_c(tc, p_pa, qv)
+        out["SNOWLVL_WBZ"] = _zero_crossing_height_m(tw_c, z_m, hgt_m)
+        out["FZLEV"] = _zero_crossing_height_m(tc, z_m, hgt_m)
+
+    cldfra = np.asarray(nc.variables["CLDFRA"][0], dtype=np.float32) if "CLDFRA" in have else None
+    # WRF/WOOF writes t=0 wrfout before the first radiation call (CLDFRA identically 0);
+    # diagnose t=0 via WRF's own Xu-Randall cal_cldfra1 when pre-radiation zeros are detected.
+    if (cldfra is None or (frame_idx == 0 and float(np.max(cldfra)) == 0.0)) and tk is not None and p_pa is not None and qv is not None:
+        zeros = np.zeros_like(qv)
+        qc = np.asarray(nc.variables["QCLOUD"][0], dtype=np.float32) if "QCLOUD" in have else zeros
+        qi = np.asarray(nc.variables["QICE"][0], dtype=np.float32) if "QICE" in have else zeros
+        qs = np.asarray(nc.variables["QSNOW"][0], dtype=np.float32) if "QSNOW" in have else zeros
+        cldfra = _cal_cldfra1_np(qv, qc, qi, qs, tk, p_pa)
+    if cldfra is not None:
+        out["TCC"] = _tcc_max_random_overlap(cldfra)
+    return out
+
+
 def qa_and_extract(run_dir: Path, out_dir: Path, expected_hours: int, keep_low: bool = False) -> dict:
-    """Extract slim float32 surface + static npz and run hard QA bounds checks."""
+    """Extract slim float32 surface + static npz (plus derived 2-D snow level & cloud cover) and run QA."""
     import netCDF4
     import numpy as np
 
@@ -248,14 +392,23 @@ def qa_and_extract(run_dir: Path, out_dir: Path, expected_hours: int, keep_low: 
             have = set(nc0.variables)
             st = {v: np.asarray(nc0.variables[v][0], dtype=np.float32) for v in STATIC if v in have}
         np.savez_compressed(out_dir / f"{dom}_static.npz", **st)
+        hgt_m = st.get("HGT")
 
         keep = [v for v in TWO_D if v in have]
         buf = {v: [] for v in keep}
-        for fp in fs:
+        derived_buf: dict[str, list] = {}
+        for idx, fp in enumerate(fs):
             with netCDF4.Dataset(fp) as nc:
                 for v in keep:
                     buf[v].append(np.asarray(nc.variables[v][0], dtype=np.float32))
+                if hgt_m is not None:
+                    for dk, dv in _derive_column_diagnostics(nc, hgt_m, idx).items():
+                        derived_buf.setdefault(dk, []).append(dv)
         stacked = {v: np.stack(buf[v]) for v in keep}
+        for dk, arrs in derived_buf.items():
+            if len(arrs) == len(fs):
+                stacked[dk] = np.stack(arrs)
+
         # QA physical checks
         t2 = stacked.get("T2")
         if t2 is not None:
@@ -266,6 +419,25 @@ def qa_and_extract(run_dir: Path, out_dir: Path, expected_hours: int, keep_low: 
             if tmin < 200.0 or tmax > 340.0:
                 qa["pass"] = False
                 qa["errors"].append(f"{dom}: T2 out of range [{tmin:.1f}, {tmax:.1f}] K")
+        for zkey in ("SNOWLVL_WBZ", "FZLEV"):
+            zarr = stacked.get(zkey)
+            if zarr is not None:
+                if not np.isfinite(zarr).all():
+                    qa["pass"] = False
+                    qa["errors"].append(f"{dom}: non-finite {zkey}")
+                zmin, zmax = float(np.nanmin(zarr)), float(np.nanmax(zarr))
+                if zmin < 0.0 or zmax > 15000.0:
+                    qa["pass"] = False
+                    qa["errors"].append(f"{dom}: {zkey} out of range [{zmin:.1f}, {zmax:.1f}] m")
+        tcc = stacked.get("TCC")
+        if tcc is not None:
+            if not np.isfinite(tcc).all():
+                qa["pass"] = False
+                qa["errors"].append(f"{dom}: non-finite TCC")
+            cmin, cmax = float(np.nanmin(tcc)), float(np.nanmax(tcc))
+            if cmin < -1e-4 or cmax > 1.0 + 1e-4:
+                qa["pass"] = False
+                qa["errors"].append(f"{dom}: TCC out of range [{cmin:.3f}, {cmax:.3f}]")
         if dom == "d01" and len(fs) < expected_hours + 1:
             qa["pass"] = False
             qa["errors"].append(f"d01: expected {expected_hours+1} frames, got {len(fs)}")
@@ -274,12 +446,17 @@ def qa_and_extract(run_dir: Path, out_dir: Path, expected_hours: int, keep_low: 
             files=np.array([f.name for f in fs]),
             **stacked,
         )
+        wbz = stacked.get("SNOWLVL_WBZ")
+        fzl = stacked.get("FZLEV")
         qa["domains"][dom] = {
             "frames": len(fs),
             "first": fs[0].name,
             "last": fs[-1].name,
             "t2_min_k": round(float(np.nanmin(t2)), 2) if t2 is not None else None,
             "t2_max_k": round(float(np.nanmax(t2)), 2) if t2 is not None else None,
+            "snowlvl_wbz_m": [round(float(np.nanmin(wbz)), 1), round(float(np.nanmax(wbz)), 1)] if wbz is not None else None,
+            "fzlev_m": [round(float(np.nanmin(fzl)), 1), round(float(np.nanmax(fzl)), 1)] if fzl is not None else None,
+            "tcc_range": [round(float(np.nanmin(tcc)), 3), round(float(np.nanmax(tcc)), 3)] if tcc is not None else None,
             "sfc_mb": round((out_dir / f"{dom}_sfc.npz").stat().st_size / 1e6, 2),
         }
     (out_dir / "qa.json").write_text(json.dumps(qa, indent=2) + "\n")

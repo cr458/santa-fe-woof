@@ -1,5 +1,5 @@
 {
-  "schema": "sfwx.stations/v1",
+  "schema": "sfwx.stations/v2",
   "stations": [
     {
       "id": "KSAF",
@@ -39,7 +39,7 @@
       "lon": -105.29,
       "elev_m": 2554.0,
       "in_d02": false,
-      "headline": true
+      "headline": false
     },
     {
       "id": "SNTL:922",
@@ -47,7 +47,7 @@
       "network": "SNOTEL",
       "lat": 35.772,
       "lon": -105.785,
-      "elev_m": 3499.0,
+      "elev_m": 3499.1,
       "in_d02": true,
       "headline": true
     },
@@ -55,59 +55,49 @@
       "id": "SNTL:921",
       "name": "Elk Cabin SNOTEL",
       "network": "SNOTEL",
-      "lat": 35.702,
-      "lon": -105.812,
-      "elev_m": 2505.0,
+      "lat": 35.707,
+      "lon": -105.806,
+      "elev_m": 2505.5,
       "in_d02": true,
       "headline": true
     },
     {
       "id": "SNTL:854",
-      "name": "Quemazon SNOTEL",
+      "name": "Wesner Springs SNOTEL",
       "network": "SNOTEL",
-      "lat": 35.92,
-      "lon": -106.39,
-      "elev_m": 2896.0,
-      "in_d02": false,
-      "headline": true
-    },
-    {
-      "id": "SNTL:708",
-      "name": "Rio Santa Barbara",
-      "network": "SNOTEL",
-      "lat": 36.02,
-      "lon": -105.61,
-      "elev_m": 3249.0,
+      "lat": 35.776,
+      "lon": -105.543,
+      "elev_m": 3386.3,
       "in_d02": false,
       "headline": true
     },
     {
       "id": "SNTL:1254",
-      "name": "Tres Ritos SNOTEL",
+      "name": "Rio Santa Barbara",
       "network": "SNOTEL",
-      "lat": 36.13,
-      "lon": -105.53,
-      "elev_m": 2621.0,
-      "in_d02": false,
-      "headline": true
-    },
-    {
-      "id": "SNTL:1083",
-      "name": "Vacas Locas SNOTEL",
-      "network": "SNOTEL",
-      "lat": 36.03,
-      "lon": -106.8,
-      "elev_m": 2838.0,
+      "lat": 36.072,
+      "lon": -105.629,
+      "elev_m": 3243.1,
       "in_d02": false,
       "headline": true
     },
     {
       "id": "SNTL:1173",
-      "name": "Senorita Divide #2",
+      "name": "Garita Peak SNOTEL",
       "network": "SNOTEL",
-      "lat": 36.0,
-      "lon": -106.83,
-      "elev_m": 2621.0,
+      "lat": 36.005,
+      "lon": -106.548,
+      "elev_m": 3078.5,
+      "in_d02": false,
+      "headline": true
+    },
+    {
+      "id": "SNTL:708",
+      "name": "Quemazon SNOTEL",
+      "network": "SNOTEL",
+      "lat": 35.922,
+      "lon": -106.392,
+      "elev_m": 2895.6,
       "in_d02": false,
       "headline": true
     },
@@ -115,9 +105,39 @@
       "id": "SNTL:491",
       "name": "Gallegos Peak SNOTEL",
       "network": "SNOTEL",
-      "lat": 36.19,
-      "lon": -105.55,
-      "elev_m": 2987.0,
+      "lat": 36.194,
+      "lon": -105.557,
+      "elev_m": 2883.4,
+      "in_d02": false,
+      "headline": true
+    },
+    {
+      "id": "SNTL:1017",
+      "name": "Vacas Locas SNOTEL",
+      "network": "SNOTEL",
+      "lat": 36.027,
+      "lon": -106.814,
+      "elev_m": 2849.9,
+      "in_d02": false,
+      "headline": true
+    },
+    {
+      "id": "SNTL:1083",
+      "name": "Tres Ritos SNOTEL",
+      "network": "SNOTEL",
+      "lat": 36.128,
+      "lon": -105.527,
+      "elev_m": 2663.9,
+      "in_d02": false,
+      "headline": true
+    },
+    {
+      "id": "SNTL:744",
+      "name": "Senorita Divide #2",
+      "network": "SNOTEL",
+      "lat": 36.002,
+      "lon": -106.834,
+      "elev_m": 2609.1,
       "in_d02": false,
       "headline": true
     },
