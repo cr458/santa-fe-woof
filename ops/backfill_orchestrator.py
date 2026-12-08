@@ -468,8 +468,15 @@ def run_worker_loop(
                     cmd += ["--prepared-bundle-url", prep_url]
                 rc = S.run_detached_and_poll(colab_bin, cfg, sname, cmd, "/content/sf_bf.log", poll_interval_s=60, timeout_s=10800)
                 if rc != 0:
-                    dump = S.colab_exec(colab_bin, cfg, sname, "print(open('/content/sf_bf.log', errors='replace').read()[-600:])", timeout_s=25, retries=1)
-                    raise RuntimeError(f"live_job rc={rc}: {dump.stdout[-300:]}")
+                    dump = S.colab_exec(
+                        colab_bin, cfg, sname,
+                        "import pathlib\n"
+                        "for p in ('/content/sf_bf.log', '/content/sf_bf_run/go.log'):\n"
+                        "    fp = pathlib.Path(p)\n"
+                        "    if fp.exists(): print('---', p, '---'); print(fp.read_text(errors='replace')[-600:])\n",
+                        timeout_s=25, retries=1,
+                    )
+                    raise RuntimeError(f"live_job rc={rc}: {dump.stdout[-500:]}")
 
                 # 4. Fresh post-sim 1-h STS publish to backfill/runs/<cycle>Z/
                 sts_pub = S.mint_fresh_sts(f"sf-bf-pub-{cyc.replace(':', '')}")
@@ -572,7 +579,7 @@ def main() -> None:
     pr.add_argument("--profile", default=DEFAULT_PROFILE)
     pr.add_argument("--pbl", choices=("ysu", "myj"), default="ysu")
     pr.add_argument("--speed-tier", choices=("near-exact", "balanced", "fast"), default="fast")
-    pr.add_argument("--use-graph", action="store_true", default=True)
+    pr.add_argument("--use-graph", action="store_true", default=False)
     pr.add_argument("--no-use-graph", dest="use_graph", action="store_false")
     pr.add_argument("--yield-to-live", action="store_true",
                     help="Automatically release Colab GPU slot & pause whenever live_forecast.yml is active or within 85m of 01:20Z/13:20Z")
