@@ -32,7 +32,7 @@ h1{font-size:26px;line-height:1.3;font-weight:400;letter-spacing:-.01em;margin:5
 h1 b{font-weight:600}
 .meta{color:var(--mid);font-size:12px;margin:0 0 32px}
 .meta span+span::before{content:" · ";color:var(--soft)}
-.top{display:grid;grid-template-columns:minmax(0,760px) minmax(0,1fr);gap:48px;align-items:start}
+.top{display:grid;grid-template-columns:minmax(0,760px) minmax(300px,1fr);gap:48px;align-items:start}
 .mapbox{border:1px solid var(--ink)}
 .sfmap{position:relative;cursor:crosshair;touch-action:manipulation}
 .sfmap-c{display:block}
@@ -119,6 +119,30 @@ aside{font-size:13px}
 .utabs button[aria-pressed=true]{background:var(--ink);color:#fff}
 .relief+.relief{margin-top:8px}
 .cmpw{max-width:760px}
+.status{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px;font-size:13px;border:1px solid var(--rule);padding:2px 4px 2px 12px;margin:0 0 12px;max-width:760px}
+.status .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2e8b3a;margin-right:8px;vertical-align:1px}
+.status.aging .dot{background:#d08a00}
+.status.stale .dot{background:#c0392b}
+.status.new{border-color:#1f5fbf}
+.status.new .dot{background:#1f5fbf}
+.status .st-m{flex:1 1 auto;min-width:0}
+.status.stale .st-age{color:#c0392b;font-weight:600}
+.status .st-s{color:var(--mid);font-size:12px}
+.status .st-r{font:inherit;font-size:13px;background:none;border:0;color:var(--link);cursor:pointer;min-height:40px;padding:0 10px;white-space:nowrap;flex:none}
+.status.new .st-r{font-weight:600}
+#trl small{display:block;color:var(--mid);font-size:12px;font-weight:400;margin-top:2px}
+.more .lk{display:inline-block;padding:10px 0}
+.sub-h{font-size:14px;font-weight:600;color:var(--mid);margin:32px 0 6px}
+.ski{max-width:760px}
+.ski-when{color:var(--mid);font-size:12px;margin:0 0 8px}
+.part{border-top:1px solid var(--rule);padding:12px 0}
+.part-h b{font-weight:600}
+.part-h span{color:var(--mid);font-size:12px;margin-left:8px}
+.part-v{margin-top:4px}
+
+.ski-key{font-size:12px;color:var(--mid);margin-top:8px;line-height:1.9}
+.about{max-width:760px;color:var(--mid);font-size:13px;line-height:1.7}
+.about p{margin:0 0 12px}
 .db{display:block;width:100%;height:auto;margin:4px 0 22px;overflow:visible}
 .db-t{font:600 12px "IBM Plex Mono",monospace;fill:var(--ink)}
 .db-l,.db-k{font:11px "IBM Plex Mono",monospace;fill:var(--mid)}
@@ -181,7 +205,7 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
   .top{grid-template-columns:minmax(0,1fr);gap:32px}
   h1{margin-top:40px}
 }
-@media (max-width:640px){
+@media (max-width:900px){
   header{padding-top:24px}
   nav{gap:12px;font-size:13px}
   h1{font-size:19px;margin:28px 0 6px}
@@ -204,8 +228,66 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
   .hide-s{display:none}
 }
 /* ---- phone layout: your spot first. Desktop (> 640 px) unchanged; these elements are phone-only. ---- */
-.hero,.hours,.pick,#loc .ico{display:none}
-@media (max-width:640px){
+/* the spot card's big line, the 24-hour strip and graph, and the icons: every width */
+.band{display:none}
+@media (min-width:901px){ .band{display:block;margin:0 0 28px} .ro .hours{display:none} .band .hr{flex:1 0 56px} }
+.hero{display:flex;align-items:center;gap:18px;margin:10px 0 4px}
+.hero .big{font-size:54px;line-height:1;font-weight:500;letter-spacing:-.03em}
+.hero .big small{font-size:22px;font-weight:400;letter-spacing:0;vertical-align:top;margin-left:2px}
+.hero .hw{font-size:15px;line-height:1.55}
+.hero .hw span{color:var(--mid)}
+.ro dl .hx{display:none}
+.hours{display:block;margin:16px 0 4px}
+.hours h4{font-size:13px;font-weight:500;color:var(--mid);margin:0 0 6px}
+.hrs{position:relative;display:flex;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.hrs::-webkit-scrollbar{display:none}
+.hr{flex:0 0 60px;display:flex;flex-direction:column;align-items:center;gap:1px;padding:9px 0 10px;background:none;border:0;border-top:2px solid transparent;margin-top:-1px;font:inherit;color:var(--ink);cursor:pointer}
+.hr .t{font-size:12px;color:var(--mid)}
+.hr b{font-size:18px;font-weight:500;line-height:1.4}
+.hr .w,.hr .s{font-size:12px;color:var(--mid);white-space:nowrap}
+.hr .s{color:#2a6fb0}
+.hr.day .t{color:var(--ink);font-weight:600}
+.hr[aria-pressed=true]{border-top-color:var(--ink);background:#f2f2f2}
+.hr[aria-pressed=true] .t{color:var(--ink);font-weight:600}
+.hours .hh{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 4px}
+.hours .hh h4{margin:0;line-height:1.35}
+.hours .hh h4 small{display:block;font-size:12px;font-weight:400;color:var(--soft)}
+.tabs{display:inline-flex;flex:none;border:1px solid var(--ink)}
+.tabs button{font:inherit;font-size:13px;background:none;border:0;padding:0 10px;min-height:44px;min-width:48px;color:var(--ink);cursor:pointer}
+.tabs button+button{border-left:1px solid var(--ink)}
+.tabs button[aria-pressed=true]{background:var(--ink);color:#fff}
+.hn{margin:6px 0 0;font-size:12px;line-height:1.5;color:var(--soft)}
+.hr .ic{height:30px;display:flex;align-items:center}
+.wxi{width:30px;height:30px;display:block}
+.cond .wxi{width:34px;height:34px;margin:-6px -4px -6px -6px}
+.hr .w.windy{color:var(--ink);font-weight:600}
+.grw{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.gr{display:block;width:100%;height:auto;cursor:pointer;touch-action:manipulation}
+.g-t{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.g-d{fill:var(--ink)} .g-d.on{stroke:#fff;stroke-width:2}
+.g-v{font:500 12px "IBM Plex Mono",monospace;fill:var(--ink)} .g-v.on{font-weight:700}
+.g-w,.g-h{font:11px "IBM Plex Mono",monospace;fill:var(--mid)}
+.g-w.windy{fill:var(--ink);font-weight:600}
+.g-h.day{fill:var(--ink);font-weight:600}
+.g-sel{stroke:var(--ink);stroke-width:1;stroke-dasharray:2 3}
+.g-p{fill:#2a6fb0}
+.g-pl{font:11px "IBM Plex Mono",monospace;fill:#2a6fb0}
+.g-base{stroke:var(--rule2);stroke-width:1}
+.g-r{font:11px "IBM Plex Mono",monospace;fill:var(--soft)}
+.g-wa{fill:#e9e9e9;stroke:none}
+.g-wl{fill:none;stroke:var(--mid);stroke-width:1.2;stroke-linejoin:round}
+.g-gl{fill:none;stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3}
+.g-a{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.g-w{fill:var(--ink)} .g-g{font-weight:600}
+.g-dir{font:10px "IBM Plex Mono",monospace;fill:var(--soft)}
+.hr .ar{width:11px;height:11px;margin-right:3px;vertical-align:-1px}
+.cond{display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
+.pick,#loc .ico{display:none}
+@media (max-width:900px){
+  .hours{margin:14px calc(-1*max(5vw,16px,env(safe-area-inset-left,0px))) 4px}
+  .hours h4,.hours .hh{margin-left:max(5vw,16px);margin-right:max(5vw,16px)}
+  .hrs{padding:0 max(5vw,16px)}
+  .hn{margin:6px max(5vw,16px) 0}
   body{font-size:15px}
   header{padding-top:14px;row-gap:0}
   nav{gap:20px;font-size:14px}
@@ -213,6 +295,7 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
   h1{display:none}
   .meta{font-size:13px;line-height:1.5;margin:2px 0 14px}
   .meta .m-model{display:none}
+  .meta .m-model+span::before{content:none}
   .top{display:flex;flex-direction:column;align-items:stretch;gap:28px}
   aside{order:-1;font-size:15px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:end}
   aside>*{grid-column:1/-1}
@@ -230,12 +313,6 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
   .ro h2{font-size:18px;line-height:1.35}
   .ro .sub,.ro .when{font-size:13px}
   .ro .when{margin-top:0}
-  .hero{display:flex;align-items:center;gap:18px;margin:10px 0 4px}
-  .hero .big{font-size:54px;line-height:1;font-weight:500;letter-spacing:-.03em}
-  .hero .big small{font-size:22px;font-weight:400;letter-spacing:0;vertical-align:top;margin-left:2px}
-  .hero .hw{font-size:15px;line-height:1.55}
-  .hero .hw span{color:var(--mid)}
-  .ro dl .hx{display:none}
   .ro dl{margin-top:10px}
   .ro dt,.ro dd{padding:8px 0;font-size:15px}
   .ro .ground,.ro .vs{font-size:13px}
@@ -243,57 +320,13 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
   .ro .acts a,.ro .acts .lk{display:inline-block;padding:11px 0}
   .trails{font-size:14px;line-height:1.5}
   .trails .lk{display:inline-block;padding:10px 0}
-  .hours{display:block;margin:14px calc(-1*max(5vw,16px,env(safe-area-inset-left,0px))) 4px}
-  .hours h4{font-size:13px;font-weight:500;color:var(--mid);margin:0 max(5vw,16px) 6px}
-  .hrs{display:flex;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:0 max(5vw,16px);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
-  .hrs::-webkit-scrollbar{display:none}
-  .hr{flex:0 0 60px;display:flex;flex-direction:column;align-items:center;gap:1px;padding:9px 0 10px;background:none;border:0;border-top:2px solid transparent;margin-top:-1px;font:inherit;color:var(--ink);cursor:pointer}
-  .hr .t{font-size:12px;color:var(--mid)}
-  .hr b{font-size:18px;font-weight:500;line-height:1.4}
-  .hr .w,.hr .s{font-size:12px;color:var(--mid);white-space:nowrap}
-  .hr .s{color:#2a6fb0}
-  .hr.day .t{color:var(--ink);font-weight:600}
-  .hr[aria-pressed=true]{border-top-color:var(--ink);background:#f2f2f2}
-  .hr[aria-pressed=true] .t{color:var(--ink);font-weight:600}
-  .hours .hh{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 max(5vw,16px) 4px}
-  .hours .hh h4{margin:0;line-height:1.35}
-  .hours .hh h4 small{display:block;font-size:12px;font-weight:400;color:var(--soft)}
-  .tabs{display:inline-flex;flex:none;border:1px solid var(--ink)}
-  .tabs button{font:inherit;font-size:13px;background:none;border:0;padding:0 12px;min-height:44px;min-width:56px;color:var(--ink);cursor:pointer}
-  .tabs button+button{border-left:1px solid var(--ink)}
-  .tabs button[aria-pressed=true]{background:var(--ink);color:#fff}
-  .hn{margin:6px max(5vw,16px) 0;font-size:12px;line-height:1.5;color:var(--soft)}
-  .hr .ic{height:30px;display:flex;align-items:center}
-  .wxi{width:30px;height:30px;display:block}
-  .cond .wxi{width:34px;height:34px;margin:-6px -4px -6px -6px}
-  .hr .w.windy{color:var(--ink);font-weight:600}
-  .grw{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
-  .gr{display:block;width:100%;height:auto;cursor:pointer;touch-action:manipulation}
-  .g-t{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-  .g-d{fill:var(--ink)} .g-d.on{stroke:#fff;stroke-width:2}
-  .g-v{font:500 12px "IBM Plex Mono",monospace;fill:var(--ink)} .g-v.on{font-weight:700}
-  .g-w,.g-h{font:11px "IBM Plex Mono",monospace;fill:var(--mid)}
-  .g-w.windy{fill:var(--ink);font-weight:600}
-  .g-h.day{fill:var(--ink);font-weight:600}
-  .g-sel{stroke:var(--ink);stroke-width:1;stroke-dasharray:2 3}
-  .g-p{fill:#2a6fb0}
-  .g-pl{font:11px "IBM Plex Mono",monospace;fill:#2a6fb0}
-  .g-base{stroke:var(--rule2);stroke-width:1}
-  .g-r{font:11px "IBM Plex Mono",monospace;fill:var(--soft)}
-  .g-wa{fill:#e9e9e9;stroke:none}
-  .g-wl{fill:none;stroke:var(--mid);stroke-width:1.2;stroke-linejoin:round}
-  .g-gl{fill:none;stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3}
-  .g-a{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-  .g-w{fill:var(--ink)} .g-g{font-weight:600}
-  .g-dir{font:10px "IBM Plex Mono",monospace;fill:var(--soft)}
-  .hr .ar{width:11px;height:11px;margin-right:3px;vertical-align:-1px}
-  .cond{display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
   #map{width:auto}
   .mapscroll{overflow:hidden}
   .swipe{display:none}
   .pick{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;padding:6px 0 0;color:var(--mid)}
   .pick b{color:var(--ink);font-weight:600}
-  .pick .lk{display:inline-block;padding:10px 0;white-space:nowrap}
+  .pick .lk{display:inline-block;padding:10px 0;white-space:nowrap;flex:none}
+  .pick>span{min-width:0}
   .ctl{padding-top:6px}
   .fsel{font-size:15px;min-height:44px;max-width:60%;min-width:11em;text-align:center;text-align-last:center;padding:6px 24px}
   .rtabs button{min-height:44px;font-size:13px;padding:0 9px}
@@ -322,6 +355,8 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
   .chart .ch-tick,.chart .ch-dayl,.chart .ch-tot,.chart .ch-dl{font-size:12px}
   footer{font-size:13px;margin-top:64px}
 }
+@media (max-width:360px){ nav{gap:0 14px} }
+@media (max-width:900px){ .status{flex-wrap:nowrap;padding:0 0 0 12px} .status .st-s,.status .st-tz,.status .st-rl{display:none} .status .st-r{font-size:18px;min-width:44px;min-height:42px} .status.new .st-r{font-size:13px} }
 </style>
 </head>
 <body>
@@ -332,12 +367,14 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
       santa fe 1 km
     </a>
     <span class="utabs" id="units" role="group" aria-label="Temperature unit"></span>
-    <nav aria-label="Sections"><a href="#places-s">places</a><a href="#back-s">backcountry</a><a href="#scores-s">scores</a><a href="#hrrr-s">vs hrrr</a></nav>
+    <nav aria-label="Sections"><a href="#places-s">places</a><a href="#trails-s">trails</a><a href="#scores-s">scores</a><a href="#about-s">about</a></nav>
   </header>
 
   <h1>A one-kilometre forecast for <b>Santa Fe</b> and the <b>Sangre de Cristo</b>.</h1>
+  <div class="status" id="status" role="status" aria-live="polite"></div>
   <p class="meta" id="meta"></p>
 
+  <div class="hours band" id="band" aria-live="polite"></div>
   <div class="top">
     <div>
       <div class="mapbox"><div class="mapscroll" id="mapscroll"><div id="map" role="img" aria-label="Forecast map; tap anywhere for a reading"></div></div></div>
@@ -354,7 +391,7 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
     </div>
     <aside>
       <div class="find">
-        <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="place, peak or trailhead" aria-label="Find a place">
+        <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="place, trail or ski run" aria-label="Find a place">
         <ul class="hits" id="hits" hidden></ul>
       </div>
       <div class="fline"><button class="lk" id="loc" type="button" title="Use my location"><svg class="ico" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="11" cy="11" r="2.1" fill="currentColor"/><path d="M11 1.5v4M11 16.5v4M1.5 11h4M16.5 11h4" stroke="currentColor" stroke-width="1.5"/></svg><span class="lt">use my location</span></button></div>
@@ -374,10 +411,13 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
     <div class="chart" id="chart"></div>
   </section>
 
-  <section id="back-s">
-    <h3>Backcountry</h3>
-    <p class="lede" id="back-lede"></p>
-    <div class="tbl col"><table id="back"></table></div>
+  <section id="trails-s">
+    <h3>Trails</h3>
+    <p class="lede" id="trails-lede"></p>
+    <div class="tbl col"><table id="trl"></table></div>
+    <p class="more" id="trl-more"></p>
+    <h4 class="sub-h" id="ski-h" hidden>Ski Santa Fe</h4>
+    <div class="ski" id="ski"></div>
   </section>
 
   <section id="scores-s">
@@ -386,12 +426,18 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
     <div class="tbl col"><table id="scores"></table></div>
   </section>
 
-  <section id="hrrr-s">
+  <!-- the comparison with HRRR is hidden for now (7 Dec); remove `hidden` and restore the nav link to bring it back -->
+  <section id="hrrr-s" hidden>
     <h3>This model and HRRR</h3>
     <p class="lede" id="hrrr-lede"></p>
     <div class="cmpw" id="hrrr-plot"></div>
     <p class="cmp-more" id="hrrr-more"></p>
     <div class="tbl col" hidden><table id="hrrr"></table></div>
+  </section>
+
+  <section id="about-s">
+    <h3>About</h3>
+    <div class="about" id="about"></div>
   </section>
 
   <footer>
@@ -1290,7 +1336,7 @@ async function boot() {
   const roots = meta ? [meta.content] : [EDGE_DATA_ROOT, DEFAULT_ROOT];
   let live = null, err = null;
   for (const rootUrl of roots) {
-    try { live = await loadLiveForecast({ rootUrl, progressive: true, prefetch: false, includeAlerts: false, includeObs: false, includeTrailsGeojson: false }); break; }
+    try { live = await loadLiveForecast({ rootUrl, progressive: true, prefetch: false, includeAlerts: false, includeObs: false, includeTrailsGeojson: false }); live._root = rootUrl.replace(/\/$/, ''); break; }
     catch (e) { err = e; }
   }
   if (!live) throw err;
@@ -1435,9 +1481,8 @@ boot().then(D => {
 
   // ---------------------------------------------------------------- static text
   const c0 = SF.clock(D, 0);
-  $('meta').innerHTML = [`Run ${c0.h12}${TS}${c0.am ? 'am' : 'pm'} ${c0.tz} ${c0.dShort} ${c0.date} ${c0.month.slice(0, 3)}`, `${SF.esc(D.m.model).replace(' 1 km', '&#8239;1&#8239;km')}, driven by ${SF.esc(D.m.driver)}`,
-    D.m.sample ? 'Sample data, not a forecast' : `${SF.esc(D.m.note)} · see <a href="https://www.weather.gov/abq/">weather.gov/abq</a>`,
-    ...(D.live.freshness.age_hours > 14 ? [`<b>this run is ${Math.round(D.live.freshness.age_hours)} hours old</b>`] : [])].map((s, i) => `<span${i === 1 ? ' class="m-model"' : ''}>${s}</span>`).join('');
+  $('meta').innerHTML = [`${SF.esc(D.m.model).replace(' 1 km', '&#8239;1&#8239;km')}, driven by ${SF.esc(D.m.driver)}`,
+    D.m.sample ? 'Sample data, not a forecast' : `${SF.esc(D.m.note)} · see <a href="https://www.weather.gov/abq/">weather.gov/abq</a>`].map((s, i) => `<span${i === 0 ? ' class="m-model"' : ''}>${s}</span>`).join('');
 
   // field list (desktop) and select (phone)
   const F1 = ORDER.filter(k => k !== 'dt2' && k !== 'dsnow');
@@ -1457,6 +1502,21 @@ boot().then(D => {
 
   // finder
   let hits = [], hi = -1, qSeq = 0, qCtl = null;
+  const PARTN = { summit: 'summit', upper: 'upper mountain', lower: 'lower mountain' }, DSY = { easiest: '●', 'more difficult': '■', 'most difficult': '◆', 'experts only': '◆◆' };
+  const fold = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’'.]/g, '').toLowerCase();
+  // runs whose name, or a word in it, starts with what was typed (or contains it, from 3 letters); whole-name starts first
+  const runHits = v => {
+    const q = fold(v.trim()); if (!q || !SKI || !SKI.runs) return [];
+    const sc = r => { const n = fold(r.name); return n.startsWith(q) ? 0 : n.split(/[\s-]+/).some(w => w.startsWith(q)) ? 1 : q.length >= 3 && n.includes(q) ? 2 : 9; };
+    return SKI.runs.map(r => [sc(r), r]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name)).slice(0, 6)
+      .map(([, r]) => ({ name: r.name, lat: r.lat, lon: r.lon, kind: 'run', point: null, near: `Ski Santa Fe run from the ${PARTN[r.part] || 'ski area'}, ${fmt.num(r.top_ft)} down to ${fmt.ft(r.bottom_ft)}; forecast for halfway down:`,
+        sub: `${r.difficulty ? DSY[r.difficulty] + ' ' : ''}ski run · ${PARTN[r.part] || 'Ski Santa Fe'}` }));
+  };
+  // places whose name starts with what was typed come first, then runs, then the other places
+  const mix = (runs, rest, v) => {
+    const q = fold(v.trim()), n = new Set(runs.map(h => h.name.toLowerCase())), r = rest.filter(h => !n.has((h.name || '').toLowerCase())), lead = r.filter(h => fold(h.name || '').startsWith(q));
+    return [...lead, ...runs, ...r.filter(h => !lead.includes(h))].slice(0, 8);
+  };
   const adapt = h => ({ name: h.name, lat: h.lat, lon: h.lon, slug: h.slug, point: h.point && D.byId[h.point] ? h.point : null, kind: h.kind, sub: h.subtitle || h.kind });
   const showHits = () => {
     $('hits').hidden = !hits.length;
@@ -1464,13 +1524,14 @@ boot().then(D => {
   };
   $('q').addEventListener('input', e => {
     const v = e.target.value, seq = ++qSeq;
-    hits = D.live.search(v, { limit: 8 }).map(adapt); hi = hits.length ? 0 : -1; showHits();
+    const rh = runHits(v);
+    hits = mix(rh, D.live.search(v, { limit: 8 }).map(adapt), v); hi = hits.length ? 0 : -1; showHits();
     if (qCtl) qCtl.abort();
     if (v.trim().length < 3 || hits.length >= 3) return;
     const ctl = qCtl = new AbortController();
     setTimeout(() => {
       if (seq !== qSeq) return;
-      D.live.searchAsync(v, { limit: 8, signal: ctl.signal }).then(r => { if (seq !== qSeq) return; hits = r.results.map(adapt); hi = hits.length ? 0 : -1; showHits(); }).catch(() => {});
+      D.live.searchAsync(v, { limit: 8, signal: ctl.signal }).then(r => { if (seq !== qSeq) return; hits = mix(rh, r.results.map(adapt), v); hi = hits.length ? 0 : -1; showHits(); }).catch(() => {});
     }, 250);
   });
   $('q').addEventListener('keydown', e => {
@@ -1484,7 +1545,8 @@ boot().then(D => {
   function pick(h) {
     hits = []; showHits(); $('q').value = ''; $('q').blur();
     if (h.point) A.select({ name: h.name, lat: h.lat, lon: h.lon, slug: h.slug, point: h.point, kind: h.kind });
-    else spot(h.lat, h.lon, h.name);
+    else spot(h.lat, h.lon, h.name, h.near);
+    if (h.kind === 'run') $('ro').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   $('loc').onclick = async () => {
     A.st.msg = 'Finding you…'; A.render();
@@ -1540,6 +1602,9 @@ boot().then(D => {
     renderHours(st, a, keep);
     renderPick(st, ro);
     renderTrails(st);
+    renderTrailsSection(st);
+    renderSki(st);
+    renderAbout(st, ro);
     centreMap(st.sel);
     if (lastFrame !== st.frame || lastSel !== st.sel) { renderPlaces(st); renderChart(st); lastFrame = st.frame; lastSel = st.sel; }
   }
@@ -1618,7 +1683,7 @@ boot().then(D => {
     const n = items.length;
     if (!n) return '';
     const padX = Math.max(22, Math.round(W * 0.06)), x = k => padX + (n === 1 ? 0 : k / (n - 1) * (W - 2 * padX));
-    const step = n > 13 ? 3 : 1, sel = items.findIndex(o => o.fi === st.frame), f1 = v => v.toFixed(1);
+    const sp = (W - 2 * padX) / Math.max(1, n - 1), step = [1, 2, 3, 6].find(k => sp * k >= 40) || 6, sel = items.findIndex(o => o.fi === st.frame), f1 = v => v.toFixed(1);
     GX = items.map((o, k) => x(k));
     const line = (vals, y) => { let d = '', pen = false; vals.forEach((v, k) => { if (Number.isFinite(v)) { d += `${pen ? 'L' : 'M'}${f1(x(k))},${f1(y(v))}`; pen = true; } else pen = false; }); return d; };
     // rows
@@ -1663,11 +1728,13 @@ boot().then(D => {
     });
     return g + '</svg>';
   }
-  let VIEW = (() => { try { return localStorage.getItem('sfwx.view') === 'graph' ? 'graph' : 'hours'; } catch (e) { return 'hours'; } })();
+  const WIDE = window.matchMedia('(min-width: 901px)');
+  WIDE.addEventListener && WIDE.addEventListener('change', () => { if (A) A.render(); });
   function renderHours(st, a, keep) {
-    const el = $('hours');
-    if (!el || !st.sel || !SF.inGrid(D, st.sel.lat, st.sel.lon)) return;
-    const R = hourly(st.sel), H = R.H, h0 = hrs[D.m.default_frame], i0 = Math.max(0, H.indexOf(h0)), i1 = Math.min(H.length, i0 + 25);
+    const wide = WIDE.matches, el = wide ? $('band') : $('hours');
+    if (wide) { const sc0 = el.querySelector('.hrs'); keep = sc0 ? sc0.scrollLeft : null; } else $('band').innerHTML = '';
+    if (!el || !st.sel || !SF.inGrid(D, st.sel.lat, st.sel.lon)) { if (el && wide) el.innerHTML = ''; return; }
+    const R = hourly(st.sel), H = R.H, h0 = hrs[D.m.default_frame], i0 = Math.max(0, H.indexOf(h0)), i1 = H.length;
     const nowH = (Date.now() - Date.parse(D.m.init)) / 3600e3, items = [];
     for (let i = i0; i < i1; i++) {
       const h = H[i], fi = hrs.indexOf(h);
@@ -1677,38 +1744,20 @@ boot().then(D => {
     }
     const snowy = items.some(o => R.snow_hr[o.i] >= 0.05), icons = items.some(o => icon(o.W));
     const noSky = items.every(o => !Number.isFinite(R.sky[o.i]));
-    const tabs = `<span class="tabs" role="group" aria-label="Show the next 24 hours as">${['hours', 'graph'].map(v => `<button type="button" data-v="${v}" aria-pressed="${VIEW === v}">${v}</button>`).join('')}</span>`;
-    const head = `<div class="hh"><h4>Next 24 hours<small>wind in mph${VIEW === 'hours' && snowy ? ' · snow per hour' : ''}</small></h4>${tabs}</div>`;
+    // from now to the end of the run
+    const shown = items.length ? items[items.length - 1].h - items[0].h : 0;
+    const title = shown >= 1 ? `Next ${shown} hours, to ${SF.tShort(D, items[items.length - 1].h)}` : 'This forecast run has ended';
+    const head = `<div class="hh"><h4>${title}${wide ? ` at ${SF.esc(st.sel.name || 'this spot')}` : ''}<small>wind in mph</small></h4></div>`;
     const skySrc = D.m.fields.sky && D.m.fields.sky.source === 'hrrr' ? 'Sky icons: cloud cover from HRRR (3 km), the model that drives this forecast.' : '';
     const note = noSky ? '<p class="hn">Icons show rain, snow and wind only: this run has no cloud cover, so dry hours have none.</p>' : skySrc ? `<p class="hn">${skySrc}</p>` : '';
-    let cells = '';
-    if (VIEW === 'hours') for (const o of items) {
-      const t = R.t[o.i], w = R.wspd[o.i], sn = R.snow_hr[o.i], wd = word(o.W);
-      cells += `<button type="button" class="hr${o.c.hr === 0 && !o.isNow ? ' day' : ''}" data-f="${o.fi}" aria-pressed="${o.fi === st.frame}" aria-label="${SF.esc(SF.tShort(D, o.h))}: ${wd ? SF.esc(wd) + ', ' : ''}${SF.esc(fmt.temp(t))}, wind ${SF.esc(SF.dir16(R.wdir[o.i]))} ${SF.esc(fmt.mph(w))}">` +
-        `<span class="t">${o.lab}</span>${icons ? `<span class="ic">${icon(o.W)}</span>` : ''}<b>${SF.tdeg(t)}</b><span class="w${o.W.windy ? ' windy' : ''}"><svg class="ar" viewBox="-8 -8 16 16" aria-hidden="true">${arrow(0, 0, R.wdir[o.i], 'g-a')}</svg>${SF.dir16(R.wdir[o.i])} ${Number.isFinite(w) ? Math.round(w) : '–'}</span>` +
-        (snowy ? `<span class="s">${sn >= 0.05 ? sn.toFixed(1) + '″' : '&nbsp;'}</span>` : '') + `</button>`;
-    }
-    el.innerHTML = head + (VIEW === 'graph' ? `<div class="grw">${graph(R, items, st, el.clientWidth || 360)}</div>` : `<div class="hrs">${cells}</div>`) + note;
-    el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
-      VIEW = b.dataset.v;
-      try { localStorage.setItem('sfwx.view', VIEW); } catch (e) { /* private mode */ }
-      renderHours(A.st, a, null);
-    });
-    if (VIEW === 'graph') {
-      const gs = el.querySelector('svg.gr');
-      if (gs) gs.onclick = e => {
-        const r = gs.getBoundingClientRect(), px = (e.clientX - r.left) * (gs.viewBox.baseVal.width / r.width);
-        let best = 0; GX.forEach((gx, k) => { if (Math.abs(gx - px) < Math.abs(GX[best] - px)) best = k; });
-        a.setFrame(items[best].fi);
-      };
-      return;
-    }
-    const sc = el.querySelector('.hrs');
-    sc.querySelectorAll('.hr').forEach(b => b.onclick = () => a.setFrame(+b.dataset.f));
-    if (keep !== null) sc.scrollLeft = keep;
-    const on = sc.querySelector('[aria-pressed=true]');
-    if (on && (on.offsetLeft < sc.scrollLeft || on.offsetLeft + on.offsetWidth > sc.scrollLeft + sc.clientWidth))
-      sc.scrollLeft = Math.max(0, on.offsetLeft - sc.clientWidth / 2 + on.offsetWidth / 2);
+    el.innerHTML = head + `<div class="grw">${graph(R, items, st, el.clientWidth || 360)}</div>` + note;
+    // a tap or click on the graph picks the nearest hour
+    const gs = el.querySelector('svg.gr');
+    if (gs) gs.onclick = e => {
+      const r = gs.getBoundingClientRect(), px = (e.clientX - r.left) * (gs.viewBox.baseVal.width / r.width);
+      let best = 0; GX.forEach((gx, k) => { if (Math.abs(gx - px) < Math.abs(GX[best] - px)) best = k; });
+      a.setFrame(items[best].fi);
+    };
   }
   // trails near the selected spot, under the map; a tap opens the trailhead's forecast in the card
   function renderTrails(st) {
@@ -1721,6 +1770,98 @@ boot().then(D => {
       spot(th.lat, th.lon, t.name);
       $('ro').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
+  }
+  // ---------------------------------------------------------------- Trails: each trail's high point over the run, nearest first
+  const COND = { dry: 'dry weather', 'freeze-thaw-mud': 'freeze-thaw mud', 'snow-packed': 'snow-packed', 'windy-ridge': 'windy on the ridge' };
+  let TRL_ALL = false;
+  function renderTrailsSection(st) {
+    const s = st.sel, all = s ? D.live.nearestTrails(s.lat, s.lon, (D.live.trails || []).length) : (D.live.trails || []);
+    if (!all.length) { $('trails-lede').textContent = 'No trail forecasts in this run.'; $('trl').innerHTML = ''; $('trl-more').innerHTML = ''; return; }
+    const win = w => { if (!w || w.length < 2) return ''; const a = SF.clock(D, w[0]), b = SF.clock(D, w[1]); return `best ${a.dShort} ${a.h12}${a.am === b.am ? '' : (a.am ? ' am' : ' pm')}–${b.h12}${TS}${b.am ? 'am' : 'pm'}`; };
+    $('trails-lede').textContent = `Each trail’s high point over the ${hrs[hrs.length - 1]} hours of this run, nearest to ${s && s.name ? s.name : 'your spot'} first. Tap a trail for its trailhead forecast.`;
+    const rows = (TRL_ALL ? all : all.slice(0, 8));
+    $('trl').innerHTML = `<thead><tr><th>Trail</th><th>Top, low to high</th><th class="hide-s">Away</th></tr></thead><tbody>` + rows.map((t, i) => {
+      const m = t.summary || {}, r = m.hi_temp_range_f || [], sub = [COND[m.condition] || m.condition || '', m.snow_depth_hi_in >= 0.5 ? `${fmt.inch(m.snow_depth_hi_in)} of snow up top` : '', win(m.best_window_hours)].filter(Boolean).join(' · ');
+      return `<tr><td><button class="lk" type="button" data-tr="${i}">${SF.esc(t.name)}</button><small>${SF.esc(sub)}</small></td><td>${SF.tdeg(r[0])} to ${SF.tdeg(r[1])}</td><td class="hide-s">${Number.isFinite(t.dist_mi) ? t.dist_mi.toFixed(1) + TS + 'mi' : ''}</td></tr>`;
+    }).join('') + '</tbody>';
+    $('trl').querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { const t = rows[+b.dataset.tr], th = t.trailhead || t; spot(th.lat, th.lon, t.name); $('ro').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    $('trl-more').innerHTML = all.length > 8 ? `<button class="lk" type="button" id="trlall">${TRL_ALL ? 'show the nearest 8' : `show all ${all.length} trails`}</button>` : '';
+    if (all.length > 8) $('trlall').onclick = () => { TRL_ALL = !TRL_ALL; renderTrailsSection(A.st); };
+  }
+  // ---------------------------------------------------------------- Ski Santa Fe: the 333 m forecast for each part of the mountain
+  // (the summit and the lower mountain differ; single runs hardly do at 333 m), with the runs in each part
+  let SKI = null, skiReady = false;
+  fetch('data/ski_runs.json').then(r => (r.ok ? r.json() : null)).then(j => { SKI = j; if (A) renderSki(A.st); }).catch(() => {});
+  function renderSki(st) {
+    const el = $('ski');
+    if (!SKI || !SKI.parts || !SKI.parts.length) { $('ski-h').hidden = true; el.innerHTML = ''; return; }
+    $('ski-h').hidden = false;
+    if (!skiReady) {
+      skiReady = 'loading';
+      Promise.all([...['t2', 'wspd', 'wdir', 'snowd', 'snow', 'elev'].map(k => D.live.loadField(k, 'd02').catch(() => null)), D.live.loadDem('crest')])
+        .then(() => { skiReady = true; renderSki(A.st); });
+    }
+    const f = st.frame, last = hrs.length - 1, S = (q, k, fr) => (skiReady === true ? D.live.sampleAtSync(q.lat, q.lon, k, fr) : null), num = v => (v == null ? NaN : v);
+    el.innerHTML = `<p class="ski-when">${SF.esc(SF.tShort(D, hrs[f]))} ${SF.esc(D.m.tz.name)} · 333${TS}m grid, moved to each part’s height</p>` + SKI.parts.map(p => {
+      const q = p.point, t = num(S(q, 't2', f)), w = num(S(q, 'wspd', f)), d = num(S(q, 'wdir', f)), sd = num(S(q, 'snowd', f)), ahead = num(S(q, 'snow', last)) - num(S(q, 'snow', f));
+      const vals = skiReady === true ? [fmt.temp(t), `${SF.dir16(d)} ${fmt.mph(w)}`, `feels like ${fmt.temp(SF.windChill(t, w))}`, Number.isFinite(sd) ? `${fmt.inch(sd)} on the ground` : '', ahead >= 0.1 ? `${fmt.inch(ahead)} more by ${SF.tShort(D, hrs[last])}` : ''].filter(Boolean).join(' · ') : 'loading…';
+      return `<div class="part"><div class="part-h"><b>${SF.esc(p.label)}</b><span>run tops ${fmt.num(p.top_ft[0])}–${fmt.ft(p.top_ft[1])}</span></div><div class="part-v">${SF.esc(vals)}</div></div>`;
+    }).join('') + `<p class="ski-key">Looking for one run? <button class="lk" type="button" id="skiq">Search it by name</button> for its own forecast, halfway down the run.</p>`;
+    $('skiq').onclick = () => { const q = $('q'); q.value = ''; q.placeholder = 'ski run, e.g. Gayway'; q.scrollIntoView({ block: 'center' }); q.focus({ preventScroll: true }); };
+  }
+  // ---------------------------------------------------------------- status bar: how old this forecast is, whether a newer one
+  // is out (latest.json, checked every 10 minutes while the page is open and when it comes back to the front), and a refresh
+  const ST = { checked: Date.now(), newer: null, err: false, busy: false }, INIT = Date.parse(D.m.init);
+  const ampm = c => `${c.dShort} ${c.h12}${TS}${c.am ? 'am' : 'pm'}`;
+  const nowFrame = () => Math.max(0, Math.min(hrs.length - 1, Math.round((Date.now() - INIT) / 3600e3 / ((hrs[1] - hrs[0]) || 1))));
+  function renderStatus() {
+    const ageH = (Date.now() - INIT) / 3.6e6, state = ST.newer ? 'new' : ageH <= 14 ? 'fresh' : ageH <= 24 ? 'aging' : 'stale';
+    const mins = Math.round((Date.now() - ST.checked) / 6e4), chk = mins < 1 ? 'just now' : mins < 60 ? `${mins}${TS}min ago` : `${Math.round(mins / 60)}${TS}h ago`;
+    const main = ST.newer
+      ? `<b>A newer forecast is out</b>, from ${ampm(SF.clock(D, (Date.parse(ST.newer.init_utc) - INIT) / 3.6e6))}`
+      : `Forecast from ${ampm(SF.clock(D, 0))}<span class="st-tz"> ${SF.esc(D.m.tz.name)}</span> · <span class="st-age">${ageH < 1 ? 'under an hour' : Math.round(ageH) + TS + 'h'} old</span>${state === 'stale' ? ' · newer runs are late' : ''}`;
+    const sub = ST.busy ? 'checking…' : ST.err ? 'couldn’t check for a newer one' : `checked ${chk}`;
+    const el = $('status');
+    el.className = 'status ' + state;
+    el.innerHTML = `<span class="st-m"><span class="dot" aria-hidden="true"></span>${main}</span><span class="st-s">${sub}</span>` +
+      `<button type="button" class="st-r" id="st-r" aria-label="${ST.newer ? 'load the newer forecast' : `check for a newer forecast (${sub})`}">${ST.newer ? 'load it' : '↻<span class="st-rl"> refresh</span>'}</button>`;
+    $('st-r').onclick = () => (ST.newer ? location.reload() : check());
+  }
+  async function check() {
+    if (ST.busy) return;
+    ST.busy = true; renderStatus();
+    try {
+      const r = await fetch(`${D.live._root}/live/latest.json`, { cache: 'no-cache' }), j = r.ok ? await r.json() : null;
+      if (!j) throw new Error('no latest.json');
+      ST.err = false; ST.checked = Date.now();
+      ST.newer = j.init_utc && Date.parse(j.init_utc) > INIT ? j : null;
+    } catch (e) { ST.err = true; }
+    ST.busy = false;
+    // the clock moves on: keep the page's "now" on the current hour, and the reader's chosen hour if they picked one
+    const nf = nowFrame();
+    if (nf !== D.m.default_frame) { const follow = A.st.frame === D.m.default_frame; D.m.default_frame = nf; if (follow) A.setFrame(nf); else A.render(); }
+    renderStatus();
+  }
+  renderStatus();
+  setInterval(() => { if (document.visibilityState === 'visible') check(); }, 10 * 60e3);
+  setInterval(renderStatus, 60e3);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - ST.checked > 5 * 60e3) check(); });
+  // About, at the bottom: what this is, the two grids, how temperatures meet the real ground (for the spot shown), credits
+  function renderAbout(st, ro) {
+    const c0 = SF.clock(D, 0), lapse = SF.unit() === 'C' ? '6.5 °C per km' : '3.6 °F per 1,000 ft';
+    let spot = '';
+    if (ro && ro.inside) {
+      const nm = SF.esc(ro.sel.name || 'this spot');
+      spot = Math.abs(ro.real - ro.model) >= 50
+        ? ` At ${nm} the model’s ground is ${fmt.ft(ro.model)} and the real ground ${fmt.ft(ro.real)}, so its temperatures are adjusted by ${fmt.signed(SF.dconv(ro.adjust), 1, SF.tu())}.`
+        : ` At ${nm} the model’s ground, ${fmt.ft(ro.model)}, is close to the real ground.`;
+    }
+    $('about').innerHTML = `<p>A research forecast, not an official one: for watches and warnings, see <a href="https://www.weather.gov/abq/">weather.gov/abq</a>.
+      It is run with WOOF-ArWen, the GPU version of the WRF weather model in <a href="https://github.com/recastsystems/woof">WOOF</a> by <a href="https://www.recastsystems.com">Recast Systems</a>, started from NOAA’s HRRR. This run started ${c0.h12}${TS}${c0.am ? 'am' : 'pm'} ${SF.esc(c0.tz)} ${SF.esc(c0.dShort)} ${c0.date} ${SF.esc(c0.month.slice(0, 3))} and goes ${hrs[hrs.length - 1]} hours ahead, hour by hour.</p>
+      <p>Two grids: 1${TS}km over the whole map, and 333${TS}m in the dashed box around Santa Fe and the southern Sangre de Cristo. Spots inside the box are read from the 333${TS}m grid.</p>
+      <p>The model’s ground is smoother than the real ground, so temperatures are moved to each spot’s real height at ${lapse}.${spot}</p>
+      <p>With thanks to Recast Systems, who make <a href="https://github.com/recastsystems/woof">WOOF</a>.</p>
+      <p>Roads: US Census TIGER/Line. Ski runs: OpenStreetMap contributors (ODbL). Weather icons: Meteocons (MIT licence). ${D.m.fields.sky && D.m.fields.sky.source === 'hrrr' ? 'Cloud cover for the icons: HRRR, until this model’s own is in the run. ' : ''}Forecast data served from Source Cooperative.</p>`;
   }
   // phone: what the map tap or the time slider just picked, right under the map
   function renderPick(st, ro) {
@@ -1781,8 +1922,6 @@ boot().then(D => {
       <div class="hero"><span class="big">${opt(ro.t2) ? SF.neg(Math.round(SF.tconv(ro.t2))) : '–'}<small>${SF.tu()}</small></span><span class="hw">${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}<br><span>feels like</span> ${fmt.temp(ro.wchill)}${cond}${snowLine}</span></div>
       <div class="hours" id="hours"></div>
       <dl>${rows.map(([k, v]) => { const hx = k === 'temperature' || k === 'wind' || k === 'wind chill' ? ' class="hx"' : ''; return `<dt${hx}>${k}</dt><dd${hx}>${v}</dd>`; }).join('')}</dl>
-      ${HAS('dt2') || HAS('dsnow') ? `<div class="vs">HRRR here: ${fmt.temp(ro.hrrr_t)}, ${fmt.inch(ro.hrrr_snow)} of new snow.</div>` : ''}
-      <div class="ground">${ground}</div>
       <div class="acts"><button class="lk" type="button" id="save">${saved ? 'remove from saved' : 'save this place'}</button>${share}<a href="${SF.nwsLink(s.lat, s.lon)}">weather.gov</a></div>`;
     $('save').onclick = () => a.toggleSave();
   }
@@ -1855,15 +1994,7 @@ boot().then(D => {
   }
   // ---------------------------------------------------------------- static sections (again when the unit changes)
   function renderStatic() {
-  const PEAKS = ['skibase', 'snotel922', 'tesuque', 'deception', 'lake', 'baldy', 'truchas'];
-  const SL = HAS('snowlvl'), HL = hrs[hrs.length - 1];
-  $('back-lede').textContent = SL ? 'The high points over the whole 48 hours. Snow level is the lowest it reaches; gusts are at summit height.' :
-    `The high points over the whole ${HL} hours, from the model’s 10 m wind in each peak’s 1 km cell. Max wind is the strongest in any hour. ${D.m.not_available && D.m.not_available.snowlvl || ''}`;
-  $('back').innerHTML = `<thead><tr><th>Place</th>${SL ? '<th>Snow level</th>' : ''}<th>24${TS}h</th><th>${HL}${TS}h</th><th>${D.m.sample ? 'Peak gust' : 'Max wind'}</th><th class="hide-s">Chill</th></tr></thead><tbody>` +
-    PEAKS.filter(id => D.byId[id]).map(id => {
-      const p = D.byId[id], s48 = SF.summary(p, 0, HL), s24 = SF.summary(p, 0, 24);
-      return `<tr><td>${SF.esc(p.name.replace(' (Aspen Vista)', ''))}</td>${SL ? `<td>${fmt.num(Math.round(s48.snowlvl / 100) * 100)}</td>` : ''}<td>${fmt.inch(s24.snow)}</td><td>${fmt.inch(s48.snow)}</td><td>${opt(s48.gust) ? `${Math.round(s48.gust)} ${SF.dir16(s48.gustDir)} <span style="color:var(--soft)">${SF.esc(SF.tShort(D, s48.gustH))}</span>` : '<span class="na">–</span>'}</td><td class="hide-s">${SF.tdeg(s48.chill)}</td></tr>`;
-    }).join('') + '</tbody>';
+  const HL = hrs[hrs.length - 1];
   const cmp = ['plaza', 'skibase', 'deception', 'baldy', 'truchas', 'vallegrande'];
   if (!HAS('dt2') && !HAS('dsnow')) {
     $('hrrr-lede').textContent = `No HRRR comparison in this run. ${(D.m.not_available && D.m.not_available.dt2) || ''}`;
