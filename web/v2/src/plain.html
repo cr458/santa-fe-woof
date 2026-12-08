@@ -366,6 +366,11 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
 .status.aging .st-n{color:#9a6700}
 @media (max-width:900px){ .status .st-n{display:block;padding-left:17px;color:var(--mid);font-size:12px} .status .st-sep{display:none} }
 @media (max-width:900px){ .brand{flex-direction:column;align-items:flex-start;gap:0} .disc{padding-left:34px;margin-top:-10px;padding-bottom:4px} }
+nav .ext{margin-left:auto;white-space:nowrap}
+.ext2{display:none}
+@media (max-width:900px){ nav .ext{display:none} .ext2{display:inline-block;padding:2px 0 6px 34px;font-size:13px} .brand{flex:1 1 0;min-width:0} }
+.mark{white-space:nowrap}
+@media (max-width:360px){ .utabs button{min-width:40px;padding:0 6px} .disc,.ext2{padding-left:0} }
 </style>
 </head>
 <body>
@@ -377,9 +382,10 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
         santa fe 333 m
       </a>
       <span class="disc">Not an official <a href="https://www.weather.gov/abq/">NWS</a> product</span>
+      <a class="ext2" href="https://christopherren.substack.com" target="_blank" rel="noopener">Applied Geospatial&#8239;↗</a>
     </div>
     <span class="utabs" id="units" role="group" aria-label="Temperature unit"></span>
-    <nav aria-label="Sections"><a href="#places-s">places</a><a href="#trails-s">trails</a><a href="#scores-s" id="nav-scores">scores</a><a href="#about-s">about</a></nav>
+    <nav aria-label="Sections"><a href="#places-s">places</a><a href="#trails-s">trails</a><a href="#scores-s" id="nav-scores">scores</a><a href="#about-s">about</a><a class="ext" href="https://christopherren.substack.com" target="_blank" rel="noopener">Applied Geospatial&#8239;↗</a></nav>
   </header>
 
   <h1>A 333-metre forecast for <b>Santa Fe</b> and the southern <b>Sangre de Cristo</b>, with 1&#8239;km around them.</h1>
