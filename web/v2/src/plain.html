@@ -89,6 +89,7 @@ aside{font-size:13px}
 .find{position:relative}
 .find input{width:100%;font:inherit;font-size:16px;padding:8px 0;border:0;border-bottom:1px solid var(--ink);border-radius:0;background:transparent;color:var(--ink);outline:none}
 .find input::placeholder{color:var(--soft)}
+#hits li.hint{padding:10px 12px;color:var(--mid);font-size:14px}
 .find input:focus{border-bottom-width:2px;padding-bottom:7px}
 .hits{position:absolute;left:0;right:0;top:100%;z-index:5;background:#fff;border:1px solid var(--ink);border-top:0;margin:0;padding:0;list-style:none}
 .hits li{border-top:1px solid var(--rule)}
@@ -474,6 +475,7 @@ nav .ext{margin-left:auto;white-space:nowrap}
 </script>
 <script type="module">
 import { loadLiveForecast, EDGE_DATA_ROOT, DEFAULT_ROOT, savedLocations } from './live_client.js';
+import { streetIndex, searchStreets, canonName } from './streets.js';
 {
 const $ = id => document.getElementById(id);
 const { fmt, TS } = SF;
@@ -673,30 +675,70 @@ boot().then(D => {
       .map(([, r]) => ({ name: r.name, lat: r.lat, lon: r.lon, kind: 'run', point: null, near: `Ski Santa Fe run from the ${PARTN[r.part] || 'ski area'}, ${fmt.num(r.top_ft)} down to ${fmt.ft(r.bottom_ft)}; forecast for halfway down:`,
         sub: `${r.difficulty ? DSY[r.difficulty] + ' ' : ''}ski run · ${PARTN[r.part] || 'Ski Santa Fe'}` }));
   };
-  // places whose name starts with what was typed come first, then runs, then the other places
-  // street addresses (US Census, through /api/geocode) come before everything else
-  const ADDR = /^\d+\s+\S/, isAddr = h => h.kind === 'address' || h.source === 'us-census';
-  const mix = (runs, rest, v) => {
-    const q = fold(v.trim()), n = new Set(runs.map(h => h.name.toLowerCase())), r = rest.filter(h => !n.has((h.name || '').toLowerCase()));
-    const addr = r.filter(isAddr), lead = r.filter(h => !isAddr(h) && fold(h.name || '').startsWith(q));
-    return [...addr, ...lead, ...runs, ...r.filter(h => !addr.includes(h) && !lead.includes(h))].slice(0, 8);
+  // streets and house numbers (data/streets.json, from the US Census address ranges): fetched the first time the
+  // search box is used, then "1200 can" completes to "1200 Canyon Rd" with no request to a server
+  let STREETS = null, streetsP = null;
+  const loadStreets = () => streetsP || (streetsP = fetch('data/streets.json').then(r => (r.ok ? r.json() : null))
+    .then(j => { STREETS = j ? streetIndex(j) : false; }).catch(() => { STREETS = false; })
+    .then(() => { if ($('q').value.trim()) $('q').dispatchEvent(new Event('input')); }));
+  $('q').addEventListener('focus', loadStreets);
+  const ADDR = /^\d+[a-z]?\s+\S/i;
+  // words that do not say which place was meant (street types, directions, the state, Santa Fe itself)
+  const PLAIN = new Set('rd road st street ave avenue dr drive ln lane ct court cir circle pl place trl trail hwy highway blvd way n s e w north south east west nm new mexico santa fe the of de del la las los el'.split(' '));
+  const qWords = v => fold(v).split(/[\s,#/()-]+/).filter(w => w && !/^\d+[a-z]?$/.test(w) && !PLAIN.has(w));
+  // a geocoder result only if it is in the forecast area and has each word typed (the last one may be unfinished)
+  const relevant = (h, v) => {
+    if (h.in_d01 === false) return false;
+    const hw = fold(`${h.name} ${h.sub || ''}`).split(/[\s,#/()-]+/);
+    return qWords(v).every(w => hw.some(x => x.startsWith(w)));
   };
-  const adapt = h => ({ name: h.name, lat: h.lat, lon: h.lon, slug: h.slug, point: h.point && D.byId[h.point] ? h.point : null, kind: h.kind, source: h.source, sub: h.subtitle || h.kind });
+  // the order: house addresses when the query starts with a number; else places whose name starts with what was
+  // typed, ski runs, streets, the other places; then the geocoder's finds (shops, buildings). One entry per name.
+  const mix = (v, runs, local, streets, remote) => {
+    const q = canonName(v), keys = new Set(), names = new Set(), out = [];
+    // an address is the same as another only in the same place; anything else, by its name alone
+    const add = h => {
+      const n = canonName(h.name), k = h.kind === 'address' ? n + '|' + h.sub : n;
+      if (keys.has(k) || (h.kind !== 'address' && names.has(n))) return;
+      keys.add(k); names.add(n); out.push(h);
+    };
+    const lead = local.filter(h => canonName(h.name || '').startsWith(q)), rem = remote.filter(h => relevant(h, v));
+    if (ADDR.test(v.trim())) [...streets, ...rem.filter(h => h.kind === 'address')].forEach(add);
+    lead.forEach(add); runs.forEach(add);
+    if (!ADDR.test(v.trim())) streets.slice(0, 2).forEach(add);
+    local.forEach(add); rem.forEach(add);
+    return out.slice(0, 8);
+  };
+  const adapt = h => ({ name: h.name, lat: h.lat, lon: h.lon, slug: h.slug, point: h.point && D.byId[h.point] ? h.point : null, kind: h.kind, source: h.source, in_d01: h.in_d01, sub: h.subtitle || h.kind });
+  let hint = '';
   const showHits = () => {
-    $('hits').hidden = !hits.length;
-    $('hits').innerHTML = hits.map((h, i) => `<li><button type="button" data-i="${i}" class="${i === hi ? 'on' : ''}"><span>${SF.esc(h.name)}</span><small>${SF.esc(h.sub || '')}</small></button></li>`).join('');
+    $('hits').hidden = !hits.length && !hint;
+    $('hits').innerHTML = hits.length
+      ? hits.map((h, i) => `<li><button type="button" data-i="${i}" class="${i === hi ? 'on' : ''}"><span>${SF.esc(h.name)}</span><small>${SF.esc(h.sub || '')}</small></button></li>`).join('')
+      : `<li class="hint">${hint}</li>`;
   };
   $('q').addEventListener('input', e => {
-    const v = e.target.value, seq = ++qSeq;
-    const rh = runHits(v);
-    hits = mix(rh, D.live.search(v, { limit: 8 }).map(adapt), v); hi = hits.length ? 0 : -1; showHits();
+    const v = e.target.value, t = v.trim(), seq = ++qSeq, addr = ADDR.test(t);
+    if (STREETS == null && t) loadStreets();
+    const rh = runHits(v), local = D.live.search(v, { limit: 8 }).map(adapt), st = STREETS ? searchStreets(STREETS, v, { limit: 6 }).map(adapt) : [];
+    hits = mix(v, rh, local, st, []); hi = hits.length ? 0 : -1;
     if (qCtl) qCtl.abort();
-    // enough local hits: no need to ask the geocoder, unless it looks like a street address
-    if (v.trim().length < 3 || (hits.length >= 3 && !ADDR.test(v.trim()))) return;
+    // ask the geocoder (/api/geocode: Census addresses, OpenStreetMap shops and buildings) only when the local lists
+    // come up short: an address the street list does not have, or fewer than three places
+    const num = /^\d{1,4}[a-z]?$/i.test(t); // a house number so far, with no street yet
+    const ask = t.length >= 3 && !num && (addr ? STREETS !== null && !st.length : hits.length < 3);
+    const waiting = t.length >= 3 && addr && STREETS === null;
+    hint = !t || hits.length ? '' : num ? 'house number, then the street: 1200 Canyon Rd' : ask || waiting ? 'searching…' : t.length >= 3 ? 'No match in the forecast area' : '';
+    showHits();
+    if (!ask) return;
     const ctl = qCtl = new AbortController();
     setTimeout(() => {
       if (seq !== qSeq) return;
-      D.live.searchAsync(v, { limit: 8, signal: ctl.signal }).then(r => { if (seq !== qSeq) return; hits = mix(rh, r.results.map(adapt), v); hi = hits.length ? 0 : -1; showHits(); }).catch(() => {});
+      D.live.searchAsync(v, { limit: 8, signal: ctl.signal, remoteMinLocal: Infinity }).then(r => {
+        if (seq !== qSeq) return;
+        hits = mix(v, rh, local, st, r.results.filter(x => x.source !== 'local').map(adapt)); hi = hits.length ? 0 : -1;
+        hint = hits.length ? '' : 'No match in the forecast area'; showHits();
+      }).catch(() => { if (seq === qSeq && !hits.length) { hint = 'No match in the forecast area'; showHits(); } });
     }, 250);
   });
   $('q').addEventListener('keydown', e => {
@@ -1076,7 +1118,7 @@ boot().then(D => {
       <p>The model’s ground is smoother than the real ground, so temperatures are moved to each spot’s real height at ${lapse}.${spot}</p>
       <p>Not scored yet: a running score against airport, SNOTEL and citizen weather stations is planned.</p>
       <p>With thanks to Recast Systems, who make <a href="https://github.com/recastsystems/woof">WOOF</a>.</p>
-      <p>Roads: US Census TIGER/Line. Ski runs: OpenStreetMap contributors (ODbL). Weather icons: Meteocons (MIT licence). Chile: Noto Emoji (Apache 2.0), coloured green. ${(D.m.fields.sky && D.m.fields.sky.source === 'hrrr') || SKYX ? 'Cloud cover for the icons: HRRR, until this model’s own is in the run. ' : ''}Forecast data served from Source Cooperative.</p>`;
+      <p>Roads and street addresses: US Census TIGER/Line. Shops and buildings in search: OpenStreetMap contributors (ODbL), via Photon. Ski runs: OpenStreetMap contributors (ODbL). Weather icons: Meteocons (MIT licence). Chile: Noto Emoji (Apache 2.0), coloured green. ${(D.m.fields.sky && D.m.fields.sky.source === 'hrrr') || SKYX ? 'Cloud cover for the icons: HRRR, until this model’s own is in the run. ' : ''}Forecast data served from Source Cooperative.</p>`;
   }
   // phone: what the map tap or the time slider just picked, right under the map
   function renderPick(st, ro) {

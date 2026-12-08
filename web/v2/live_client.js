@@ -186,8 +186,10 @@ function searchLocations(query, places = [], opts = {}) {
 
   for (const p of places) {
     if (!includeTrails && (p.kind === "trail" || p.trail_id)) continue;
-    const fields = [p.name, p.area, ...(p.aliases || [])].filter(Boolean).map(normText);
-    const joined = fields.join(" ");
+    // name and aliases first; a match on the area alone ("Tesuque Valley") ranks after every direct match
+    const fields = [p.name, ...(p.aliases || [])].filter(Boolean).map(normText);
+    const area = p.area ? normText(p.area) : "";
+    const joined = [...fields, area].join(" ");
 
     let score = 99;
     if (fields.some((f) => f === q)) {
@@ -198,8 +200,11 @@ function searchLocations(query, places = [], opts = {}) {
       score = 3;
     } else if (tokens.length > 1 && tokens.every((t) => joined.includes(t))) {
       score = 4;
-    } else if (fields.some((f) => f.includes(q))) {
+    } else if (q.length >= 4 && fields.some((f) => f.includes(q))) {
+      // inside a word only from four letters: "asp" should not find "don gaspar"
       score = 5;
+    } else if (area && area.split(/[\s,()/#-]+/).some((w) => w.startsWith(q))) {
+      score = 6;
     }
 
     if (score < 99) {
