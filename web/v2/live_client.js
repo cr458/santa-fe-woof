@@ -269,14 +269,22 @@ async function geocodeRemote(query, { apiBase = "", signal } = {}) {
   }
 }
 
+/** A query that starts like a street address ("1200 Canyon Rd"): a house number, then a word. */
+const ADDRESS_QUERY = /^\d+\s+\S/;
+const isAddressQuery = (query) => ADDRESS_QUERY.test(String(query || "").trim());
+const isAddressHit = (r) => r.kind === "address" || r.source === "us-census";
+
 /**
  * Unified search: returns instant local hits immediately, and only queries `/api/geocode`
  * when local hits are sparse (< remoteMinLocal) and the query isn't raw coordinates.
+ * A street-address query always goes to `/api/geocode` (its words match local places too),
+ * and street-address matches (US Census) are listed first.
  */
 async function searchLocationsAsync(query, places = [], opts = {}) {
   const { limit = 8, remoteMinLocal = 3, apiBase = "", signal, includeTrails = true } = opts;
   const local = searchLocations(query, places, { limit, includeTrails });
-  if (parseCoords(query) || String(query || "").trim().length < 3 || local.length >= remoteMinLocal) {
+  const address = isAddressQuery(query);
+  if (parseCoords(query) || String(query || "").trim().length < 3 || (local.length >= remoteMinLocal && !address)) {
     return { results: local, remoteUsed: false, attribution: null };
   }
   const remote = await geocodeRemote(query, { apiBase, signal });
@@ -289,8 +297,9 @@ async function searchLocationsAsync(query, places = [], opts = {}) {
       merged.push(r);
     }
   }
+  const ranked = [...merged.filter(isAddressHit), ...merged.filter((r) => !isAddressHit(r))];
   return {
-    results: merged.slice(0, limit),
+    results: ranked.slice(0, limit),
     remoteUsed: true,
     attribution: remote.attribution || null,
   };

@@ -414,7 +414,7 @@ nav .ext{margin-left:auto;white-space:nowrap}
     </div>
     <aside>
       <div class="find">
-        <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="place, trail or ski run" aria-label="Find a place">
+        <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="place, address, trail or ski run" aria-label="Find a place">
         <ul class="hits" id="hits" hidden></ul>
       </div>
       <div class="fline"><button class="lk" id="loc" type="button" title="Use my location"><svg class="ico" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="11" cy="11" r="2.1" fill="currentColor"/><path d="M11 1.5v4M11 16.5v4M1.5 11h4M16.5 11h4" stroke="currentColor" stroke-width="1.5"/></svg><span class="lt">use my location</span></button></div>
@@ -1548,11 +1548,14 @@ boot().then(D => {
         sub: `${r.difficulty ? DSY[r.difficulty] + ' ' : ''}ski run · ${PARTN[r.part] || 'Ski Santa Fe'}` }));
   };
   // places whose name starts with what was typed come first, then runs, then the other places
+  // street addresses (US Census, through /api/geocode) come before everything else
+  const ADDR = /^\d+\s+\S/, isAddr = h => h.kind === 'address' || h.source === 'us-census';
   const mix = (runs, rest, v) => {
-    const q = fold(v.trim()), n = new Set(runs.map(h => h.name.toLowerCase())), r = rest.filter(h => !n.has((h.name || '').toLowerCase())), lead = r.filter(h => fold(h.name || '').startsWith(q));
-    return [...lead, ...runs, ...r.filter(h => !lead.includes(h))].slice(0, 8);
+    const q = fold(v.trim()), n = new Set(runs.map(h => h.name.toLowerCase())), r = rest.filter(h => !n.has((h.name || '').toLowerCase()));
+    const addr = r.filter(isAddr), lead = r.filter(h => !isAddr(h) && fold(h.name || '').startsWith(q));
+    return [...addr, ...lead, ...runs, ...r.filter(h => !addr.includes(h) && !lead.includes(h))].slice(0, 8);
   };
-  const adapt = h => ({ name: h.name, lat: h.lat, lon: h.lon, slug: h.slug, point: h.point && D.byId[h.point] ? h.point : null, kind: h.kind, sub: h.subtitle || h.kind });
+  const adapt = h => ({ name: h.name, lat: h.lat, lon: h.lon, slug: h.slug, point: h.point && D.byId[h.point] ? h.point : null, kind: h.kind, source: h.source, sub: h.subtitle || h.kind });
   const showHits = () => {
     $('hits').hidden = !hits.length;
     $('hits').innerHTML = hits.map((h, i) => `<li><button type="button" data-i="${i}" class="${i === hi ? 'on' : ''}"><span>${SF.esc(h.name)}</span><small>${SF.esc(h.sub || '')}</small></button></li>`).join('');
@@ -1562,7 +1565,8 @@ boot().then(D => {
     const rh = runHits(v);
     hits = mix(rh, D.live.search(v, { limit: 8 }).map(adapt), v); hi = hits.length ? 0 : -1; showHits();
     if (qCtl) qCtl.abort();
-    if (v.trim().length < 3 || hits.length >= 3) return;
+    // enough local hits: no need to ask the geocoder, unless it looks like a street address
+    if (v.trim().length < 3 || (hits.length >= 3 && !ADDR.test(v.trim()))) return;
     const ctl = qCtl = new AbortController();
     setTimeout(() => {
       if (seq !== qSeq) return;
