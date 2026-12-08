@@ -229,7 +229,32 @@ td.yrm .lk{color:#b03a2e}
 .dots .h i{background:var(--soft);top:6px} .dots .h b{background:#fff;border:1px solid var(--soft);width:5px;height:5px;margin-left:-3.5px}
 /* report a problem (8 Dec): a modal form; shown only when the site's /api/report is switched on */
 dialog#rep{border:1px solid var(--ink);border-radius:0;padding:20px;width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box;color:var(--ink);background:var(--bg);font:inherit;font-size:14px}
-dialog#rep::backdrop{background:rgba(17,17,17,.35)}
+/* copy for AI agents (header, beside °F/°C): long label on wide screens, short on phones, the icon alone on the narrowest */
+.hright{display:flex;align-items:center;gap:14px;justify-self:end;flex:none}
+.hagent{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 2px;font:inherit;font-size:13px;line-height:1;color:var(--link);background:none;border:0;cursor:pointer;white-space:nowrap}
+.hagent:hover .ha-l{text-decoration:underline;text-underline-offset:3px} .hagent:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+.hagent svg{width:14px;height:14px;flex:none}
+.status .st-a{display:none}
+/* on phones "agents" and ↻ span exactly the °F/°C box below them (90 px; 74 px at 360 and under) */
+.status .st-g{display:inline-flex;align-items:center;gap:14px;flex:none}
+@media (max-width:599px){
+  .status .st-g{width:90px;justify-content:space-between;gap:0}
+  .status .st-g .st-r{min-width:0;padding:0 8px 0 10px;margin-right:-8px}
+  .status .st-g .st-r:only-child{margin-left:auto}
+}
+@media (max-width:360px){ .status .st-g{width:74px} .status .st-a{gap:3px} .status .st-g .st-r{padding-left:6px} }
+@media (max-width:599px){
+  .hagent{display:none}
+  .status .st-a{display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:12px;line-height:1;color:var(--link);background:none;border:0;padding:0;min-height:36px;cursor:pointer;white-space:nowrap;flex:none}
+  .status .st-a svg{width:13px;height:13px;flex:none}
+}
+.toast{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;max-width:calc(100vw - 32px);box-sizing:border-box;background:var(--ink);color:#fff;font-size:13px;line-height:1.4;padding:10px 14px}
+.toast[hidden]{display:none}
+dialog#rep::backdrop,dialog#agent::backdrop{background:rgba(17,17,17,.35)}
+dialog#agent{border:1px solid var(--ink);border-radius:0;padding:20px;width:min(620px,calc(100vw - 32px));box-sizing:border-box;color:var(--ink);background:var(--bg);font:inherit;font-size:14px}
+#agent h2{font-size:16px;font-weight:600;margin:0 0 10px}
+.agent-l{margin:0 0 8px;color:var(--mid);font-size:13px}
+#agent textarea{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:12px;line-height:1.5;border:1px solid var(--rule2);border-radius:0;padding:8px;color:var(--ink);background:var(--bg);resize:vertical}
 #rep h2{font-size:16px;font-weight:600;margin:0 0 14px}
 #rep label{display:block;margin:14px 0 6px;color:var(--mid);font-size:13px}
 #rep label span{color:var(--soft)}
@@ -244,8 +269,6 @@ dialog#rep::backdrop{background:rgba(17,17,17,.35)}
 .rep-b{display:flex;gap:20px;align-items:center;margin-top:4px}
 .rep-send{font:inherit;font-weight:600;background:var(--ink);color:#fff;border:0;border-radius:0;padding:10px 20px;min-height:44px;cursor:pointer}
 .rep-send:disabled{opacity:.45;cursor:default}
-.ro .rep{margin:12px 0 0;font-size:12px;color:var(--mid)}
-.ro .rep .lk{color:var(--mid);text-decoration:underline;text-underline-offset:3px}
 footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:var(--mid);font-size:12px}
 @media (max-width:900px){
   .top{grid-template-columns:minmax(0,1fr);gap:32px}
@@ -394,6 +417,7 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
 .status.aging .st-n{color:#9a6700}
 .status .st-p{display:none}
 @media (max-width:900px){ .status .st-w{display:none} .status .st-p{display:inline} }
+@media (max-width:429px){ .status .st-fw{display:none} }   /* room for "agents" beside refresh: "11 h old · next ~8:30 pm" */
 .status.run .dot{animation:st-pulse 2s ease-in-out infinite}
 @keyframes st-pulse{50%{opacity:.3}}
 @media (prefers-reduced-motion:reduce){ .status.run .dot{animation:none} }
@@ -422,7 +446,10 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
 }
 /* small phones: a little smaller (and no arrow under 340 px), so the link under the name and °F/°C share the row */
 @media (max-width:340px){ .byline .ar{display:none} }
-@media (max-width:411px){ .ro .acts .lg{display:none} }
+/* the card's actions (save · share · report a problem) stay on one line: "save to your places" in full only where
+   the card is wide (tablets), else "save" (its aria-label keeps the full words) */
+.ro .acts .lg{display:none}
+@media (min-width:520px) and (max-width:900px){ .ro .acts .lg{display:inline} }
 @media (max-width:360px){ .ro .acts{column-gap:14px} .byline{font-size:11px} .utabs button{min-width:36px;padding:0 8px} header{gap:0 8px} .status{gap:2px 6px;font-size:11px} .status .st-r{min-width:32px} }
 /* desktop (8 Dec): the weather on the left, the map on the right, and the header on the same two columns: the name
    over the weather, the search over the map. The panel is the phone's card (place, reading, hour graph, details), and
@@ -451,7 +478,7 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
       <a class="mark" href="#" aria-label="Santa Fe 333 m, home"><svg viewBox="0 0 128 128" aria-hidden="true"><path fill="#2C6A1E" d="M113.69,45.18l-11.26,4.32L80.09,98.67l-36.13,24.59c0,0,24.87,2.06,44.2-11.07  s29.09-30.22,32.29-44.11c3.19-13.89,1.69-18.02,1.69-18.02L113.69,45.18z"/><path fill="#46A03A" d="M82.53,36.17c0,0-7.13,0.94-10.89,13.51s-1.69,22.52-10.14,33.41S45.36,98.11,31.85,95.48  c-18.46-3.59-17.27-17.1-22.9-17.83C4.63,77.09,2,90.98,8.57,102.05s19.33,19.71,33.22,21.02c13.89,1.31,38.1-6.57,51.62-27.41  S108.62,60,109,50.62S96.42,36.35,96.42,36.35L82.53,36.17z"/><path fill="#B9E58E" d="M86.1,49.92c-3.1-2.39-7.04,1.27-8.59,7.04c-1.55,5.77-1.69,10.7-2.53,13.51s-3.1,6.76-0.14,8.45  c2.96,1.69,5.91-3.8,7.04-8.02c1.13-4.22,2.11-10,3.66-12.81S88.54,51.8,86.1,49.92z"/><path fill="#B9E58E" d="M72.77,82.53c-3.19-1.13-3.85,1.6-4.41,2.44s-1.6,2.91,0.19,4.04c1.99,1.26,3.57-0.19,4.5-1.6  C73.99,86,74.59,83.17,72.77,82.53z"/><path fill="#98B71E" d="M85.06,38.61c2.35,2.25-0.94,4.5,0.75,5.82c1.99,1.55,7.6-1.6,12.2-0.09s4.41,6.95,7.79,7.32  c3.38,0.38,3.28-2.82,7.88-2.16c4.6,0.66,6.76,6.66,9.01,6.01s1.03-8.07-4.41-13.23c-4.34-4.11-7.23-4.97-7.51-6.95  c-0.28-1.97,1.78-11.07,2.44-15.58c0.66-4.5,0.47-10.7-5.16-13.51c-5.63-2.82-10.42-0.19-11.36,1.41c-1.14,1.93-0.73,4.64,4.04,2.82  c4.41-1.69,7.41,2.35,6.85,6.29s-3.57,9.57-5.35,11.83s-2.72,3.57-4.04,3.85c-1.31,0.28-5.63-0.47-9.67-0.28  c-4.81,0.22-9.85,2.63-9.2,4.6S83.23,36.85,85.06,38.61z"/></svg><span>santa fe 333 m</span></a>
       <a class="byline" href="https://christopherren.substack.com" target="_blank" rel="noopener">Read more about my work<span class="ar"> ↗</span></a>
     </div>
-    <span class="utabs" id="units" role="group" aria-label="Temperature unit"></span>
+    <div class="hright" id="hright"><button class="hagent" type="button" id="agent-copy" title="Copy instructions for an AI agent (ChatGPT, Claude…)" aria-label="Copy instructions for an AI agent"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="9" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h1" fill="none" stroke="currentColor" stroke-width="1.3"/></svg><span class="ha-l">agents</span></button><span class="utabs" id="units" role="group" aria-label="Temperature unit"></span></div>
   </header>
 
   <h1>A 333-metre forecast for <b>Santa Fe</b> and the southern <b>Sangre de Cristo</b>, with 1&#8239;km around them.</h1>
@@ -529,6 +556,13 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
     <span><a href="llms.txt">data &amp; API</a> · forecast data CC BY 4.0</span>
     <button class="lk" type="button" data-rep hidden id="rep-f">report a problem</button>
   </footer>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <dialog id="agent" aria-labelledby="agent-h">
+    <h2 id="agent-h">Instructions for an AI agent</h2>
+    <p class="agent-l">Copy this and paste it into your AI assistant:</p>
+    <textarea id="agent-t" rows="12" readonly></textarea>
+    <div class="rep-b"><button type="button" class="lk" id="agent-x">close</button></div>
+  </dialog>
   <dialog id="rep" aria-labelledby="rep-h">
     <form id="rep-form" novalidate>
       <h2 id="rep-h">Report a problem</h2>
@@ -2062,7 +2096,7 @@ boot().then(D => {
     return g + '</svg>' + GI.map(i => `<img class="gri" src="${i.src}" alt="" style="left:${pc(i.x, W)};top:${pc(i.y, Hh)};width:${pc(30, W)}">`).join('');
   }
   const WIDE = window.matchMedia('(min-width: 901px)');
-  const placeSearch = () => { const sr = $('srch'); if (WIDE.matches) { if (sr.parentNode.tagName !== 'HEADER') $('units').before(sr); } else if (sr.parentNode.tagName !== 'ASIDE') document.querySelector('aside').prepend(sr); };
+  const placeSearch = () => { const sr = $('srch'); if (WIDE.matches) { if (sr.parentNode.tagName !== 'HEADER') $('hright').before(sr); } else if (sr.parentNode.tagName !== 'ASIDE') document.querySelector('aside').prepend(sr); };
   placeSearch(); WIDE.addEventListener && WIDE.addEventListener('change', placeSearch);
   WIDE.addEventListener && WIDE.addEventListener('change', () => { if (A) A.render(); });
   function renderHours(st, a, keep) {
@@ -2171,19 +2205,21 @@ boot().then(D => {
     const nxtW = run ? (onTime ? `new forecast being made, out about ${atTime(eta)}` : 'new forecast being made, taking longer than usual')
       : state === 'fresh' ? (late < 0 ? `next forecast about ${atTime(NEXT)}` : 'next forecast due now') : state === 'aging' ? `next was due about ${atTime(NEXT)}` : '';
     // (phones: a red age already says a very old one is late)
-    const nxtP = run ? (onTime ? `new one ~${atTime(eta)}` : 'new one running late')
+    const nxtP = run ? (onTime ? `new one ~${atTime(eta)}` : 'new one late')
       : state === 'fresh' ? (late < 0 ? `next ~${atTime(NEXT)}` : 'next due now') : state === 'aging' ? 'next is late' : '';
     const nxt = (nxtW ? `<span class="st-w">${nxtW}</span>` : '') + (nxtP ? `<span class="st-p">${nxtP}</span>` : '');
     const mins = Math.round((Date.now() - ST.checked) / 6e4), chk = mins < 1 ? 'just now' : mins < 60 ? `${mins}${TS}min ago` : `${Math.round(mins / 60)}${TS}h ago`;
     const main = ST.newer
       ? `<b>A newer forecast is out</b>, from ${ampm(SF.clock(D, (Date.parse(ST.newer.init_utc) - INIT) / 3.6e6))}`
-      : `<span class="st-w">Forecast from ${ampm(SF.clock(D, 0))}<span class="st-tz"> ${SF.esc(D.m.tz.name)}</span> · </span><span class="st-p">Forecast </span><span class="st-age" style="white-space:nowrap">${ageH < 1 ? 'under an hour' : Math.round(ageH) + TS + 'h'} old</span>${state === 'stale' ? '<span class="st-w"> · newer runs are late</span>' : ''}${nxt ? `<span class="st-n"><span class="st-sep${nxtW ? '' : ' st-p'}${nxtP ? '' : ' st-w'}"> · </span>${nxt}</span>` : ''}`;
+      : `<span class="st-w">Forecast from ${ampm(SF.clock(D, 0))}<span class="st-tz"> ${SF.esc(D.m.tz.name)}</span> · </span><span class="st-p st-fw">Forecast </span><span class="st-age" style="white-space:nowrap">${ageH < 1 ? 'under an hour' : Math.round(ageH) + TS + 'h'} old</span>${state === 'stale' ? '<span class="st-w"> · newer runs are late</span>' : ''}${nxt ? `<span class="st-n"><span class="st-sep${nxtW ? '' : ' st-p'}${nxtP ? '' : ' st-w'}"> · </span>${nxt}</span>` : ''}`;
     const sub = ST.busy ? 'checking…' : ST.err ? 'couldn’t check for a newer one' : `checked ${chk}`;
     const el = $('status');
     el.className = 'status ' + state + (run ? ' run' : '');
     el.innerHTML = `<span class="st-m"><span class="dot" aria-hidden="true"></span>${main}</span><span class="st-s">${sub}</span>` +
-      `<button type="button" class="st-r" id="st-r" aria-label="${ST.newer ? 'load the newer forecast' : `check for a newer forecast (${sub})`}">${ST.newer ? 'load it' : '↻<span class="st-rl"> refresh</span>'}</button>`;
+      '<span class="st-g">' + (ST.newer ? '' : `<button type="button" class="st-a" id="st-a" title="Copy instructions for an AI agent (ChatGPT, Claude…)" aria-label="Copy instructions for an AI agent"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="9" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h1" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>agents</button>`) +
+      `<button type="button" class="st-r" id="st-r" aria-label="${ST.newer ? 'load the newer forecast' : `check for a newer forecast (${sub})`}">${ST.newer ? 'load it' : '↻<span class="st-rl"> refresh</span>'}</button>` + '</span>';
     $('st-r').onclick = () => (ST.newer ? location.reload() : check());
+    if ($('st-a')) $('st-a').onclick = copyAgent;
   }
   // only on the deployed site, where the Pages Function exists; a run that started before this forecast's own start
   // time cannot be a newer one
@@ -2293,13 +2329,14 @@ boot().then(D => {
       ['temperature', fmt.temp(ro.t2)], ['wind', `${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}`], ['wind chill', fmt.temp(ro.wchill)],
       [`snow expected by ${SF.esc(byEnd)}`, fmt.inch(ahead)], ['new snow so far', ro.snow >= 0.05 ? fmt.inch(ro.snow) : null], ['snow on the ground', sd === null || !Number.isFinite(sd) ? null : fmt.inch(sd)],
       ['snow level', HAS('snowlvl') && WET && Number.isFinite(ro.snowlvl) ? (Number.isFinite(ro.model) && ro.snowlvl <= ro.model + SNOW_GROUND_FT ? 'below this spot' : fmt.ft(Math.round(ro.snowlvl / 50) * 50)) : null], ['humidity', fmt.pct(ro.rh)],
+      ['official forecast', `<a href="${SF.nwsLink(s.lat, s.lon)}">weather.gov<span class="ar"> ↗</span></a>`],
     ].filter(r => r[1] !== null);
     const gp = s.point && D.byId[s.point], grid = gp && gp.grid ? (String(gp.grid).startsWith('d02') ? '333 m grid' : '1 km grid') : '1 km grid';
     $('ro').innerHTML = `<h2>${SF.esc(name)}</h2><div class="sub">${s.near ? SF.esc(s.near) + '<br>' : ''}${Number.isFinite(ro.real) ? fmt.ft(ro.real) + ' · ' : ''}${SF.esc(SF.tShort(D, ro.h))} ${SF.esc(D.m.tz.name)} · ${grid}</div>
       <div class="hero"><span class="big">${opt(ro.t2) ? SF.neg(Math.round(SF.tconv(ro.t2))) : '–'}<small>${SF.tu()}</small></span><span class="hw">${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}<br><span>feels like</span> ${fmt.temp(ro.wchill)}${cond}${snowLine}</span></div>
       <div class="hours" id="hours"></div>
       <dl>${rows.map(([k, v]) => { const hx = k === 'temperature' || k === 'wind' || k === 'wind chill' ? ' class="hx"' : ''; return `<dt${hx}>${k}</dt><dd${hx}>${v}</dd>`; }).join('')}</dl>
-      <div class="acts"><button class="lk" type="button" id="save" aria-label="${saved ? 'remove from your places' : 'save to your places'}">${saved ? 'remove<span class="lg"> from your places</span>' : 'save<span class="lg"> to your places</span>'}</button><button class="lk" type="button" id="share">share</button><a href="${SF.nwsLink(s.lat, s.lon)}">weather.gov</a></div>${REP.on ? '<p class="rep">Something look wrong? <button class="lk" type="button" data-rep>Report it</button></p>' : ''}`;
+      <div class="acts"><button class="lk" type="button" id="save" aria-label="${saved ? 'remove from your places' : 'save to your places'}">${saved ? 'remove<span class="lg"> from your places</span>' : 'save<span class="lg"> to your places</span>'}</button><button class="lk" type="button" id="share">share</button>${REP.on ? '<button class="lk" type="button" data-rep>report a problem</button>' : ''}</div>`;
     $('save').onclick = () => a.toggleSave();
     const say = [opt(ro.t2) ? fmt.temp(ro.t2) : null, word(W) ? word(W).toLowerCase() : null, opt(ro.wspd) ? `wind ${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}` : null].filter(Boolean).join(', ');
     $('share').onclick = () => shareSpot(s, `${s.name === MINE ? 'Here' : name}, ${ro.frame === D.m.default_frame ? 'now' : SF.tShort(D, ro.h)}: ${say}`);
@@ -2321,6 +2358,41 @@ boot().then(D => {
     if (A.st.field !== 't2') q.set('f', A.st.field);
     return location.origin + location.pathname.replace(/(index|plain)\.html$/, '') + '?' + q.toString().replace(/%2C/g, ',');
   }
+  // ---------------------------------------------------------------- instructions for an AI agent: a short brief to paste into
+  // an assistant (ChatGPT, Claude, ...): how to ask /api/forecast, the guide, and a ready query for the spot on screen
+  const SITE_URL = 'https://santa-fe-woof.pages.dev';
+  function agentBrief() {
+    const s = A.st.sel, q = s ? new URLSearchParams(shareLink(s).split('?')[1] || '') : null;
+    if (q) { q.delete('f'); if (q.has('p')) { q.set('place', q.get('p')); q.delete('p'); } }
+    const here = s && q ? `${s.name === MINE ? 'my location' : s.name}: ${SITE_URL}/api/forecast?${q.toString().replace(/%2C/g, ',')}` : null;
+    return [
+      'For weather in and around Santa Fe, New Mexico (Sangre de Cristo, Jemez, Rio Grande valley), use the Santa Fe 333 m forecast.',
+      '',
+      'Get forecasts as JSON from its API (no key needed):',
+      `- a place by name: ${SITE_URL}/api/forecast?q=ski%20santa%20fe`,
+      `- any spot: ${SITE_URL}/api/forecast?lat=35.687&lon=-105.938 (decimal degrees, west negative)`,
+      `- a trail (trailhead and high point, conditions up top, best hours each day): ${SITE_URL}/api/forecast?trail=winsor-254`,
+      '- add &hours=24 to limit the hours, &units=metric for °C, km/h and mm',
+      ...(here ? [`- the spot I'm looking at, ${here}`] : []),
+      '',
+      'Each answer has hourly rows in local Mountain Time starting with the current hour, a summary, and links.page to show me the spot on the site. If ok is false, read its error sentence; if the answer has "substituted", say it is a nearby place\'s forecast.',
+      `Full guide for agents: ${SITE_URL}/llms.txt (names of places and trails: ${SITE_URL}/data/places.json)`,
+      '',
+      "It is a research forecast (the WOOF-ArWen weather model at 1 km, and 333 m around Santa Fe, from NOAA's HRRR), new about 8:30 am and 8:30 pm MST, not an official one: for watches and warnings use https://www.weather.gov/abq/. Credit it as \"Santa Fe 333 m forecast\" (CC BY 4.0).",
+    ].join('\n');
+  }
+  async function copyAgent() {
+    const text = agentBrief();
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { /* no clipboard here */ }
+    if (!ok) { $('agent-t').value = text; $('agent').showModal(); $('agent-t').focus(); $('agent-t').select(); return; }
+    toast('Copied: paste it into ChatGPT, Claude or another AI assistant');
+  }
+  $('agent-copy').onclick = copyAgent;
+  let toastT = 0;
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600); }
+  $('agent-x').onclick = () => $('agent').close();
+  $('agent').addEventListener('click', e => { if (e.target === $('agent')) $('agent').close(); });
   async function shareSpot(s, text) {
     const url = shareLink(s), title = `${s.name && s.name !== MINE ? s.name + ' · ' : ''}Santa Fe 333 m forecast`, b = $('share');
     if (navigator.share) {

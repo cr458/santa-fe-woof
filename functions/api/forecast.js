@@ -29,7 +29,7 @@ class Answer extends Error {
   constructor(status, body) { super(body.error); this.status = status; this.body = body; }
 }
 const json = (obj, status = 200, maxAge = 300) =>
-  new Response(JSON.stringify({ schema: "sfwx.forecast/v1", ...obj }, null, 1), {
+  new Response(JSON.stringify({ schema: "sfwx.forecast/v1", ok: !obj.error, ...obj }, null, 1), {
     status, headers: { ...HEADERS, "Cache-Control": status === 200 ? `public, max-age=${maxAge}` : "public, max-age=60" },
   });
 const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
@@ -96,14 +96,7 @@ async function realGround(ctx, dem, lat, lon) {
 // any spot: two range reads of the run's point.bin (rows y0 and y1, cells x0..x1)
 async function spotSeries(ctx, run, m, dom, lat, lon) {
   const P = m.point, g = m.grid;
-  if (!P || !P.file) {
-    const near = run.points.map((p) => ({ name: p.name, place: run.slugOf[p.id] || null, miles_away: Math.round(haversineMi(lat, lon, p.lat, p.lon) * 10) / 10 }))
-      .sort((a, b) => a.miles_away - b.miles_away);
-    throw new Answer(503, {
-      error: "Forecasts for any spot need a data file this run does not have yet; it comes with a pipeline update. Until then, ask for the nearest place with an hourly forecast (place=), or a trail (trail=).",
-      nearest_hourly_place: near[0], places_with_hourly_forecasts: near,
-    });
-  }
+  if (!P || !P.file) return null;   // this run has no point file: the caller falls back to the nearest hourly place
   const B = P.block_bytes, T = P.frames, c = cellFrac(g, lat, lon), url = `${dom === "d02" ? run.base + "/nest" : run.base}/${P.file}`;
   const rows = {};
   for (const y of new Set([c.y0, c.y1])) rows[y] = await bytesAt(url, (y * g.nx + c.x0) * B, (y * g.nx + c.x1 + 1) * B - 1);
@@ -152,7 +145,7 @@ export async function onRequestGet(context) {
     // the spot (place= or the share link's p=; lat= and lon= or the share link's at=lat,lon and n=name; trail=)
     const P = (k) => (q.get(k) || "").trim(), placeQ = P("place") || P("p"), at = P("at").split(",").map(Number);
     const nameQ = P("n").replace(/[\u0000-\u001f<>]/g, "").slice(0, 60);
-    let spot = null, also = [], trailId = P("trail") || null;
+    let spot = null, also = [], trailId = P("trail") || null, substitute = null;
     if (trailId) {
       spot = { name: null, slug: null, kind: "trail", lat: NaN, lon: NaN, point: null };
     } else if (placeQ) {
@@ -161,13 +154,13 @@ export async function onRequestGet(context) {
         const words = placeQ.split(/[-\s]+/).filter(Boolean);
         let sug = searchLocations(words.join(" "), places, { limit: 5 }).filter((x) => x.slug);
         if (!sug.length && words.length) sug = searchLocations(words[0], places, { limit: 5 }).filter((x) => x.slug);
-        throw new Answer(404, { error: `No place called "${placeQ}".`, did_you_mean: sug.map((x) => ({ name: x.name, place: x.slug })), ...help });
+        throw new Answer(200, { error: `No place called "${placeQ}".`, did_you_mean: sug.map((x) => ({ name: x.name, place: x.slug })), ...help });
       }
       spot = { name: p.name, slug: p.slug, kind: p.kind, lat: p.lat, lon: p.lon, point: p.point || null };
       trailId = p.trail_id || null;
     } else if (q.get("q")) {
       const hits = searchLocations(q.get("q").slice(0, 120), places, { limit: 5 });
-      if (!hits.length) throw new Answer(404, { error: `Nothing found for "${q.get("q")}". Try a place's name, or lat and lon.`, ...help });
+      if (!hits.length) throw new Answer(200, { error: `Nothing found for "${q.get("q")}". Try a place's name, or lat and lon.`, ...help });
       const h = hits[0];
       spot = { name: h.name, slug: h.slug || null, kind: h.kind || null, lat: h.lat, lon: h.lon, point: h.point || null };
       trailId = h.trail_id || null;
@@ -192,7 +185,11 @@ export async function onRequestGet(context) {
     const u = metric ? { t: "c", w: "kmh", p: "mm", s: "cm", h: "m" } : { t: "f", w: "mph", p: "in", s: "in", h: "ft" };
     const col = (rows, k) => rows.map((h) => h[k]).filter(Number.isFinite), sum = (a) => a.reduce((x, y) => x + y, 0);
     const lo = (a) => (a.length ? Math.min(...a) : null), hi = (a) => (a.length ? Math.max(...a) : null);
-    const forecastBlock = (H, w) => ({ run_utc: d01.init, run_local: local(init), timezone: `America/Denver (${tzName}, UTC${off < 0 ? "−" : "+"}${Math.abs(off)})`, hours_left_in_run: H.length - w.now });
+    const forecastBlock = (H, w) => ({ run_utc: d01.init, run_local: local(init), answered_at_local: local(Math.floor(Date.now() / 6e4) * 6e4), current_hour: local(init + H[w.now] * 3.6e6),
+      first_row: local(init + H[w.from] * 3.6e6), timezone: `America/Denver (${tzName}, UTC${off < 0 ? "−" : "+"}${Math.abs(off)})`, hours_left_in_run: H.length - w.now,
+      new_runs: "twice a day, from the 5 am and 5 pm MST model runs, usually ready about 3½ hours later" });
+    // a column with no values at all in this run (e.g. gusts) is left out, with a note
+    const dropEmpty = (rows, keys, notes) => { for (const k of keys) if (rows.length && rows.every((r) => r[k] == null)) { rows.forEach((r) => delete r[k]); notes.push(`${k.replace(/_[a-z]+$/, "")}: this run has none, so it is left out.`); } };
     const tail = (lat, lon, page) => ({ links: { page: page.toString().replace(/%2C/g, ","), official_forecast: nwsFallbackUrl(lat, lon), docs: `${base}/llms.txt` }, license: LICENSE, credit: CREDIT, disclaimer: DISCLAIMER });
 
     // a trail: the pipeline's own trail forecast (trails.json): its trailhead and its high point, hour by hour
@@ -200,7 +197,7 @@ export async function onRequestGet(context) {
       const tj = await cachedJSON(context, `${runBase}/trails.json`, 86400), trails = tj.trails || [];
       const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
       const tr = trails.find((x) => x.id === trailId) || trails.find((x) => norm(x.name).includes(norm(trailId)));
-      if (!tr) throw new Answer(404, { error: `No trail called "${trailId}".`, trails: trails.map((x) => ({ trail: x.id, name: x.name })), ...help });
+      if (!tr) throw new Answer(200, { error: `No trail called "${trailId}".`, trails: trails.map((x) => ({ trail: x.id, name: x.name })), ...help });
       const ts = tr.series || {}, H = tj.hours || d01.series_hours || d01.frame_hours, w = span(H), rows = [];
       for (let i = w.from; i < w.from + w.n; i++) {
         const dS = i === 0 ? 0 : Number.isFinite(ts.hi_snow_acc?.[i]) && Number.isFinite(ts.hi_snow_acc?.[i - 1]) ? Math.max(0, ts.hi_snow_acc[i] - ts.hi_snow_acc[i - 1]) : null;
@@ -217,7 +214,23 @@ export async function onRequestGet(context) {
           top_humidity_pct: Number.isFinite(ts.hi_rh?.[i]) ? ri(ts.hi_rh[i]) : null,
         });
       }
-      const sm = tr.summary || {}, bw = sm.best_window_hours, th = tr.trailhead || {}, top = tr.high_point || {};
+      const sm = tr.summary || {}, th = tr.trailhead || {}, top = tr.high_point || {}, tnotes = [];
+      // best 3 hours up top each day: the mildest feels-like between 8 am and 5 pm local, from now on
+      const best = [], byDay = {};
+      for (let i = w.now; i < H.length; i++) {
+        const tl = local(init + H[i] * 3.6e6), hr = +tl.slice(11, 13), fl = Number.isFinite(ts.hi_wchill?.[i]) ? ts.hi_wchill[i] : ts.hi_t?.[i];
+        if (hr >= 8 && hr <= 16 && Number.isFinite(fl)) (byDay[tl.slice(0, 10)] ||= []).push({ i, hr, fl });
+      }
+      for (const [day, hs] of Object.entries(byDay)) {
+        let pick = null;
+        for (let k = 0; k + 2 < hs.length; k++) {
+          if (hs[k + 2].i - hs[k].i !== 2) continue;
+          const m = (hs[k].fl + hs[k + 1].fl + hs[k + 2].fl) / 3;
+          if (!pick || m > pick.m) pick = { m, a: hs[k].i, b: hs[k + 2].i + 1 };
+        }
+        if (pick) best.push({ date: day, from: local(init + H[pick.a] * 3.6e6), to: local(init + H[pick.b - 1] * 3.6e6 + 3.6e6), [`top_feels_like_${u.t}`]: T(pick.m) });
+      }
+      dropEmpty(rows, [`top_gust_${u.w}`], tnotes);
       const page = new URL(base + "/"); page.searchParams.set("at", `${(+th.lat).toFixed(4)},${(+th.lon).toFixed(4)}`); page.searchParams.set("n", tr.name);
       return json({
         trail: { trail: tr.id, name: tr.name, area: tr.area || null, activities: tr.activities || [], [`length_${metric ? "km" : "mi"}`]: metric ? r1(tr.distance_mi * 1.609344) : tr.distance_mi,
@@ -226,17 +239,18 @@ export async function onRequestGet(context) {
         forecast: forecastBlock(H, w),
         summary: {
           conditions_up_top: sm.condition || null, note: sm.condition_note || null,
-          best_window: Array.isArray(bw) && bw.length === 2 ? { from: local(init + bw[0] * 3.6e6), to: local(init + bw[1] * 3.6e6) } : null,
+          best_hours_up_top: best,
           [`trailhead_low_${u.t}`]: lo(col(rows, `trailhead_temp_${u.t}`)), [`trailhead_high_${u.t}`]: hi(col(rows, `trailhead_temp_${u.t}`)),
           [`top_low_${u.t}`]: lo(col(rows, `top_temp_${u.t}`)), [`top_high_${u.t}`]: hi(col(rows, `top_temp_${u.t}`)),
-          [`top_max_wind_${u.w}`]: hi(col(rows, `top_wind_${u.w}`)), [`top_max_gust_${u.w}`]: hi(col(rows, `top_gust_${u.w}`)),
+          [`top_max_wind_${u.w}`]: hi(col(rows, `top_wind_${u.w}`)), ...(col(rows, `top_gust_${u.w}`).length ? { [`top_max_gust_${u.w}`]: hi(col(rows, `top_gust_${u.w}`)) } : {}),
           [`top_total_precip_${u.p}`]: metric ? r1(sum(col(rows, `top_precip_${u.p}`))) : r2(sum(col(rows, `top_precip_${u.p}`))),
           [`top_total_new_snow_${u.s}`]: metric ? r1(sum(col(rows, `top_new_snow_${u.s}`))) : r2(sum(col(rows, `top_new_snow_${u.s}`))),
         },
         hours: rows,
         notes: [
-          "Each row is the hour starting at `time` (local time, with its UTC offset). trailhead_* is the trailhead; top_* is the trail's high point.",
-          "best_window is the pipeline's pick of the mildest daylight hours up top in this run.",
+          "Each row is the hour starting at `time` (local time, with its UTC offset); the first is forecast.first_row. trailhead_* is the trailhead; top_* is the trail's high point.",
+          "best_hours_up_top: for each day, the 3 hours between 8 am and 5 pm with the mildest feels-like temperature at the high point.",
+          ...tnotes,
         ],
         ...tail(th.lat, th.lon, page),
       });
@@ -244,7 +258,7 @@ export async function onRequestGet(context) {
 
     const inside = (b) => spot.lat >= b.lat0 && spot.lat <= b.lat1 && spot.lon >= b.lon0 && spot.lon <= b.lon1;
     if (!inside(D01_BOUNDS)) {
-      throw new Answer(422, { error: `Outside the forecast area (${D01_BOUNDS.lat0}–${D01_BOUNDS.lat1}° N, ${-D01_BOUNDS.lon1}–${-D01_BOUNDS.lon0}° W).`, official_forecast: nwsFallbackUrl(spot.lat, spot.lon) });
+      throw new Answer(200, { error: `Outside the forecast area (${D01_BOUNDS.lat0}–${D01_BOUNDS.lat1}° N, ${-D01_BOUNDS.lon1}–${-D01_BOUNDS.lon0}° W).`, official_forecast: nwsFallbackUrl(spot.lat, spot.lon) });
     }
     if (!spot.name) spot.name = nearestPlace(spot.lat, spot.lon, places).label;
 
@@ -257,6 +271,22 @@ export async function onRequestGet(context) {
       const inNest = d01.nest && inside(D02_BOUNDS);
       const m = inNest ? await cachedJSON(context, `${runBase}/${d01.nest.manifest || "nest/manifest.json"}`, 86400) : d01;
       S = await spotSeries(context, run, m, inNest ? "d02" : "d01", spot.lat, spot.lon);
+      if (!S) {
+        const near = points.map((p) => ({ p, mi: haversineMi(spot.lat, spot.lon, p.lat, p.lon) })).sort((a, b) => a.mi - b.mi)[0];
+        const here = await realGround(context, d01.dem, spot.lat, spot.lon);
+        if (!near || near.mi > 10) {
+          throw new Answer(200, { error: "This run has no forecast for that exact spot, and no place with an hourly forecast is within 10 miles of it. Ask for a named place (place= or q=) or a trail (trail=).",
+            nearest_hourly_place: near ? { name: near.p.name, place: slugOf[near.p.id] || null, miles_away: r1(near.mi) } : null });
+        }
+        const np = near.p;
+        S = { s: np.series, hours: d01.series_hours || d01.frame_hours, real: np.elev_ft, model: np.model_ground_ft, grid: String(np.grid).startsWith("d02") ? "333 m" : "1 km" };
+        substitute = { asked_for: { name: spot.name, lat: Math.round(spot.lat * 1e4) / 1e4, lon: Math.round(spot.lon * 1e4) / 1e4, [`ground_${u.h}`]: FT(here) },
+          using: np.name, place: slugOf[np.id] || null, miles_away: r1(near.mi),
+          height: Number.isFinite(here) ? (() => { const d = np.elev_ft - here, dt = (Math.abs(d) * (run.d01.dem?.lapse_f_per_1000ft || LAPSE_F_PER_1000FT)) / 1000;
+            return `${np.name} is ${FT(Math.abs(d)).toLocaleString("en-US")} ${u.h} ${d < 0 ? "lower" : "higher"} than the spot asked for, so expect the spot to be about ${metric ? r1(dt * 5 / 9) + " °C" : r1(dt) + " °F"} ${d < 0 ? "colder" : "warmer"}.`; })() : null,
+          why: "This run's data has no forecast for the exact spot yet (it comes with a pipeline update), so this is the forecast for the nearest place that has one." };
+        spot = { name: np.name, slug: slugOf[np.id] || null, kind: np.kind || null, lat: np.lat, lon: np.lon, point: np.id };
+      }
     }
 
     const wet = [d01.fields.precip].some((f) => f && !(f.max < 0.01)), w = span(S.hours);
@@ -284,7 +314,8 @@ export async function onRequestGet(context) {
       }
       hours.push(row);
     }
-    const temps = col(hours, `temp_${u.t}`), gusts = col(hours, `gust_${u.w}`), winds = col(hours, `wind_${u.w}`);
+    const temps = col(hours, `temp_${u.t}`), gusts = col(hours, `gust_${u.w}`), winds = col(hours, `wind_${u.w}`), snotes = [];
+    dropEmpty(hours, [`gust_${u.w}`], snotes);
     const page = new URL(base + "/");
     if (spot.slug && places.some((p) => p.slug === spot.slug)) page.searchParams.set("p", spot.slug);
     else { page.searchParams.set("at", `${spot.lat.toFixed(4)},${spot.lon.toFixed(4)}`); if (nameQ || q.get("q")) page.searchParams.set("n", spot.name); }
@@ -292,22 +323,25 @@ export async function onRequestGet(context) {
     if (w.from !== w.now) page.searchParams.set("t", new Date(init + S.hours[w.from] * 3.6e6).toISOString().slice(0, 13) + "Z");
     const pageUrl = page.toString().replace(/%2C/g, ",");
     return json({
+      ...(substitute ? { substituted: substitute } : {}),
       place: { name: spot.name, place: spot.slug, kind: spot.kind, lat: Math.round(spot.lat * 1e4) / 1e4, lon: Math.round(spot.lon * 1e4) / 1e4,
         [`ground_${u.h}`]: FT(S.real), [`model_ground_${u.h}`]: FT(S.model), grid: S.grid },
       ...(also.length ? { other_matches: also } : {}),
       forecast: forecastBlock(S.hours, w),
       summary: {
         [`low_${u.t}`]: temps.length ? Math.min(...temps) : null, [`high_${u.t}`]: temps.length ? Math.max(...temps) : null,
-        [`max_wind_${u.w}`]: winds.length ? Math.max(...winds) : null, [`max_gust_${u.w}`]: gusts.length ? Math.max(...gusts) : null,
+        [`max_wind_${u.w}`]: winds.length ? Math.max(...winds) : null, ...(gusts.length ? { [`max_gust_${u.w}`]: Math.max(...gusts) } : {}),
         [`total_precip_${u.p}`]: metric ? r1(sum(col(hours, `precip_${u.p}`))) : r2(sum(col(hours, `precip_${u.p}`))),
         [`total_new_snow_${u.s}`]: metric ? r1(sum(col(hours, `new_snow_${u.s}`))) : r2(sum(col(hours, `new_snow_${u.s}`))),
         rain_or_snow_in_run: wet,
       },
       hours,
       notes: [
-        "Each row is the hour starting at `time` (local time, with its UTC offset). precip and new_snow are the amounts in that hour; precip is liquid (rain plus melted snow).",
+        ...(substitute ? [`No forecast for the exact spot asked for in this run yet: these are ${substitute.using}'s, ${substitute.miles_away} mi away (see substituted).`] : []),
+        "Each row is the hour starting at `time` (local time, with its UTC offset); the first is forecast.first_row, normally the current hour. precip and new_snow are the amounts in that hour; precip is liquid (rain plus melted snow).",
         "Temperatures are moved from the model's ground to the real ground at this spot, about 3.6 °F per 1,000 ft (2 °C per 300 m).",
         wet ? "snow_level is the height above sea level where rain turns to snow; null means it is at the ground here, so anything falling is snow." : "No rain or snow anywhere in this run, so there is no snow level.",
+        ...snotes,
       ],
       links: { page: pageUrl, official_forecast: nwsFallbackUrl(spot.lat, spot.lon), docs: `${base}/llms.txt` },
       license: LICENSE, credit: CREDIT, disclaimer: DISCLAIMER,
