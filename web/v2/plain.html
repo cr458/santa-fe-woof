@@ -25,11 +25,7 @@ button.lk{font:inherit;background:none;border:0;padding:0;cursor:pointer}
 .lk:hover,a:hover{text-decoration-thickness:2px}
 :focus-visible{outline:2px solid var(--link);outline-offset:2px}
 .wrap{box-sizing:content-box;max-width:1120px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
-header{display:flex;justify-content:space-between;align-items:center;gap:8px 24px;flex-wrap:wrap;padding-top:40px}
-.mark{display:inline-flex;align-items:center;gap:10px;font-weight:600;font-size:16px;color:var(--ink);text-decoration:none}
-.mark svg{width:26px;height:26px;margin:-2px -2px -2px -2px}
-nav{display:flex;gap:16px;flex-wrap:wrap}
-h1{font-size:26px;line-height:1.3;font-weight:400;letter-spacing:-.01em;margin:56px 0 8px}
+h1{font-size:26px;line-height:1.3;font-weight:400;letter-spacing:-.01em;margin:40px 0 0}
 h1 b{font-weight:600}
 .meta{color:var(--mid);font-size:12px;margin:0 0 32px}
 .meta span+span::before{content:" · ";color:var(--soft)}
@@ -115,25 +111,18 @@ aside{font-size:13px}
 .fzl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;font-size:12px;color:var(--ink);margin-top:2px}
 .fz{display:flex;align-items:center;gap:8px}
 .fz i{flex:none;width:14px;height:14px;border:1px solid var(--rule2)}
-.utabs{display:inline-flex;border:1px solid var(--ink);margin-left:auto}
-.brand{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 14px;min-width:0}
-.disc{color:var(--mid);font-size:12px}
-.utabs button{font:inherit;font-size:12px;background:none;border:0;padding:0 10px;min-height:30px;color:var(--ink);cursor:pointer}
 .utabs button+button{border-left:1px solid var(--ink)}
 .utabs button[aria-pressed=true]{background:var(--ink);color:#fff}
 .relief+.relief{margin-top:8px}
 .cmpw{max-width:760px}
 #ro{scroll-margin-top:12px}
-.status{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px;font-size:13px;border:1px solid var(--rule);padding:2px 4px 2px 12px;margin:0 0 12px;max-width:1000px}
 .status .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2e8b3a;margin-right:8px;vertical-align:1px}
 .status.aging .dot{background:#d08a00}
 .status.stale .dot{background:#c0392b}
-.status.new{border-color:#1f5fbf}
 .status.new .dot{background:#1f5fbf}
 .status .st-m{flex:1 1 auto;min-width:0}
 .status.stale .st-age{color:#c0392b;font-weight:600}
 .status .st-s{color:var(--mid);font-size:12px}
-.status .st-r{font:inherit;font-size:13px;background:none;border:0;color:var(--link);cursor:pointer;min-height:40px;padding:0 10px;white-space:nowrap;flex:none}
 .status.new .st-r{font-weight:600}
 #trl small{display:block;color:var(--mid);font-size:12px;font-weight:400;margin-top:2px}
 .more .lk{display:inline-block;padding:10px 0}
@@ -211,8 +200,6 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
   h1{margin-top:40px}
 }
 @media (max-width:900px){
-  header{padding-top:24px}
-  nav{gap:12px;font-size:13px}
   h1{font-size:19px;margin:28px 0 6px}
   .meta{margin-bottom:20px}
   .mapbox{margin-left:calc(-1*max(5vw,16px,env(safe-area-inset-left,0px)) + 0px);margin-right:calc(-1*max(5vw,16px,env(safe-area-inset-right,0px)));border-left:0;border-right:0}
@@ -269,6 +256,8 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
 .hr .w.windy{color:var(--ink);font-weight:600}
 .grw{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
 .gr{display:block;width:100%;height:auto;cursor:pointer;touch-action:manipulation}
+.grw{position:relative}
+.gri{position:absolute;height:auto;pointer-events:none}
 .g-t{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .g-d{fill:var(--ink)} .g-d.on{stroke:#fff;stroke-width:2}
 .g-v{font:500 12px "IBM Plex Mono",monospace;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round} .g-v.on{font-weight:700}
@@ -298,9 +287,6 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
   .hrs{padding:0 max(5vw,16px)}
   .hn{margin:6px max(5vw,16px) 0}
   body{font-size:15px}
-  header{padding-top:14px;row-gap:0}
-  nav{gap:20px;font-size:14px}
-  nav a{display:inline-block;padding:11px 0}
   h1{display:none}
   .meta{font-size:13px;line-height:1.5;margin:2px 0 14px}
   .meta .m-model{display:none}
@@ -340,9 +326,7 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
   .fsel,.mlab{font-size:16px}
   .fsel{min-height:44px;max-width:62%}
   .rtabs button{min-height:44px;font-size:13px;padding:0 9px}
-  header nav{order:3;flex-basis:100%}
   .csel{min-height:44px;font-size:14px;min-width:11em}
-  .utabs button{min-height:44px;min-width:48px;font-size:14px}
   .fzl{grid-template-columns:minmax(0,1fr);font-size:13px}
   .time{margin-top:0;align-items:center;gap:14px}
   .time .now{top:16px;font-size:15px}
@@ -359,42 +343,60 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
   th{font-size:12px}
   td{padding:12px 0 12px 10px}
   td .lk{text-align:left;display:block;padding:12px 0;margin:-12px 0}
-  .mark{padding:9px 0}
   .ro .acts a,.ro .acts .lk{min-width:44px;text-align:center}
   .pick .lk{min-height:44px}
   .chart .ch-tick,.chart .ch-dayl,.chart .ch-tot,.chart .ch-dl{font-size:12px}
   footer{font-size:13px;margin-top:64px}
 }
-@media (max-width:360px){ nav{gap:0 14px} }
-@media (max-width:900px){ .status{flex-wrap:nowrap;padding:0 0 0 12px} .status .st-s,.status .st-tz,.status .st-rl{display:none} .status .st-r{font-size:18px;min-width:44px;min-height:42px} .status.new .st-r{font-size:13px} }
 .status.aging .st-n{color:#9a6700}
 .status .st-p{display:none}
 @media (max-width:900px){ .status .st-w{display:none} .status .st-p{display:inline} }
 .status.run .dot{animation:st-pulse 2s ease-in-out infinite}
 @keyframes st-pulse{50%{opacity:.3}}
 @media (prefers-reduced-motion:reduce){ .status.run .dot{animation:none} }
-@media (max-width:900px){ .status .st-n{display:block;padding-left:17px;color:var(--mid);font-size:12px} .status .st-sep{display:none} }
-@media (max-width:900px){ .brand{flex-direction:column;align-items:flex-start;gap:0} .disc{padding-left:34px;margin-top:-10px;padding-bottom:4px} }
-nav .ext{margin-left:auto;white-space:nowrap}
-.ext2{display:none}
-@media (max-width:900px){ nav .ext{display:none} .ext2{display:inline-block;padding:2px 0 6px 34px;font-size:13px} .brand{flex:1 1 0;min-width:0} }
-.mark{white-space:nowrap}
-@media (max-width:360px){ .utabs button{min-width:40px;padding:0 6px} .disc,.ext2{padding-left:0} }
+/* header (tidied 8 Dec): name and link on the left, sections and °F/°C on the right, one hairline under it; on
+   phones the sections take their own row. Type: 17 px name, 14 px sections, 12-13 px small print. */
+header{display:flex;align-items:center;gap:10px 28px;padding:28px 0 14px;border-bottom:1px solid var(--rule)}
+.brand{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0;margin-right:auto}
+.mark{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:17px;line-height:1.3;color:var(--ink);text-decoration:none;white-space:nowrap}
+.mark svg{width:24px;height:24px;flex:none}
+.byline{font-size:12px;line-height:1.4;color:var(--link);text-decoration:none;margin-left:32px;white-space:nowrap}
+.byline:hover,.byline:focus-visible{text-decoration:underline}
+nav{display:flex;align-items:center;gap:24px;font-size:14px}
+nav a{color:var(--ink);text-decoration:none;padding:6px 0}
+nav a:hover,nav a:focus-visible{color:var(--link);text-decoration:underline}
+.utabs{display:inline-flex;border:1px solid var(--ink);flex:none}
+.utabs button{font:inherit;font-size:13px;line-height:1;background:none;border:0;padding:0 10px;min-height:30px;min-width:38px;color:var(--ink);cursor:pointer}
+/* the status line: no box; a dot for freshness, then the forecast's age and when the next is due */
+.status{display:flex;align-items:center;gap:2px 14px;font-size:13px;margin:12px 0 0}
+.status .st-r{font:inherit;font-size:13px;background:none;border:0;color:var(--link);cursor:pointer;min-height:32px;padding:0;white-space:nowrap;flex:none}
+.status.new .st-m b{color:var(--link)}
+@media (max-width:900px){
+  header{flex-wrap:wrap;padding:18px 0 0;gap:0 12px;border-bottom:1px solid var(--rule)}
+  nav{order:3;flex-basis:100%;gap:26px;font-size:15px;margin-top:8px}
+  nav a{padding:10px 0}
+  .utabs button{min-height:36px;min-width:44px;font-size:14px}
+  .status{margin:14px 0 4px;font-size:13px;flex-wrap:nowrap}
+  .status .st-s,.status .st-tz,.status .st-rl{display:none}
+  .status .st-n{display:block;padding-left:17px;color:var(--mid);font-size:12px}
+  .status .st-sep{display:none}
+  .status .st-r{font-size:20px;min-width:44px;min-height:44px;text-align:right}
+  .status.new .st-r{font-size:13px}
+}
+/* small phones: a little smaller (and no arrow under 340 px), so the link under the name and °F/°C share the row */
+@media (max-width:340px){ .byline .ar{display:none} }
+@media (max-width:360px){ .byline{font-size:11px} .utabs button{min-width:36px;padding:0 8px} header{gap:0 8px} .status{gap:2px 6px} .status .st-r{min-width:40px} }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <div class="brand">
-      <a class="mark" href="#" aria-label="Santa Fe 333 m, home">
-        <svg viewBox="0 0 128 128" aria-hidden="true"><path fill="#2C6A1E" d="M113.69,45.18l-11.26,4.32L80.09,98.67l-36.13,24.59c0,0,24.87,2.06,44.2-11.07  s29.09-30.22,32.29-44.11c3.19-13.89,1.69-18.02,1.69-18.02L113.69,45.18z"/><path fill="#46A03A" d="M82.53,36.17c0,0-7.13,0.94-10.89,13.51s-1.69,22.52-10.14,33.41S45.36,98.11,31.85,95.48  c-18.46-3.59-17.27-17.1-22.9-17.83C4.63,77.09,2,90.98,8.57,102.05s19.33,19.71,33.22,21.02c13.89,1.31,38.1-6.57,51.62-27.41  S108.62,60,109,50.62S96.42,36.35,96.42,36.35L82.53,36.17z"/><path fill="#B9E58E" d="M86.1,49.92c-3.1-2.39-7.04,1.27-8.59,7.04c-1.55,5.77-1.69,10.7-2.53,13.51s-3.1,6.76-0.14,8.45  c2.96,1.69,5.91-3.8,7.04-8.02c1.13-4.22,2.11-10,3.66-12.81S88.54,51.8,86.1,49.92z"/><path fill="#B9E58E" d="M72.77,82.53c-3.19-1.13-3.85,1.6-4.41,2.44s-1.6,2.91,0.19,4.04c1.99,1.26,3.57-0.19,4.5-1.6  C73.99,86,74.59,83.17,72.77,82.53z"/><path fill="#98B71E" d="M85.06,38.61c2.35,2.25-0.94,4.5,0.75,5.82c1.99,1.55,7.6-1.6,12.2-0.09s4.41,6.95,7.79,7.32  c3.38,0.38,3.28-2.82,7.88-2.16c4.6,0.66,6.76,6.66,9.01,6.01s1.03-8.07-4.41-13.23c-4.34-4.11-7.23-4.97-7.51-6.95  c-0.28-1.97,1.78-11.07,2.44-15.58c0.66-4.5,0.47-10.7-5.16-13.51c-5.63-2.82-10.42-0.19-11.36,1.41c-1.14,1.93-0.73,4.64,4.04,2.82  c4.41-1.69,7.41,2.35,6.85,6.29s-3.57,9.57-5.35,11.83s-2.72,3.57-4.04,3.85c-1.31,0.28-5.63-0.47-9.67-0.28  c-4.81,0.22-9.85,2.63-9.2,4.6S83.23,36.85,85.06,38.61z"/></svg>
-        santa fe 333 m
-      </a>
-      <span class="disc">Not an official <a href="https://www.weather.gov/abq/">NWS</a> product</span>
-      <a class="ext2" href="https://christopherren.substack.com" target="_blank" rel="noopener">Read more about my work</a>
+      <a class="mark" href="#" aria-label="Santa Fe 333 m, home"><svg viewBox="0 0 128 128" aria-hidden="true"><path fill="#2C6A1E" d="M113.69,45.18l-11.26,4.32L80.09,98.67l-36.13,24.59c0,0,24.87,2.06,44.2-11.07  s29.09-30.22,32.29-44.11c3.19-13.89,1.69-18.02,1.69-18.02L113.69,45.18z"/><path fill="#46A03A" d="M82.53,36.17c0,0-7.13,0.94-10.89,13.51s-1.69,22.52-10.14,33.41S45.36,98.11,31.85,95.48  c-18.46-3.59-17.27-17.1-22.9-17.83C4.63,77.09,2,90.98,8.57,102.05s19.33,19.71,33.22,21.02c13.89,1.31,38.1-6.57,51.62-27.41  S108.62,60,109,50.62S96.42,36.35,96.42,36.35L82.53,36.17z"/><path fill="#B9E58E" d="M86.1,49.92c-3.1-2.39-7.04,1.27-8.59,7.04c-1.55,5.77-1.69,10.7-2.53,13.51s-3.1,6.76-0.14,8.45  c2.96,1.69,5.91-3.8,7.04-8.02c1.13-4.22,2.11-10,3.66-12.81S88.54,51.8,86.1,49.92z"/><path fill="#B9E58E" d="M72.77,82.53c-3.19-1.13-3.85,1.6-4.41,2.44s-1.6,2.91,0.19,4.04c1.99,1.26,3.57-0.19,4.5-1.6  C73.99,86,74.59,83.17,72.77,82.53z"/><path fill="#98B71E" d="M85.06,38.61c2.35,2.25-0.94,4.5,0.75,5.82c1.99,1.55,7.6-1.6,12.2-0.09s4.41,6.95,7.79,7.32  c3.38,0.38,3.28-2.82,7.88-2.16c4.6,0.66,6.76,6.66,9.01,6.01s1.03-8.07-4.41-13.23c-4.34-4.11-7.23-4.97-7.51-6.95  c-0.28-1.97,1.78-11.07,2.44-15.58c0.66-4.5,0.47-10.7-5.16-13.51c-5.63-2.82-10.42-0.19-11.36,1.41c-1.14,1.93-0.73,4.64,4.04,2.82  c4.41-1.69,7.41,2.35,6.85,6.29s-3.57,9.57-5.35,11.83s-2.72,3.57-4.04,3.85c-1.31,0.28-5.63-0.47-9.67-0.28  c-4.81,0.22-9.85,2.63-9.2,4.6S83.23,36.85,85.06,38.61z"/></svg><span>santa fe 333 m</span></a>
+      <a class="byline" href="https://christopherren.substack.com" target="_blank" rel="noopener">Read more about my work<span class="ar"> ↗</span></a>
     </div>
+    <nav aria-label="Sections"><a href="#places-s">places</a><a href="#trails-s">trails</a><a href="#scores-s" id="nav-scores">scores</a><a href="#about-s">about</a></nav>
     <span class="utabs" id="units" role="group" aria-label="Temperature unit"></span>
-    <nav aria-label="Sections"><a href="#places-s">places</a><a href="#trails-s">trails</a><a href="#scores-s" id="nav-scores">scores</a><a href="#about-s">about</a><a class="ext" href="https://christopherren.substack.com" target="_blank" rel="noopener">Read more about my work</a></nav>
   </header>
 
   <h1>A 333-metre forecast for <b>Santa Fe</b> and the southern <b>Sangre de Cristo</b>, with 1&#8239;km around them.</h1>
@@ -468,7 +470,7 @@ nav .ext{margin-left:auto;white-space:nowrap}
   </section>
 
   <footer>
-    <span>For watches and warnings: <a href="https://www.weather.gov/abq/">weather.gov/abq</a></span>
+    <span>Not an official NWS forecast. For watches and warnings: <a href="https://www.weather.gov/abq/">weather.gov/abq</a></span>
     <span><a href="#about-s">about and credits</a></span>
   </footer>
 </div>
@@ -1532,7 +1534,8 @@ boot().then(D => {
   const seenDay = new Set();
   $('days').innerHTML = hrs.filter(h => { const c = SF.clock(D, h); if ((c.hr !== 11 && c.hr !== 12) || seenDay.has(c.day)) return false; seenDay.add(c.day); return true; }).map(h => `<span style="left:${(h / last * 100).toFixed(2)}%">${SF.clock(D, h).dShort}</span>`).join('');
 
-  // finder
+  // finder (a shorter hint where the box is narrow, so it is not cut off; ski runs are found all the same)
+  if (!matchMedia('(min-width: 901px)').matches) $('q').placeholder = 'place, address or trail';
   let hits = [], hi = -1, qSeq = 0, qCtl = null;
   const PARTN = { summit: 'summit', upper: 'upper mountain', lower: 'lower mountain' }, DSY = { easiest: '●', 'more difficult': '■', 'most difficult': '◆', 'experts only': '◆◆' };
   const fold = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’'.]/g, '').toLowerCase();
@@ -1759,12 +1762,8 @@ boot().then(D => {
   const ICON_FILE = { clear: ['clear-day', 'clear-night'], 'mostly-clear': ['partly-cloudy-day', 'partly-cloudy-night'],
     partly: ['partly-cloudy-day', 'partly-cloudy-night'], 'mostly-cloudy': ['overcast-day', 'overcast-night'], cloudy: ['overcast', 'overcast'],
     rain: ['rain', 'rain'], snow: ['snow', 'snow'], mix: ['sleet', 'sleet'] };
-  function icon(w, at = '') {
-    const f = w.kind ? ICON_FILE[w.kind][w.night ? 1 : 0] : w.windy ? 'wind' : null;
-    if (!f) return '';
-    const src = `icons/meteocons/${f}.svg`;
-    return at ? `<image href="${src}"${at}/>` : `<img class="wxi" src="${src}" alt="" width="28" height="28">`;
-  }
+  const iconSrc = w => { const f = w.kind ? ICON_FILE[w.kind][w.night ? 1 : 0] : w.windy ? 'wind' : null; return f ? `icons/meteocons/${f}.svg` : null; };
+  function icon(w) { const src = iconSrc(w); return src ? `<img class="wxi" src="${src}" alt="" width="28" height="28">` : ''; }
   // an arrow pointing the way the wind blows (drawn pointing down, i.e. for a north wind; rotated by the direction it comes from)
   const arrow = (x, y, dir, cls = 'g-a') => Number.isFinite(dir) ? `<path class="${cls}" transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${Math.round(dir)})" d="M0,-6.5V6M-3.6,2.4L0,6.2L3.6,2.4"/>` : '';
   // 24 hours, as weather apps draw them: icons; temperature line; water/snow bars with amounts; a wind band (sustained
@@ -1786,6 +1785,9 @@ boot().then(D => {
     const ws = items.map(o => R.wspd[o.i]), gs = items.map(o => R.gust[o.i]), hasG = gs.some(Number.isFinite);
     const wMax = Math.max(20, Math.ceil(Math.max(...ws.filter(Number.isFinite), ...gs.filter(Number.isFinite), 0) / 10) * 10), yWv = v => yW1 - v / wMax * (yW1 - yW0);
     let g = `<svg class="gr" viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="Next 24 hours: weather, temperature, precipitation and wind">`;
+    // the weather icons are ordinary images laid over the graph (placed in % so they scale with it): an SVG <image>
+    // of an SVG file is not drawn by every phone browser
+    const GI = [];
     // days: a dotted line at each midnight, and each day's name under its stretch of hours
     const mids = items.map((o, k) => (k > 0 && o.c.hr === 0 ? k : -1)).filter(k => k >= 0), cuts = [0, ...mids, n - 1];
     // (below the icons, and broken where the wind, direction and hour labels are)
@@ -1816,8 +1818,8 @@ boot().then(D => {
     items.forEach((o, k) => {
       const v = R.t[o.i], tick = tickAt[k], isSel = k === sel;
       if (!tick && !isSel) return;
-      const ic = tick ? icon(o.W, ` x="${f1(x(k) - 15)}" y="${yI - 4}" width="30" height="30"`) : '';
-      if (ic) g += ic;
+      const src = tick ? iconSrc(o.W) : null;
+      if (src) GI.push({ src, x: x(k) - 15, y: yI - 4 });
       if (Number.isFinite(v)) g += `<circle class="g-d${isSel ? ' on' : ''}" cx="${f1(x(k))}" cy="${f1(yT(v))}" r="${isSel ? 4.5 : 2.6}"/>` +
         (near(k) ? '' : `<text class="g-v${isSel ? ' on' : ''}" x="${f1(x(k))}" y="${f1(yT(v) - 10)}" text-anchor="middle">${SF.tdeg(v)}</text>`);
       if (tick) {
@@ -1828,7 +1830,8 @@ boot().then(D => {
         g += `<text class="g-h${o.isNow ? ' now' : ''}" x="${f1(x(k))}" y="${yH}" text-anchor="middle">${o.lab}</text>`;
       }
     });
-    return g + '</svg>';
+    const pc = (v, of) => (v / of * 100).toFixed(3) + '%';
+    return g + '</svg>' + GI.map(i => `<img class="gri" src="${i.src}" alt="" style="left:${pc(i.x, W)};top:${pc(i.y, Hh)};width:${pc(30, W)}">`).join('');
   }
   const WIDE = window.matchMedia('(min-width: 901px)');
   WIDE.addEventListener && WIDE.addEventListener('change', () => { if (A) A.render(); });
@@ -1938,7 +1941,7 @@ boot().then(D => {
     const mins = Math.round((Date.now() - ST.checked) / 6e4), chk = mins < 1 ? 'just now' : mins < 60 ? `${mins}${TS}min ago` : `${Math.round(mins / 60)}${TS}h ago`;
     const main = ST.newer
       ? `<b>A newer forecast is out</b>, from ${ampm(SF.clock(D, (Date.parse(ST.newer.init_utc) - INIT) / 3.6e6))}`
-      : `Forecast from ${ampm(SF.clock(D, 0))}<span class="st-tz"> ${SF.esc(D.m.tz.name)}</span> · <span class="st-age">${ageH < 1 ? 'under an hour' : Math.round(ageH) + TS + 'h'} old</span>${state === 'stale' ? ' · newer runs are late' : ''}${nxt ? `<span class="st-n"><span class="st-sep"> · </span>${nxt}</span>` : ''}`;
+      : `<span class="st-w">Forecast from </span>${ampm(SF.clock(D, 0))}<span class="st-p"> forecast</span><span class="st-tz"> ${SF.esc(D.m.tz.name)}</span> · <span class="st-age" style="white-space:nowrap">${ageH < 1 ? 'under an hour' : Math.round(ageH) + TS + 'h'} old</span>${state === 'stale' ? ' · newer runs are late' : ''}${nxt ? `<span class="st-n"><span class="st-sep"> · </span>${nxt}</span>` : ''}`;
     const sub = ST.busy ? 'checking…' : ST.err ? 'couldn’t check for a newer one' : `checked ${chk}`;
     const el = $('status');
     el.className = 'status ' + state + (run ? ' run' : '');
@@ -1975,6 +1978,8 @@ boot().then(D => {
     renderStatus();
   }
   renderStatus();
+  const placeStatus = () => { const el = $('status'); if (WIDE.matches) document.querySelector('h1').after(el); else $('ro').before(el); };
+  placeStatus(); WIDE.addEventListener && WIDE.addEventListener('change', placeStatus);
   checkRun().then(renderStatus);
   // look again every 10 minutes while the page is in front, every 2 once a run in progress is nearly done
   setInterval(() => {
