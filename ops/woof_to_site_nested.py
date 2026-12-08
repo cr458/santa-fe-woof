@@ -38,6 +38,11 @@ ENC = {
     "wdir":   ("Wind direction", "wind direction", "° from", 0.0, 2.0, "none", "nearest", None),
     "snow":   ("New snow since run start", "new snow", "in", 0.0, 0.2, "blues", "linear", "WOOF SNOWFALLAC [mm -> in]"),
     "precip": ("Water since run start", "water", "in", 0.0, 0.01, "blues", "linear", "WOOF RAINNC (+ RAINC)"),
+    "snowd":  ("Snow on the ground", "snow depth", "in", 0.0, 0.5, "blues", "linear", "WOOF SNOWH [m -> in]"),
+    "snowlvl": ("Snow level", "snow level", "ft", 3000.0, 50.0, "viridis", "linear",
+                "WOOF wet-bulb 0 °C height (m ASL -> ft); model ground where column <= 0 °C"),
+    "sky":    ("Cloud cover", "cloud cover", "fraction", 0.0, 0.005, "none", "linear",
+               "WOOF CLDFRA total cloud cover (maximum-random overlap)"),
     "rh":     ("Relative humidity", "humidity", "%", 0.0, 0.5, "viridis", "linear", "from Q2, PSFC, T2"),
     "wchill": ("Wind chill", "wind chill", "°F", -60.0, 0.5, "temp32", "linear", "NWS 2001 formula, 10 m wind"),
     "dt2":    ("Temperature, WOOF minus HRRR", "temperature vs HRRR", "°F", -15.0, 0.12, "div0", "linear",
@@ -122,6 +127,9 @@ def load_domain(sfc_path: Path, static_path: Path | None = None, subsample: int 
     else:
         wmax = np.full_like(t2k, np.nan)
 
+    snowlvl_ft = np.asarray(W["SNOWLVL_WBZ"][::subsample], dtype=np.float32) * FT if "SNOWLVL_WBZ" in W else None
+    sky = np.clip(np.asarray(W["TCC"][::subsample], dtype=np.float32), 0.0, 1.0) if "TCC" in W else None
+
     ue = u10 * ca[None, :, :] - v10 * sa[None, :, :]
     ve = v10 * ca[None, :, :] + u10 * sa[None, :, :]
     e = q2 * psfc / (0.622 + q2)
@@ -132,6 +140,7 @@ def load_domain(sfc_path: Path, static_path: Path | None = None, subsample: int 
         "t2f": (t2k - 273.15) * 1.8 + 32.0,
         "ue": ue, "ve": ve, "wmax": wmax, "e": e, "rh": rh,
         "snow_in": snow_mm / 25.4, "snowh_in": snowh_in, "prec_in": rain / 25.4,
+        "snowlvl_ft": snowlvl_ft, "sky": sky,
     }
 
 
@@ -148,7 +157,11 @@ def emit_grid_sprites(dom: dict, bbox: tuple[float, float, float, float], nx: in
         hg = build_weights(hrrr["lat"], hrrr["lon"], glat, glon)
         zh = apply_weights(hg, hrrr["hgt"])
 
-    keys = ["t2", "wspd", "gust", "wdir", "snow", "precip", "rh", "wchill"]
+    keys = ["t2", "wspd", "gust", "wdir", "snow", "precip", "snowd", "rh", "wchill"]
+    if dom.get("snowlvl_ft") is not None:
+        keys.append("snowlvl")
+    if dom.get("sky") is not None:
+        keys.append("sky")
     if hrrr is not None:
         keys += ["dt2", "dsnow"]
     g = {k: [] for k in keys}
@@ -165,8 +178,13 @@ def emit_grid_sprites(dom: dict, bbox: tuple[float, float, float, float], nx: in
         sn = apply_weights(wg, dom["snow_in"][t])
         g["snow"].append(sn)
         g["precip"].append(apply_weights(wg, dom["prec_in"][t]))
+        g["snowd"].append(apply_weights(wg, dom["snowh_in"][t]))
         g["rh"].append(apply_weights(wg, dom["rh"][t]))
         g["wchill"].append(wind_chill_f(t2, sp))
+        if dom.get("snowlvl_ft") is not None:
+            g["snowlvl"].append(apply_weights(wg, dom["snowlvl_ft"][t]))
+        if dom.get("sky") is not None:
+            g["sky"].append(np.clip(apply_weights(wg, dom["sky"][t]), 0.0, 1.0))
         if hrrr is not None and t < hrrr["t2f"].shape[0]:
             ht2_adj = apply_weights(hg, hrrr["t2f"][t]) - LAPSE_F_PER_M * (zw - zh)
             g["dt2"].append(t2 - ht2_adj)
@@ -287,7 +305,7 @@ def main() -> None:
             if not np.isfinite(zm):
                 continue
             zt = p["elev_ft"] / FT
-            S = {k: [] for k in ["t", "td", "rh", "wspd", "gust", "wdir", "sky", "snow_hr", "snow_acc",
+            S = {k: [] for k in ["t", "td", "rh", "wspd", "gust", "wdir", "sky", "snow_hr", "snow_acc", "snow_depth",
                                  "precip_acc", "snowlvl", "wchill", "wx", "hrrr_t", "hrrr_gust", "hrrr_snow_acc"]}
             prev_sn = prev_pr = 0.0
             for t in range(src_dom["nt"]):
@@ -306,10 +324,19 @@ def main() -> None:
                 S["wspd"].append(r1(sp))
                 S["gust"].append(r1(apply_weights(wp, src_dom["wmax"][t])[i]) if t else None)
                 S["wdir"].append(int(round(float(np.degrees(np.arctan2(-ue, -ve)) % 360.0))))
-                S["sky"].append(None)
-                S["snowlvl"].append(None)
+                if src_dom.get("sky") is not None:
+                    sky_v = float(apply_weights(wp, src_dom["sky"][t])[i])
+                    S["sky"].append(r2(float(np.clip(sky_v, 0.0, 1.0))) if np.isfinite(sky_v) else None)
+                else:
+                    S["sky"].append(None)
+                if src_dom.get("snowlvl_ft") is not None:
+                    sl_v = float(apply_weights(wp, src_dom["snowlvl_ft"][t])[i])
+                    S["snowlvl"].append(int(round(sl_v)) if np.isfinite(sl_v) else None)
+                else:
+                    S["snowlvl"].append(None)
                 S["snow_hr"].append(r2(sh))
                 S["snow_acc"].append(r1(sn))
+                S["snow_depth"].append(r1(apply_weights(wp, src_dom["snowh_in"][t])[i]))
                 S["precip_acc"].append(r2(pr))
                 S["wchill"].append(r1(float(wind_chill_f(np.array(tt), np.array(sp)))))
                 S["wx"].append("SN" if sh >= 0.05 else ("RA" if ph >= 0.01 else "--"))
@@ -460,10 +487,11 @@ def main() -> None:
                 json.dumps({"schema": "sfwx.trails/v1", "init": d1["init"].strftime("%Y-%m-%dT%H:%M:%SZ"), "trails": trails_out}, separators=(",", ":"))
             )
 
-    not_avail = {
-        "snowlvl": "Snow level needs 3-D upper-air fields not retained in the slim surface extract.",
-        "sky": "Cloud cover is not retained in the slim surface extract.",
-    }
+    not_avail = {}
+    if "snowlvl" not in meta_f1:
+        not_avail["snowlvl"] = "Snow level needs 3-D upper-air fields not retained in the slim surface extract."
+    if "sky" not in meta_f1:
+        not_avail["sky"] = "Cloud cover is not retained in the slim surface extract."
     if hrrr is None:
         not_avail["dt2"] = "Same-cycle HRRR baseline not attached to this bundle."
         not_avail["dsnow"] = "Same-cycle HRRR baseline not attached to this bundle."

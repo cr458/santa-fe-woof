@@ -38,17 +38,32 @@ const SF = (() => {
     for (let i = 0; i < a.length; i++) a[i] = p.d[i * 4] * 256 + p.d[i * 4 + 1];
     return { ...meta, w: p.w, h: p.h, arr: a };
   }
-  async function load(base = 'data/') {
+  // opts.lazy: resolve once the first field (opts.first, default t2) is in; the terrain (D.demReady) and the
+  // other fields (D.ready) follow in the background, one at a time; D.need(k) fetches a field ahead of its turn.
+  // Without it everything loads before the promise resolves, as before.
+  async function load(base = 'data/', opts = {}) {
     const j = u => fetch(base + u).then(r => r.json());
     const m = await j('manifest.json');
     const [pj, pl, ver, riv, twn] = await Promise.all([j(m.points), j(m.places), j(m.verify), j(m.rivers), j(m.towns)]);
-    const g = m.grid, fields = {};
-    await Promise.all(Object.entries(m.fields).map(async ([k, f]) => { fields[k] = await sprite(base + f.file, f, g.nx, g.ny); }));
+    const g = m.grid, fields = {}, dems = {}, pending = new Map();
+    const need = k => {
+      if (fields[k] || !m.fields[k]) return Promise.resolve();
+      if (!pending.has(k)) pending.set(k, sprite(base + m.fields[k].file, m.fields[k], g.nx, g.ny).then(f => { fields[k] = f; }));
+      return pending.get(k);
+    };
+    const loadDems = () => Promise.all(['region', 'crest'].filter(k => m.dem && m.dem[k]).map(async k => { dems[k] = await dem(base + m.dem[k].file, m.dem[k]); }));
     const elev = (await sprite(base + m.elev.file, m.elev, g.nx, g.ny))[0];
-    const dems = {};
-    await Promise.all(['region', 'crest'].map(async k => { dems[k] = await dem(base + m.dem[k].file, m.dem[k]); }));
     const pts = pj.points, byId = Object.fromEntries(pts.map(p => [p.id, p]));
-    return { m, g, pts, byId, places: pl.places, ver, rivers: riv.rivers, towns: twn.towns, fields, elev, dems };
+    const D = { m, g, pts, byId, places: pl.places, ver, rivers: riv.rivers, towns: twn.towns, fields, elev, dems, need };
+    if (!opts.lazy) {
+      await Promise.all([...Object.keys(m.fields).map(need), loadDems()]);
+      D.demReady = D.ready = Promise.resolve();
+      return D;
+    }
+    await need(opts.first || 't2');
+    D.demReady = loadDems();
+    D.ready = D.demReady.then(async () => { for (const k of Object.keys(m.fields)) await need(k); });
+    return D;
   }
 
   // ------------------------------------------------------------------ grid sampling
@@ -61,7 +76,7 @@ const SF = (() => {
   const gridXY = (D, lat, lon) => [(lon - D.g.lon0) / D.g.dlon - 0.5, (D.g.lat1 - lat) / D.g.dlat - 0.5];
   function sample(D, field, frame, lat, lon) {
     const [gx, gy] = gridXY(D, lat, lon), { nx, ny } = D.g;
-    if (field === 'elev') return bil(D.elev, nx, ny, gx, gy);
+    if (field === 'elev') return D.elev ? bil(D.elev, nx, ny, gx, gy) : NaN;
     if (!D.fields[field]) return NaN;   // field not in this run (manifest.not_available)
     const a = D.fields[field][frame];
     if (D.m.fields[field].interp === 'nearest') {
@@ -73,7 +88,9 @@ const SF = (() => {
   const inGrid = (D, lat, lon) => Number.isFinite(lat) && Number.isFinite(lon) && lat >= D.g.lat0 && lat <= D.g.lat1 && lon >= D.g.lon0 && lon <= D.g.lon1;
   function realGround(D, lat, lon) {
     for (const k of ['crest', 'region']) {
-      const d = D.dems[k], [x0, y0, x1, y1] = d.bbox;
+      const d = D.dems[k];
+      if (!d) continue;   // terrain not loaded (yet)
+      const [x0, y0, x1, y1] = d.bbox;
       if (lon < x0 || lon > x1 || lat < y0 || lat > y1) continue;
       return bil(d.arr, d.w, d.h, (lon - x0) / (x1 - x0) * d.w - 0.5, (y1 - lat) / (y1 - y0) * d.h - 0.5);
     }
@@ -122,7 +139,8 @@ const SF = (() => {
   // stepped key: thin swatches with every class bound labelled; labels alternate above and below when narrow
   function keyStrip(D, f, width, o = {}) {
     const cl = keyClasses(D, f), n = cl.length, stagger = width / n < (o.minPer || 34);
-    const lab = v => Math.abs(v) >= 1000 ? v.toLocaleString('en-US') : (v < 0 ? MINUS + Math.abs(v) : String(v));
+    const isT = f === 't2' || f === 'wchill', isD = f === 'dt2';
+    const lab = v0 => { const v = isT ? r(tconv(v0)) : isD && UNIT === 'C' ? Math.round(dconv(v0) * 10) / 10 : v0; return Math.abs(v) >= 1000 ? v.toLocaleString('en-US') : (v < 0 ? MINUS + Math.abs(v) : String(v)); };
     const marks = [];
     cl.forEach((c, i) => { if (c.lo !== null) marks.push([i, c.lo]); });
     if (cl[n - 1].hi !== null) marks.push([n, cl[n - 1].hi]);
@@ -138,9 +156,17 @@ const SF = (() => {
   // ------------------------------------------------------------------ units and words
   const neg = v => (v < 0 ? MINUS : '') + Math.abs(v);
   const r = Math.round;
+  // temperatures are stored in °F everywhere; a page may show them in °C (setUnit('C')): tconv for temperatures,
+  // dconv for temperature differences, tu() for the unit, tdeg for a bare 'N°' label
+  let UNIT = 'F';
+  const setUnit = u => { UNIT = u === 'C' ? 'C' : 'F'; };
+  const tconv = v => (UNIT === 'C' && Number.isFinite(v) ? (v - 32) * 5 / 9 : v);
+  const dconv = v => (UNIT === 'C' && Number.isFinite(v) ? v * 5 / 9 : v);
+  const tu = () => (UNIT === 'C' ? '°C' : '°F');
+  const tdeg = v => (Number.isFinite(v) ? `${neg(r(tconv(v)))}°` : '–');
   const fmt = {
-    temp: v => Number.isFinite(v) ? `${neg(r(v))}${TS}°F` : '–',
-    deg: v => Number.isFinite(v) ? `${neg(r(v))}°` : '–',
+    temp: v => Number.isFinite(v) ? `${neg(r(tconv(v)))}${TS}${tu()}` : '–',
+    deg: v => tdeg(v),
     mph: v => Number.isFinite(v) ? `${r(v)}${TS}mph` : '–',
     inch: v => !Number.isFinite(v) ? '–' : v < 0.05 ? `0${TS}in` : `${v < 10 ? v.toFixed(1) : r(v)}${TS}in`,
     water: v => Number.isFinite(v) ? `${v.toFixed(2)}${TS}in` : '–',
@@ -162,7 +188,7 @@ const SF = (() => {
     if (k === 'precip') return fmt.water(v);
     if (k === 'snowlvl') return fmt.ft(r(v / 50) * 50);
     if (k === 'rh') return fmt.pct(v);
-    if (k === 'dt2') return fmt.signed(v, 1, '°F');
+    if (k === 'dt2') return fmt.signed(dconv(v), 1, tu());
     if (k === 'dsnow') return fmt.signed(v, 1, 'in');
     return String(v);
   }
@@ -197,7 +223,8 @@ const SF = (() => {
     const o = { sel, h, frame, inside: inGrid(D, sel.lat, sel.lon) };
     if (!o.inside) return o;
     const p = sel.point && D.byId[sel.point];
-    o.model = sample(D, 'elev', 0, sel.lat, sel.lon);
+    // a point carries the ground of the grid it was read from (333 m inside the nest); else the 1 km grid's
+    o.model = p && Number.isFinite(p.model_ground_ft) ? p.model_ground_ft : sample(D, 'elev', 0, sel.lat, sel.lon);
     o.real = p ? p.elev_ft : realGround(D, sel.lat, sel.lon);
     o.adjust = Number.isFinite(o.real) && Number.isFinite(o.model) ? (o.model - o.real) * LAPSE : 0;
     if (p) {
@@ -234,13 +261,16 @@ const SF = (() => {
     });
     return out;
   }
+  // a missing value (null in points.json) stays missing (NaN), never 0
   function summary(p, h0 = 0, h1 = 48) {
-    const s = p.series, sl = (a) => a.slice(h0, h1 + 1);
-    const g = sl(s.gust), gmax = Math.max(...g);
+    const s = p.series, sl = (a) => (a || []).slice(h0, h1 + 1).map(v => v == null ? NaN : v);
+    const fin = a => a.filter(Number.isFinite), mx = a => fin(a).length ? Math.max(...fin(a)) : NaN, mn = a => fin(a).length ? Math.min(...fin(a)) : NaN;
+    const at = (a, i) => (a && a[i] != null) ? a[i] : NaN;
+    const g = sl(s.gust), gmax = mx(g), gi = g.indexOf(gmax);
     return {
-      tmin: Math.min(...sl(s.t)), tmax: Math.max(...sl(s.t)), gust: gmax, gustH: h0 + g.indexOf(gmax), gustDir: s.wdir[h0 + g.indexOf(gmax)],
-      snow: s.snow_acc[h1] - s.snow_acc[h0], hrrrSnow: s.hrrr_snow_acc[h1] - s.hrrr_snow_acc[h0],
-      snowlvl: Math.min(...sl(s.snowlvl)), chill: Math.min(...sl(s.wchill)), hrrrTmin: Math.min(...sl(s.hrrr_t)), hrrrGust: Math.max(...sl(s.hrrr_gust)),
+      tmin: mn(sl(s.t)), tmax: mx(sl(s.t)), gust: gmax, gustH: gi < 0 ? NaN : h0 + gi, gustDir: gi < 0 ? NaN : s.wdir[h0 + gi],
+      snow: at(s.snow_acc, h1) - at(s.snow_acc, h0), hrrrSnow: at(s.hrrr_snow_acc, h1) - at(s.hrrr_snow_acc, h0),
+      snowlvl: mn(sl(s.snowlvl)), chill: mn(sl(s.wchill)), hrrrTmin: mn(sl(s.hrrr_t)), hrrrGust: mx(sl(s.hrrr_gust)),
     };
   }
 
@@ -373,17 +403,33 @@ const SF = (() => {
       return c;
     }
     fillLayer() {
-      const D = this.D, { nx, ny } = D.g, a = this.field === 'wdir' ? D.fields.wdir[this.frame] : smoothed(D, this.field, this.frame);
+      if (!this.D.fields[this.field]) return null;   // field still loading
+      const raw = this.S.fill && this.S.fill.raw;
+      const D = this.D, { nx, ny } = D.g, a = this.field === 'wdir' || raw ? D.fields[this.field][this.frame] : smoothed(D, this.field, this.frame);
       const w = this.cv.width, h = this.cv.height, c = document.createElement('canvas'); c.width = w; c.height = h;
       const ctx = c.getContext('2d'), img = ctx.createImageData(w, h), d = img.data;
-      const cache = new Map();
+      const cache = new Map(), smooth = this.S.fill && this.S.fill.smooth && this.field !== 'wdir' && !(this.S.fill.stepped || []).includes(this.field);
+      // smooth: colours blend between class centres instead of stepping at the bounds (values below the first class
+      // still get no fill)
+      const cl = smooth ? (classOf(D, this.field, 0), CLASS_CACHE.get(this.field)) : null;
+      const mids = smooth ? cl.map((c, i) => c.lo === null ? c.hi - ((cl[i + 1] && cl[i + 1].hi !== null) ? cl[i + 1].hi - c.hi : 1) / 2
+        : c.hi === null ? c.lo + ((cl[i - 1] && cl[i - 1].lo !== null) ? c.lo - cl[i - 1].lo : 1) / 2 : (c.lo + c.hi) / 2) : null;
       for (let y = 0; y < h; y++) {
         const gy = (y + 0.5) / h * ny - 0.5;
         for (let x = 0; x < w; x++) {
-          const v = bil(a, nx, ny, (x + 0.5) / w * nx - 0.5, gy), ci = classOf(D, this.field, v);
+          const v = raw ? a[Math.min(ny - 1, Math.floor((y + 0.5) / h * ny)) * nx + Math.min(nx - 1, Math.floor((x + 0.5) / w * nx))]
+            : bil(a, nx, ny, (x + 0.5) / w * nx - 0.5, gy), ci = classOf(D, this.field, v);
           if (ci < 0) continue;
+          const i = (y * w + x) * 4;
+          if (smooth) {
+            const j = v < mids[ci] ? ci - 1 : ci, k = j + 1;
+            if (j < 0 || k >= cl.length) { const r0 = cl[ci].rgb; d[i] = r0[0]; d[i + 1] = r0[1]; d[i + 2] = r0[2]; d[i + 3] = 255; continue; }
+            const t = clamp((v - mids[j]) / (mids[k] - mids[j]), 0, 1), A = cl[j].rgb, B = cl[k].rgb;
+            d[i] = A[0] + (B[0] - A[0]) * t; d[i + 1] = A[1] + (B[1] - A[1]) * t; d[i + 2] = A[2] + (B[2] - A[2]) * t; d[i + 3] = 255;
+            continue;
+          }
           let rgb = cache.get(ci); if (!rgb) { rgb = CLASS_CACHE.get(this.field)[ci].rgb; cache.set(ci, rgb); }
-          const i = (y * w + x) * 4; d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; d[i + 3] = 255;
+          d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; d[i + 3] = 255;
         }
       }
       ctx.putImageData(img, 0, 0);
@@ -391,6 +437,7 @@ const SF = (() => {
     }
     // isolines of the current field at the class bounds, in map px
     fieldLines(levels) {
+      if (!this.D.fields[this.field]) return levels.map(L => ({ level: L, lines: [] }));
       const D = this.D, { nx, ny } = D.g, up = upsample(smoothed(D, this.field, this.frame), nx, ny, 3);
       const sx = this.W / nx, sy = this.H / ny;
       return levels.map(L => ({ level: L, lines: isolines(up.arr, up.w, up.h, L).map(l => chaikin(l.map(([x, y]) => [(x / 3 + 0.5) * sx, (y / 3 + 0.5) * sy]), 2)) }));
@@ -404,10 +451,15 @@ const SF = (() => {
       const order = this.S.order || ['fill', 'terrain'];
       for (const layer of order) {
         if (layer === 'fill') {
+          const fl = this.fillLayer();
+          if (!fl) continue;
           ctx.save(); ctx.globalAlpha = this.S.fill.alpha; ctx.globalCompositeOperation = this.S.fill.blend || 'source-over';
-          ctx.drawImage(this.fillLayer(), 0, 0); ctx.restore();
+          ctx.drawImage(fl, 0, 0); ctx.restore();
+          if (this.S.afterFill) { ctx.save(); ctx.scale(this.dpr, this.dpr); this.S.afterFill(ctx, this); ctx.restore(); }
         } else if (layer === 'terrain') {
-          ctx.drawImage(this.terrainLayer(), 0, 0);
+          // a style may blend its terrain into the fill (e.g. 'multiply' for hillshade)
+          ctx.save(); if (this.S.terrainBlend) ctx.globalCompositeOperation = this.S.terrainBlend;
+          ctx.drawImage(this.terrainLayer(), 0, 0); ctx.restore();
         } else if (layer === 'iso' && this.S.drawIso) {
           ctx.save(); ctx.scale(this.dpr, this.dpr); this.S.drawIso(ctx, this); ctx.restore();
         }
@@ -421,8 +473,10 @@ const SF = (() => {
       const boxes = [], pad = 2, W = this.W, H = this.H, m = 7;   // m: inner margin so halos and italics never touch the frame
       const fits = (b) => b.x >= m && b.y >= m && b.x + b.w <= W - m && b.y + b.h <= H - m &&
         !boxes.some(o => b.x < o.x + o.w + pad && o.x < b.x + b.w + pad && b.y < o.y + o.h + pad && o.y < b.y + b.h + pad);
+      const groups = new Set();
       for (const it of items.sort((a, b) => a.pri - b.pri)) {
         if (it.minW && W < it.minW) continue;
+        if (it.group && groups.has(it.group)) continue;
         const el = document.createElement('span');
         el.className = 'sfl ' + (it.cls || ''); el.textContent = it.text;
         if (it.sub) { const sm = document.createElement('small'); sm.textContent = it.sub; el.appendChild(sm); }
@@ -439,6 +493,7 @@ const SF = (() => {
         }
         if (!ok) { el.remove(); if (it.mark) it.markEl = null; continue; }
         boxes.push(ok); el.style.left = (ok.ox ?? ok.x) + 'px'; el.style.top = (ok.oy ?? ok.y) + 'px';
+        if (it.group) groups.add(it.group);
         if (it.mark) {
           const m = document.createElement('span'); m.className = 'sfm ' + it.mark;
           m.style.left = px + 'px'; m.style.top = py + 'px'; this.lab.appendChild(m);
@@ -456,6 +511,7 @@ const SF = (() => {
 
   // terrain helpers for page styles ------------------------------------------------
   function demLines(D, M, interval, opts = {}) {
+    if (!D.dems.region) return [];   // terrain not loaded (yet)
     const d = D.dems.region, lo = Math.ceil(2000 / interval) * interval, hi = 14000;
     const sx = M.W / d.w, sy = M.H / d.h, out = [];
     for (let L = lo; L <= hi; L += interval) {
@@ -603,8 +659,10 @@ const SF = (() => {
     const padL = o.padL ?? 40, padR = o.padR ?? 12, top = 26, rowT = o.rowT ?? 132, rowS = o.rowS ?? 64, rowW = o.rowW ?? 76, gap = 30;
     const H = top + rowT + gap + rowS + gap + rowW + 26;
     const hrs = ser.hours, x = h => padL + (h - hrs[0]) / (hrs[hrs.length - 1] - hrs[0]) * (W - padL - padR);
+    ser = { ...ser, t: ser.t.map(v => (v == null ? NaN : tconv(v))), hrrr_t: (ser.hrrr_t || []).map(v => (v == null ? NaN : tconv(v))) };
+    const fz = tconv(32), tstep = UNIT === 'C' ? 5 : 10;
     const tv = ser.t.concat(ser.hrrr_t).filter(Number.isFinite);
-    let tmin = Math.floor((Math.min(...tv, 32) - 2) / 10) * 10, tmax = Math.ceil((Math.max(...tv, 32) + 2) / 10) * 10;
+    let tmin = Math.floor((Math.min(...tv, fz) - 2) / tstep) * tstep, tmax = Math.ceil((Math.max(...tv, fz) + 2) / tstep) * tstep;
     const yT = v => top + (tmax - v) / (tmax - tmin) * rowT;
     const y0S = top + rowT + gap, sMax = Math.max(1, Math.ceil(Math.max(...ser.snow_hr.filter(Number.isFinite)) * 2) / 2);
     const y0W = y0S + rowS + gap, wMax = Math.max(20, Math.ceil(Math.max(...ser.gust.filter(Number.isFinite), ...ser.wspd.filter(Number.isFinite)) / 10) * 10), yW = v => y0W + rowW - v / wMax * rowW;
@@ -618,12 +676,12 @@ const SF = (() => {
       if (c.hr === 12) s += `<text class="ch-dayl" x="${x(h)}" y="${H - 6}" text-anchor="middle">${esc(o.dayName ? o.dayName(c) : c.dShort)}</text>`;
     }
     // temperature
-    for (let v = tmin; v <= tmax; v += 10) {
+    for (let v = tmin; v <= tmax; v += tstep) {
       s += `<line class="ch-grid" x1="${padL}" x2="${W - padR}" y1="${yT(v)}" y2="${yT(v)}"/><text class="ch-tick" x="${padL - 6}" y="${yT(v) + 4}" text-anchor="end">${v < 0 ? MINUS + Math.abs(v) : v}°</text>`;
     }
-    s += `<line class="ch-32" x1="${padL}" x2="${W - padR}" y1="${yT(32)}" y2="${yT(32)}"/>`;
+    s += `<line class="ch-32" x1="${padL}" x2="${W - padR}" y1="${yT(fz)}" y2="${yT(fz)}"/>`;
     s += `<path class="ch-hrrr" d="${path(ser.hrrr_t, yT)}"/><path class="ch-t" d="${path(ser.t, yT)}"/>`;
-    s += `<text class="ch-row" x="${padL}" y="${top - 12}">${esc(o.tLabel || 'Temperature, °F')}</text>`;
+    s += `<text class="ch-row" x="${padL}" y="${top - 12}">${esc(o.tLabel || 'Temperature, ' + tu())}</text>`;
     // snowfall per hour (bars) and accumulation (step line, right labels)
     const bw = Math.max(1.5, (x(hrs[1]) - x(hrs[0])) * 0.72);
     s += `<line class="ch-base" x1="${padL}" x2="${W - padR}" y1="${y0S + rowS}" y2="${y0S + rowS}"/>`;
@@ -667,7 +725,10 @@ const SF = (() => {
       M.select(sel); render();
       if (P.onSelect) P.onSelect(sel, fromMap);
     }
-    function setField(f) { st.field = f; M.set(st.field, st.frame); render(); }
+    function setField(f) {
+      st.field = f; M.set(st.field, st.frame); render();
+      if (!D.fields[f] && D.need) D.need(f).then(() => { if (st.field === f) { M.set(st.field, st.frame); render(); } });
+    }
     function setFrame(i) { st.frame = clamp(i, 0, D.m.frame_hours.length - 1); M.set(st.field, st.frame); render(); }
     function toggleSave() {
       if (!st.sel) return;
@@ -698,7 +759,45 @@ const SF = (() => {
     const initial = (location.hash && bySlug(D, decodeURIComponent(location.hash.slice(1)))) || bySlug(D, P.defaultSlug || 'deception-peak');
     st.sel = initial; M.select(initial);
     render();
+    // background loading (load(..., {lazy: true}) or fromLive): the shown field, the terrain, then the rest
+    if (D.need && !D.fields[st.field]) D.need(st.field).then(() => { M.set(st.field, st.frame); render(); });
+    if (D.demReady) D.demReady.then(() => { M.terrain = null; M.draw(); render(); });
+    if (D.ready) D.ready.then(() => render());
     return { st, M, select, setField, setFrame, render };
+  }
+
+  // ------------------------------------------------------------------ adapter: a live_client.js forecast as this engine's data
+  // The live client (web/v2/live_client.js) fetches and caches the run; this wraps its 1 km grid so MapView, readout
+  // and the tables read the same bytes, downloaded once. Sprites decode to float frames on first use. Nothing is
+  // awaited here: D.need(k) loads a field, D.demReady the terrain, D.loadRest() the remaining fields in order.
+  function fromLive(live, extra = {}) {
+    const m = live.d01, g = m.grid, n = g.nx * g.ny, fields = {}, dems = {}, pending = new Map();
+    const frames = sp => new Proxy(new Array(sp.frames), {
+      get(t, k) {
+        if (typeof k !== 'string' || !/^\d+$/.test(k)) return Reflect.get(t, k);
+        const f = +k;
+        if (f >= sp.frames) return undefined;
+        if (!t[f]) {
+          const a = new Float32Array(n), b = sp.bytes, o = f * n;
+          for (let i = 0; i < n; i++) { const v = b[o + i]; a[i] = v === sp.missing ? NaN : sp.offset + sp.scale * v; }
+          t[f] = a;
+        }
+        return t[f];
+      },
+    });
+    const need = k => {
+      if (fields[k] || !m.fields[k]) return Promise.resolve();
+      if (!pending.has(k)) pending.set(k, live.loadField(k, 'd01').then(sp => { if (sp) fields[k] = frames(sp); }).catch(e => { pending.delete(k); console.warn(e); }));
+      return pending.get(k);
+    };
+    const D = { m, g, pts: live.points, byId: { ...live.pointsById }, places: live.places, ver: extra.ver || { rows: [] },
+      rivers: extra.rivers || [], towns: extra.towns || [], fields, elev: null, dems, need, live };
+    D.elevReady = live.loadField('elev', 'd01').then(sp => { if (sp) D.elev = frames(sp)[0]; }).catch(() => {});
+    D.demReady = D.elevReady.then(() => Promise.all(['region', 'crest'].map(k => live.loadDem(k).then(L => {
+      if (L) dems[k] = { bbox: L.bbox, w: L.w, h: L.h, arr: L.feet };
+    }).catch(() => {}))));
+    D.loadRest = async (order = []) => { for (const k of [...order, ...Object.keys(m.fields)]) await need(k); };
+    return D;
   }
 
   // ------------------------------------------------------------------ time scrubber (range input + play)
@@ -769,6 +868,7 @@ const SF = (() => {
     load, sample, readout, series, summary, fieldName, hasField, keyStrip, emphasis, palette: PAL, inGrid, realGround, windChill, classes, keyClasses, classOf, colorOf,
     fmt, fieldValue, FIELD_NAMES, FIELD_ORDER, dir16, dir8w, clock, tShort, tProse, MapView, demLines, strokeLines, hachures,
     demGrad, riverLines, townPolys, labelLines, along, isolines, chaikin, lineLength, upsample, search, store, selKey, bySlug, locate, nwsLink,
-    chart, app, scrubber, dayRanges, prose, esc, TS, MINUS, neg, clamp,
+    resetColors: () => CLASS_CACHE.clear(),
+    chart, app, scrubber, dayRanges, prose, esc, TS, MINUS, neg, clamp, fromLive, setUnit, unit: () => UNIT, tconv, dconv, tu, tdeg,
   };
 })();

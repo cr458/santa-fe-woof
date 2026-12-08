@@ -846,7 +846,7 @@ async function loadLiveForecast({
   async function forecastAt(lat, lon, opts = {}) {
     const {
       domain = "auto",
-      fields = ["t2", "wspd", "gust", "wdir", "snow", "precip", "rh", "dt2", "dsnow"],
+      fields = ["t2", "wspd", "gust", "wdir", "snow", "snowd", "precip", "snowlvl", "sky", "rh", "dt2", "dsnow"],
       placeHint = null,
     } = opts;
     const dom = pickDomain(lat, lon, domain);
@@ -898,8 +898,11 @@ async function loadLiveForecast({
       wdir: [],
       snow_acc: [],
       snow_hr: [],
+      snow_depth: [],
       precip_acc: [],
       precip_hr: [],
+      snowlvl: [],
+      sky: [],
       rh: [],
       wchill: [],
       hrrr_t: [],
@@ -916,7 +919,10 @@ async function loadLiveForecast({
       const gust = byKey.gust ? byKey.gust.sample(f, lat, lon) : null;
       const wdir = byKey.wdir ? byKey.wdir.sample(f, lat, lon) : null;
       const snow = byKey.snow ? byKey.snow.sample(f, lat, lon) : null;
+      const snowd = byKey.snowd ? byKey.snowd.sample(f, lat, lon) : null;
       const precip = byKey.precip ? byKey.precip.sample(f, lat, lon) : null;
+      const snowlvl = byKey.snowlvl ? byKey.snowlvl.sample(f, lat, lon) : null;
+      const sky = byKey.sky ? byKey.sky.sample(f, lat, lon) : null;
       const rh = byKey.rh ? byKey.rh.sample(f, lat, lon) : null;
       const dt2 = byKey.dt2 ? byKey.dt2.sample(f, lat, lon) : null;
       const dsnow = byKey.dsnow ? byKey.dsnow.sample(f, lat, lon) : null;
@@ -930,8 +936,11 @@ async function loadLiveForecast({
       series.wdir.push(Number.isFinite(wdir) ? Math.round(wdir) : null);
       series.snow_acc.push(round2(snow));
       series.snow_hr.push(snow != null && prevSnow != null ? round2(Math.max(0, snow - prevSnow)) : null);
+      series.snow_depth.push(round1(snowd));
       series.precip_acc.push(round2(precip));
       series.precip_hr.push(precip != null && prevPrecip != null ? round2(Math.max(0, precip - prevPrecip)) : null);
+      series.snowlvl.push(Number.isFinite(snowlvl) ? Math.round(snowlvl) : null);
+      series.sky.push(sky != null ? round2(Math.max(0, Math.min(1, sky))) : null);
       series.rh.push(Number.isFinite(rh) ? Math.round(rh) : null);
       series.wchill.push(t != null && wspd != null ? round1(windChillF(t, wspd)) : round1(t));
       series.hrrr_t.push(t != null && dt2 != null ? round1(t - dt2) : null);

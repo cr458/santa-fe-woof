@@ -101,6 +101,7 @@ v1 (the 140 km square, `web/templates/data/`) is retired.
 | `wdir` | wind direction, from | degrees | 0 | 2 |
 | `snow` | new snow since run start | in | 0 | 0.2 |
 | `precip` | water since run start | in | 0 | 0.01 |
+| `snowd` | snow on the ground (WOOF `SNOWH`) | in | 0 | 0.5 |
 | `snowlvl` | snow level | ft | 3000 | 50 |
 | `rh` | 2 m relative humidity | % | 0 | 0.5 |
 | `wchill` | wind chill (NWS 2001) | °F | −60 | 0.5 |
@@ -170,13 +171,14 @@ The lightest classes were made stronger than the old ramps so they read on terra
   {"id": "deception", "name": "Deception Peak", "short": "DECEPTION", "kind": "peak",
    "lat": 35.79428, "lon": -105.7731, "elev_ft": 12330,
    "series": {"t": [], "td": [], "rh": [], "wspd": [], "gust": [], "wdir": [], "sky": [],
-              "snow_hr": [], "snow_acc": [], "precip_acc": [], "snowlvl": [], "wchill": [], "wx": [],
+              "snow_hr": [], "snow_acc": [], "snow_depth": [], "precip_acc": [], "snowlvl": [], "wchill": [], "wx": [],
               "hrrr_t": [], "hrrr_gust": [], "hrrr_snow_acc": []}}]}
 ```
 
 - Each series has one value for every `series_hours` entry.
 - `kind` is one of `town`, `base`, `peak`, `snotel` and `valley`.
 - `sky` is cloud fraction from 0 to 1, and `wx` is `SN`, `RA` or `--`.
+- `snow_depth` is snow on the ground in inches (WOOF `SNOWH`), at the model cell, not adjusted.
 - Temperatures are adjusted from the model cell to `elev_ft` at 6.5 K/km (3.566 °F per 1,000 ft), the convention of
   WOOF's scoreboard.
 - The HRRR fields are the same cycle's HRRR at the same point, under the same adjustment.
