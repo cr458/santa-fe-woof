@@ -363,6 +363,7 @@ def run_worker_loop(
             t0 = time.time()
             staging_key = cand.get("staging_key")
             prep_url = cand.get("prepared_url") or ""
+            consumed_staging = False
             try:
                 # 1. Reuse pre-staged CPU bundle if prep-feeder already prepared it (0 s GPU idle!)
                 if prep_url:
@@ -394,6 +395,7 @@ def run_worker_loop(
                 if not ensure_session():
                     update_record(queue_path, cyc, {"status": "retry", "last_error": "Colab GPU allocation unavailable"})
                     break
+                consumed_staging = True
                 S.colab_exec(
                     colab_bin, cfg, sname,
                     "import shutil; shutil.rmtree('/content/sf_bf_run', ignore_errors=True); print('CLEAN_OK')",
@@ -469,7 +471,7 @@ def run_worker_loop(
                 logw(f"ERROR {cyc_z} -> {st}: {err_s}")
                 session_ready = False
             finally:
-                if staging_key:
+                if staging_key and consumed_staging:
                     try:
                         S.s3_client_from_sts(S.mint_fresh_sts("sf-bf-clean")).delete_object(Bucket=S.S3_BUCKET, Key=staging_key)
                     except Exception:
