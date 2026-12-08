@@ -39,7 +39,23 @@ h1 b{font-weight:600}
 .sfmap-l{position:absolute;inset:0;pointer-events:none}
 .sfl{position:absolute;white-space:nowrap;font-size:11px;line-height:1.2;color:var(--ink);text-shadow:-1px -1px 0 #fff,0 -1px 0 #fff,1px -1px 0 #fff,1px 0 0 #fff,1px 1px 0 #fff,0 1px 0 #fff,-1px 1px 0 #fff,-1px 0 0 #fff,-2px 0 0 #fff,2px 0 0 #fff,0 -2px 0 #fff,0 2px 0 #fff,-2px -1px 0 #fff,2px -1px 0 #fff,-2px 1px 0 #fff,2px 1px 0 #fff,-1px -2px 0 #fff,1px -2px 0 #fff,-1px 2px 0 #fff,1px 2px 0 #fff}
 .mapscroll{overflow:hidden}
-.swipe{display:none}
+/* map zoom (8 Dec): + / − / whole map at the bottom right; a hint for the mouse wheel; detail labels as you zoom in */
+.zm{overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.zm.zoomed{cursor:grab} .zm.drag{cursor:grabbing}
+.zm-ui{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:row-reverse;align-items:flex-end;gap:6px;z-index:3}
+.zm-b{min-width:36px;height:36px;font:500 18px/1 "IBM Plex Mono",monospace;background:var(--bg);border:1px solid var(--ink);color:var(--ink);cursor:pointer;padding:0 9px}
+.zm-b:hover{background:#f2f2f2} .zm-b:active{background:#e6e6e6}
+.zm-b:focus-visible{outline:2px solid var(--link);outline-offset:1px}
+.zm-all{font-size:12px}
+@media (max-width:900px){ .zm-b{min-width:40px;height:40px} }
+.zm-hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(17,17,17,.82);color:#fff;padding:8px 12px;font-size:13px;pointer-events:none;z-index:4;white-space:nowrap}
+.sfl.vil{font-weight:400;font-size:10.5px}
+.sfl.trail{font-size:10px;font-style:italic;color:#7a3410}
+.sfm.th{width:6px;height:6px;margin:-3px 0 0 -3px;background:#8a3b12;border-radius:1px}
+.sfl.poi{font-size:10px;color:#333}
+.sfm.poi{width:4px;height:4px;margin:-2px 0 0 -2px;background:#444}
+.sfl.hood{font-size:9px;color:#444;letter-spacing:.08em;text-transform:uppercase}
+.sfl.peak small{font-style:normal;color:#555;font-size:9.5px}
 .na{color:var(--soft)}
 .sfl.town{font-weight:500}
 .sfl small{font-size:9px;font-style:normal;color:#444;margin-left:1px}
@@ -212,10 +228,6 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
 @media (max-width:900px){
   .meta{margin-bottom:20px}
   .mapbox{margin-left:calc(-1*max(5vw,16px,env(safe-area-inset-left,0px)) + 0px);margin-right:calc(-1*max(5vw,16px,env(safe-area-inset-right,0px)));border-left:0;border-right:0}
-  .mapscroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
-  .mapscroll::-webkit-scrollbar{display:none}
-  #map{width:165vw}
-  .swipe{display:block;font-size:11px;color:var(--soft);margin-top:6px}
   .fields{display:none}
   .fsel{display:inline-block;font:inherit;font-weight:600;color:var(--link);background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231f5fbf' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 2px center/11px 7px;border:0;border-radius:0;padding:10px 20px 10px 0;-webkit-appearance:none;appearance:none;cursor:pointer}
   .mlab{display:inline;color:var(--mid);margin-right:6px}
@@ -326,9 +338,6 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
   .ro .acts a,.ro .acts .lk{display:inline-block;padding:11px 0}
   .trails{font-size:14px;line-height:1.5}
   .trails .lk{display:inline-block;padding:10px 0}
-  #map{width:auto}
-  .mapscroll{overflow:hidden}
-  .swipe{display:none}
   .pick{display:flex;align-items:baseline;gap:12px;font-size:14px;padding:12px 0 0;color:var(--mid);white-space:nowrap}
   .pick .pk-n{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:600}
   .pick .pk-v{flex:none;font-variant-numeric:tabular-nums}
@@ -425,8 +434,7 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
   <div class="hours band" id="band" aria-live="polite"></div>
   <div class="top">
     <div>
-      <div class="mapbox"><div class="mapscroll" id="mapscroll"><div id="map" role="img" aria-label="Forecast map; tap anywhere for a reading"></div></div></div>
-      <div class="swipe">swipe the map sideways for the rest of the grid</div>
+      <div class="mapbox"><div class="mapscroll" id="mapscroll"><div id="map" role="img" aria-label="Forecast map; tap anywhere for a reading; pinch, double-tap or use the plus and minus buttons to zoom"></div></div></div>
       <div class="pick" id="pick" aria-live="polite"></div>
       <div class="ctl">
         <ul class="fields" id="fields" aria-label="Map field"></ul>
@@ -834,7 +842,6 @@ boot().then(D => {
     renderTrailsSection(st);
     renderSki(st);
     renderAbout(st, ro);
-    centreMap(st.sel);
     const sk = st.saved.map(SF.selKey).join('|');
     if (lastFrame !== st.frame || lastSel !== st.sel || lastSaved !== sk) { renderPlaces(st); renderChart(st); lastFrame = st.frame; lastSel = st.sel; lastSaved = sk; }
   }
@@ -1230,15 +1237,6 @@ boot().then(D => {
       <div class="acts"><button class="lk" type="button" id="save">${saved ? 'remove from your places' : 'save to your places'}</button><a href="${SF.nwsLink(s.lat, s.lon)}">weather.gov</a></div>`;
     $('save').onclick = () => a.toggleSave();
   }
-  let centredOn = null;
-  function centreMap(sel) {
-    const sc = $('mapscroll'), m = $('map');
-    if (!sel || sc.scrollWidth <= sc.clientWidth + 1 || sel === centredOn || !SF.inGrid(D, sel.lat, sel.lon)) return;
-    const x = (sel.lon - D.g.lon0) / (D.g.lon1 - D.g.lon0) * m.clientWidth;
-    if (x > sc.scrollLeft + 24 && x < sc.scrollLeft + sc.clientWidth - 24 && centredOn) { centredOn = sel; return; }
-    sc.scrollLeft = Math.max(0, Math.min(sc.scrollWidth - sc.clientWidth, x - sc.clientWidth / 2));
-    centredOn = sel;
-  }
   // places table
   const PL = ['plaza', 'espanola', 'losalamos', 'pecos', 'vallegrande', 'skibase', 'snotel922', 'tesuque', 'deception', 'lake', 'baldy', 'truchas'];
   // your places: the spots saved on this device (the engine's store: localStorage, at most 8), at the top of Places with
@@ -1308,6 +1306,93 @@ boot().then(D => {
     const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     $('ro').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
   };
+  // map zoom, level of detail: the further in, the more of the map. Zoom is relative to the whole map (1 = all
+  // of it). Lines are drawn in model-cell coordinates under one canvas transform, skipping any outside the view.
+  {
+    const M = A.M, Z = () => M.zoom || 1;
+    const LOD = { routes: 1.8, places: 1.8, trailheads: 3, trails: 3, pois: 3.5, hoods: 4.5, streets: 4, elev: 4.5, ski: 5 };
+    const g = D.g, toX = lon => (lon - g.lon0) / (g.lon1 - g.lon0) * M.GW, toY = lat => (g.lat1 - lat) / (g.lat1 - g.lat0) * M.GH;
+    const line = (pts, extra) => {
+      const P = new Float32Array(pts.length * 2); let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+      pts.forEach(([lon, lat], i) => { const X = toX(lon), Y = toY(lat); P[2 * i] = X; P[2 * i + 1] = Y; a = Math.min(a, X); b = Math.min(b, Y); c = Math.max(c, X); d = Math.max(d, Y); });
+      return { P, bb: [a, b, c, d], ...extra };
+    };
+    // [class, x0, y0, dx, dy, ...] in 1e-4 degree steps from the origin (prototypes/map_zoom/build_detail.py)
+    const decode = (doc, a, off = 0) => {
+      const [lo0, la0] = doc.origin, st = doc.step, pts = [];
+      let x = 0, y = 0;
+      for (let i = off + 1; i < a.length; i += 2) { x += a[i]; y += a[i + 1]; pts.push([lo0 + x * st, la0 + y * st]); }
+      return line(pts, { cls: a[off], name: off ? a[0] : null });
+    };
+    const L = { roads: null, trails: null, ski: null }, asked = {};
+    const need = (k, url, make) => {
+      if (asked[k]) return;
+      asked[k] = true;
+      fetch(url).then(r => (r.ok ? r.json() : null)).then(j => { if (j) { L[k] = make(j); M.draw(); M.labelsSoon(10); } }).catch(() => {});
+    };
+    function stroke(ctx, lines, keep, w, color, dash) {
+      if (!lines) return;
+      const s = M.s, X0 = M.X0, Y0 = M.Y0, X1 = X0 + M.W / s, Y1 = Y0 + M.H / s;
+      ctx.save(); ctx.setTransform(M.dpr * s, 0, 0, M.dpr * s, -X0 * s * M.dpr, -Y0 * s * M.dpr);
+      ctx.lineWidth = w / s; ctx.strokeStyle = color; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      if (dash) ctx.setLineDash(dash.map(v => v / s));
+      ctx.beginPath();
+      for (const l of lines) {
+        if (keep && !keep(l)) continue;
+        const b = l.bb; if (b[2] < X0 || b[0] > X1 || b[3] < Y0 || b[1] > Y1) continue;
+        const P = l.P; ctx.moveTo(P[0], P[1]); for (let i = 2; i < P.length; i += 2) ctx.lineTo(P[i], P[i + 1]);
+      }
+      ctx.stroke(); ctx.restore();
+    }
+    const bigRoad = r => r.class === 'motorway' || r.ref.startsWith('I-') || r.ref.startsWith('US ');
+    const COARSE = { roads: null };
+    const coarse = () => (COARSE.n === ROADS.length && COARSE.roads) || (COARSE.n = ROADS.length, COARSE.roads = ROADS.filter(r => !bigRoad(r) && !MINOR.has(r.ref)).map(r => line(r.coords, { ref: r.ref })));
+    const baseAfter = style.after;
+    style.after = (ctx, m) => {
+      const z = Z(), fine = z >= LOD.streets && L.roads;
+      if (z >= LOD.streets) need('roads', 'data/detail_roads.json', j => j.lines.map(a => decode(j, a)));
+      if (z >= LOD.trails) need('trails', `${D.live.runBase}/trails.geojson`, j => j.features.flatMap(f => (f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : [f.geometry.coordinates]).map(c => line(c, { name: f.properties.name }))));
+      if (z >= LOD.ski) need('ski', 'data/ski_lines.json', j => ({ runs: j.runs.map(a => decode(j, a)), lifts: j.lifts.map(a => decode(j, a, 1)) }));
+      // streets first, so rivers and highways sit on top; the coarse highway lines give way to the detailed ones
+      if (fine) {
+        const a = Math.min(0.5, 0.22 + (z - LOD.streets) * 0.06);
+        stroke(ctx, L.roads, l => l.cls === 1, z >= 6 ? 1.1 : 0.8, `rgba(35,35,35,${a})`);
+        stroke(ctx, L.roads, l => l.cls === 2, 0.9, `rgba(35,35,35,${a})`, [3, 3]);
+      } else if (z >= LOD.routes) stroke(ctx, coarse(), null, 0.8, 'rgba(30,30,30,.4)');
+      if (fine) { const keep = ROADS; ROADS = []; baseAfter(ctx, m); ROADS = keep; } else baseAfter(ctx, m);
+      if (fine) {
+        stroke(ctx, L.roads, l => l.cls === 0, 1.2, 'rgba(25,25,25,.7)');
+        stroke(ctx, L.roads, l => l.cls === 3, 3.6, '#fff'); stroke(ctx, L.roads, l => l.cls === 3, 1.7, '#2b2b2b');
+      }
+      if (z >= LOD.trails && L.trails) { stroke(ctx, L.trails, null, 2.6, 'rgba(255,255,255,.75)'); stroke(ctx, L.trails, null, 1.4, '#8a3b12', [4, 3]); }
+      if (z >= LOD.ski && L.ski) {
+        stroke(ctx, L.ski.runs, null, 3, 'rgba(255,255,255,.85)');
+        ['#2e8b3a', '#1f5fbf', '#111', '#111'].forEach((c, k) => stroke(ctx, L.ski.runs, l => l.cls === k, 1.6, c, k === 3 ? [3, 2] : null));
+        stroke(ctx, L.ski.lifts, null, 1, '#111', [1, 3]);
+      }
+    };
+    const baseLabels = style.labels;
+    style.labels = m => {
+      const out = baseLabels(m), z = Z(), have = new Set(out.map(o => o.text));
+      const add = o => { if (!have.has(o.text)) { have.add(o.text); out.push(o); } };
+      if (z >= LOD.places) {
+        for (const t of D.towns) add({ text: t.name, lat: t.label[1], lon: t.label[0], cls: 'town', pri: 21, mark: 'town' });
+        for (const p of D.places) if (p.kind === 'village' || p.kind === 'town' || p.kind === 'city') add({ text: p.name, lat: p.lat, lon: p.lon, cls: 'town vil', pri: 23, mark: 'town', pad: 8 });
+        for (const p of D.places) if (p.kind === 'peak') add({ text: p.name, sub: z >= LOD.elev && p.elev_ft ? ` ${p.elev_ft.toLocaleString()} ft` : '', lat: p.lat, lon: p.lon, cls: 'peak', pri: 22, mark: 'peak', gap: 9 });
+      }
+      if (z >= LOD.routes) for (const r of ROADS) if (!bigRoad(r) && r.ref) {
+        const c = r.coords[Math.floor(r.coords.length / 2)];
+        out.push({ text: r.ref.replace(/^NM /, ''), lat: c[1], lon: c[0], cls: 'shield', pri: 26, center: true, group: 'sh:' + r.ref, pad: 14 });
+      }
+      if (z >= LOD.trailheads) for (const p of D.places) if (p.kind === 'trail' || p.kind === 'trailhead')
+        add({ text: p.name.replace(/\s*\(#\d+\)/, '').replace(/ trailhead.*$/i, '') + ' TH', lat: p.lat, lon: p.lon, cls: 'trail', pri: 27, mark: 'th', pad: 10 });
+      if (z >= LOD.pois) for (const p of D.places) if (['landmark', 'campground', 'lake', 'park', 'base', 'pass', 'snotel', 'station'].includes(p.kind))
+        add({ text: p.name, lat: p.lat, lon: p.lon, cls: 'poi', pri: 30, mark: 'poi', pad: 10 });
+      if (z >= LOD.hoods) for (const p of D.places) if (p.kind === 'neighbourhood') add({ text: p.name, lat: p.lat, lon: p.lon, cls: 'hood', pri: 34, center: true, pad: 12 });
+      return out;
+    };
+    M.draw(); M.placeLabels();
+  }
   // roads after the first paint (static site data, ~80 KB)
   fetch('data/roads.json').then(r => (r.ok ? r.json() : null)).then(j => { if (j && j.roads) { ROADS = j.roads; A.M.draw(); A.M.placeLabels(); } }).catch(() => {});
   if (!location.hash) { const last = savedLocations.getLast() || A.st.saved[0]; if (last && Number.isFinite(last.lat)) openSaved(last); }

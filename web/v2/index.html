@@ -39,7 +39,23 @@ h1 b{font-weight:600}
 .sfmap-l{position:absolute;inset:0;pointer-events:none}
 .sfl{position:absolute;white-space:nowrap;font-size:11px;line-height:1.2;color:var(--ink);text-shadow:-1px -1px 0 #fff,0 -1px 0 #fff,1px -1px 0 #fff,1px 0 0 #fff,1px 1px 0 #fff,0 1px 0 #fff,-1px 1px 0 #fff,-1px 0 0 #fff,-2px 0 0 #fff,2px 0 0 #fff,0 -2px 0 #fff,0 2px 0 #fff,-2px -1px 0 #fff,2px -1px 0 #fff,-2px 1px 0 #fff,2px 1px 0 #fff,-1px -2px 0 #fff,1px -2px 0 #fff,-1px 2px 0 #fff,1px 2px 0 #fff}
 .mapscroll{overflow:hidden}
-.swipe{display:none}
+/* map zoom (8 Dec): + / − / whole map at the bottom right; a hint for the mouse wheel; detail labels as you zoom in */
+.zm{overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.zm.zoomed{cursor:grab} .zm.drag{cursor:grabbing}
+.zm-ui{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:row-reverse;align-items:flex-end;gap:6px;z-index:3}
+.zm-b{min-width:36px;height:36px;font:500 18px/1 "IBM Plex Mono",monospace;background:var(--bg);border:1px solid var(--ink);color:var(--ink);cursor:pointer;padding:0 9px}
+.zm-b:hover{background:#f2f2f2} .zm-b:active{background:#e6e6e6}
+.zm-b:focus-visible{outline:2px solid var(--link);outline-offset:1px}
+.zm-all{font-size:12px}
+@media (max-width:900px){ .zm-b{min-width:40px;height:40px} }
+.zm-hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(17,17,17,.82);color:#fff;padding:8px 12px;font-size:13px;pointer-events:none;z-index:4;white-space:nowrap}
+.sfl.vil{font-weight:400;font-size:10.5px}
+.sfl.trail{font-size:10px;font-style:italic;color:#7a3410}
+.sfm.th{width:6px;height:6px;margin:-3px 0 0 -3px;background:#8a3b12;border-radius:1px}
+.sfl.poi{font-size:10px;color:#333}
+.sfm.poi{width:4px;height:4px;margin:-2px 0 0 -2px;background:#444}
+.sfl.hood{font-size:9px;color:#444;letter-spacing:.08em;text-transform:uppercase}
+.sfl.peak small{font-style:normal;color:#555;font-size:9.5px}
 .na{color:var(--soft)}
 .sfl.town{font-weight:500}
 .sfl small{font-size:9px;font-style:normal;color:#444;margin-left:1px}
@@ -212,10 +228,6 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
 @media (max-width:900px){
   .meta{margin-bottom:20px}
   .mapbox{margin-left:calc(-1*max(5vw,16px,env(safe-area-inset-left,0px)) + 0px);margin-right:calc(-1*max(5vw,16px,env(safe-area-inset-right,0px)));border-left:0;border-right:0}
-  .mapscroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
-  .mapscroll::-webkit-scrollbar{display:none}
-  #map{width:165vw}
-  .swipe{display:block;font-size:11px;color:var(--soft);margin-top:6px}
   .fields{display:none}
   .fsel{display:inline-block;font:inherit;font-weight:600;color:var(--link);background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231f5fbf' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 2px center/11px 7px;border:0;border-radius:0;padding:10px 20px 10px 0;-webkit-appearance:none;appearance:none;cursor:pointer}
   .mlab{display:inline;color:var(--mid);margin-right:6px}
@@ -326,9 +338,6 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
   .ro .acts a,.ro .acts .lk{display:inline-block;padding:11px 0}
   .trails{font-size:14px;line-height:1.5}
   .trails .lk{display:inline-block;padding:10px 0}
-  #map{width:auto}
-  .mapscroll{overflow:hidden}
-  .swipe{display:none}
   .pick{display:flex;align-items:baseline;gap:12px;font-size:14px;padding:12px 0 0;color:var(--mid);white-space:nowrap}
   .pick .pk-n{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:600}
   .pick .pk-v{flex:none;font-variant-numeric:tabular-nums}
@@ -425,8 +434,7 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
   <div class="hours band" id="band" aria-live="polite"></div>
   <div class="top">
     <div>
-      <div class="mapbox"><div class="mapscroll" id="mapscroll"><div id="map" role="img" aria-label="Forecast map; tap anywhere for a reading"></div></div></div>
-      <div class="swipe">swipe the map sideways for the rest of the grid</div>
+      <div class="mapbox"><div class="mapscroll" id="mapscroll"><div id="map" role="img" aria-label="Forecast map; tap anywhere for a reading; pinch, double-tap or use the plus and minus buttons to zoom"></div></div></div>
       <div class="pick" id="pick" aria-live="polite"></div>
       <div class="ctl">
         <ul class="fields" id="fields" aria-label="Map field"></ul>
@@ -861,120 +869,142 @@ const SF = (() => {
   }
 
   // ------------------------------------------------------------------ map
-  // style: { paper, drawTerrain(ctx, M), fill: {alpha, blend}, isolines: bool, ink, labelClass(item) ... }
+  // style: { paper, terrainBlend, drawTerrain(ctx, M), afterFill(ctx, M) (over the fill), after(ctx, M) (on top), labels(M) }
+  // the map: pinch, +/- or double tap to zoom, drag to move once zoomed in; a tap still picks a spot. The fill is drawn
+  // from an image of the model's own cells (one pixel per 1 km cell; the style draws the 333 m nest on top), scaled
+  // with smoothing off, so every zoom level stays sharp and a frame costs a few milliseconds. In the page, one finger
+  // scrolls the page until the map is zoomed in; a mouse wheel zooms only with Ctrl or ⌘ held (a trackpad pinch).
   class MapView {
     constructor(host, D, style) {
       this.host = host; this.D = D; this.S = style;
-      host.classList.add('sfmap');
-      host.innerHTML = '<canvas class="sfmap-c"></canvas><div class="sfmap-l" aria-hidden="true"></div><div class="sfmap-sel" hidden></div>';
+      host.classList.add('sfmap', 'zm');
+      host.innerHTML = '<canvas class="sfmap-c"></canvas><div class="sfmap-l" aria-hidden="true"></div><div class="sfmap-sel" hidden></div>' +
+        '<div class="zm-ui"><button type="button" class="zm-b" data-z="in" aria-label="Zoom in">+</button><button type="button" class="zm-b" data-z="out" aria-label="Zoom out">−</button>' +
+        '<button type="button" class="zm-b zm-all" data-z="all" aria-label="Show the whole map" hidden>whole map</button></div>' +
+        '<div class="zm-hint" hidden></div>';
       this.cv = host.querySelector('canvas'); this.lab = host.querySelector('.sfmap-l'); this.mk = host.querySelector('.sfmap-sel');
+      this.ui = host.querySelector('.zm-ui'); this.hintEl = host.querySelector('.zm-hint');
+      this.GW = D.g.nx; this.GH = D.g.ny; this.s = 0; this.X0 = 0; this.Y0 = 0;
       this.terrain = null; this.field = 't2'; this.frame = D.m.default_frame; this.sel = null; this.onPick = null;
+      this.cells = new Map(); this.placed = []; this.raf = 0; this.anim = null; this.labelTimer = 0;
       this._ro = new ResizeObserver(() => this.layout()); this._ro.observe(host);
       if (document.fonts) {
-        document.fonts.ready.then(() => { if (this.W) { this.terrain = null; this.draw(); this.placeLabels(); } });
+        document.fonts.ready.then(() => { if (this.W) this.placeLabels(); });
         document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => { if (this.W) this.placeLabels(); });
       }
-      host.addEventListener('click', e => {
-        const r = this.cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-        const [lat, lon] = this.unproject(x, y);
-        if (this.onPick) this.onPick(lat, lon);
+      this.ui.addEventListener('click', e => {
+        const b = e.target.closest('[data-z]'); if (!b) return;
+        e.stopPropagation();
+        const z = b.dataset.z;
+        if (z === 'all') return this.animateTo(this.sFit, this.W / 2, this.H / 2, true);
+        this.animateTo(this.s * (z === 'in' ? 2 : 0.5), this.W / 2, this.H / 2);
       });
+      this.gestures();
     }
-    project(lat, lon) { const g = this.D.g; return [(lon - g.lon0) / (g.lon1 - g.lon0) * this.W, (g.lat1 - lat) / (g.lat1 - g.lat0) * this.H]; }
-    unproject(x, y) { const g = this.D.g; return [g.lat1 - y / this.H * (g.lat1 - g.lat0), g.lon0 + x / this.W * (g.lon1 - g.lon0)]; }
+    // ---- view: s = screen px per 1 km cell; (X0, Y0) = the cell coordinates at the top-left corner
+    get zoom() { return this.sFit ? this.s / this.sFit : 1; }
+    project(lat, lon) {
+      const g = this.D.g, X = (lon - g.lon0) / (g.lon1 - g.lon0) * this.GW, Y = (g.lat1 - lat) / (g.lat1 - g.lat0) * this.GH;
+      return [(X - this.X0) * this.s, (Y - this.Y0) * this.s];
+    }
+    unproject(x, y) {
+      const g = this.D.g, X = this.X0 + x / this.s, Y = this.Y0 + y / this.s;
+      return [g.lat1 - Y / this.GH * (g.lat1 - g.lat0), g.lon0 + X / this.GW * (g.lon1 - g.lon0)];
+    }
+    clampView() {
+      const W = this.W, H = this.H;
+      this.s = Math.min(this.sFit * 16, Math.max(this.sFit, this.s));
+      const vw = W / this.s, vh = H / this.s;
+      this.X0 = vw >= this.GW ? (this.GW - vw) / 2 : Math.min(this.GW - vw, Math.max(0, this.X0));
+      this.Y0 = vh >= this.GH ? (this.GH - vh) / 2 : Math.min(this.GH - vh, Math.max(0, this.Y0));
+      const zoomed = this.zoom > 1.01;
+      this.host.classList.toggle('zoomed', zoomed);
+      this.ui.querySelector('.zm-all').hidden = !zoomed;
+      // one finger scrolls the page until the map is zoomed in; then it moves the map
+      this.host.style.touchAction = zoomed ? 'none' : 'pan-y';
+    }
+    zoomAt(px, py, s1) {
+      const wx = this.X0 + px / this.s, wy = this.Y0 + py / this.s;
+      this.s = s1; this.X0 = wx - px / s1; this.Y0 = wy - py / s1; this.clampView();
+    }
     layout() {
-      const r = this.host.getBoundingClientRect(), W = Math.round(r.width), H = Math.round(W * this.D.g.ny / this.D.g.nx);
-      if (!W || (W === this.W && H === this.H)) return;
+      const r = this.host.getBoundingClientRect(), W = Math.round(r.width);
+      const H = Math.round(W * this.GH / this.GW);
+      if (!W || !H || (W === this.W && H === this.H)) return;
+      // keep the middle of the view and the zoom across a resize
+      const z = this.zoom, cx = this.W ? this.X0 + this.W / this.s / 2 : this.GW / 2, cy = this.W ? this.Y0 + this.H / this.s / 2 : this.GH / 2;
       this.W = W; this.H = H; this.host.style.height = H + 'px';
       this.dpr = Math.min(2, window.devicePixelRatio || 1);
       this.cv.width = Math.round(W * this.dpr); this.cv.height = Math.round(H * this.dpr);
       this.cv.style.width = W + 'px'; this.cv.style.height = H + 'px';
-      this.terrain = null; this.draw(); this.placeLabels(); this.showSel();
+      this.sFit = Math.min(W / this.GW, H / this.GH); this.s = this.sFit * z;
+      this.X0 = cx - W / this.s / 2; this.Y0 = cy - H / this.s / 2; this.clampView();
+      this.draw(); this.placeLabels();
     }
     set(field, frame) { this.field = field; this.frame = frame; this.draw(); }
-    terrainLayer() {
-      if (this.terrain) return this.terrain;
-      const c = document.createElement('canvas'); c.width = this.cv.width; c.height = this.cv.height;
-      const ctx = c.getContext('2d'); ctx.scale(this.dpr, this.dpr);
-      this.S.drawTerrain(ctx, this);
-      this.terrain = c;
-      return c;
-    }
-    fillLayer() {
-      if (!this.D.fields[this.field]) return null;   // field still loading
-      const raw = this.S.fill && this.S.fill.raw;
-      const D = this.D, { nx, ny } = D.g, a = this.field === 'wdir' || raw ? D.fields[this.field][this.frame] : smoothed(D, this.field, this.frame);
-      const w = this.cv.width, h = this.cv.height, c = document.createElement('canvas'); c.width = w; c.height = h;
-      const ctx = c.getContext('2d'), img = ctx.createImageData(w, h), d = img.data;
-      const cache = new Map(), smooth = this.S.fill && this.S.fill.smooth && this.field !== 'wdir' && !(this.S.fill.stepped || []).includes(this.field);
-      // smooth: colours blend between class centres instead of stepping at the bounds (values below the first class
-      // still get no fill)
-      const cl = smooth ? (classOf(D, this.field, 0), CLASS_CACHE.get(this.field)) : null;
-      const mids = smooth ? cl.map((c, i) => c.lo === null ? c.hi - ((cl[i + 1] && cl[i + 1].hi !== null) ? cl[i + 1].hi - c.hi : 1) / 2
-        : c.hi === null ? c.lo + ((cl[i - 1] && cl[i - 1].lo !== null) ? c.lo - cl[i - 1].lo : 1) / 2 : (c.lo + c.hi) / 2) : null;
-      for (let y = 0; y < h; y++) {
-        const gy = (y + 0.5) / h * ny - 0.5;
-        for (let x = 0; x < w; x++) {
-          const v = raw ? a[Math.min(ny - 1, Math.floor((y + 0.5) / h * ny)) * nx + Math.min(nx - 1, Math.floor((x + 0.5) / w * nx))]
-            : bil(a, nx, ny, (x + 0.5) / w * nx - 0.5, gy), ci = classOf(D, this.field, v);
-          if (ci < 0) continue;
-          const i = (y * w + x) * 4;
-          if (smooth) {
-            const j = v < mids[ci] ? ci - 1 : ci, k = j + 1;
-            if (j < 0 || k >= cl.length) { const r0 = cl[ci].rgb; d[i] = r0[0]; d[i + 1] = r0[1]; d[i + 2] = r0[2]; d[i + 3] = 255; continue; }
-            const t = clamp((v - mids[j]) / (mids[k] - mids[j]), 0, 1), A = cl[j].rgb, B = cl[k].rgb;
-            d[i] = A[0] + (B[0] - A[0]) * t; d[i + 1] = A[1] + (B[1] - A[1]) * t; d[i + 2] = A[2] + (B[2] - A[2]) * t; d[i + 3] = 255;
-            continue;
-          }
-          let rgb = cache.get(ci); if (!rgb) { rgb = CLASS_CACHE.get(this.field)[ci].rgb; cache.set(ci, rgb); }
-          d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; d[i + 3] = 255;
-        }
+    // one pixel per 1 km cell, in the field's colour classes (cached per field and hour)
+    cellImage() {
+      const k = this.field + '|' + this.frame;
+      if (this.cells.has(k)) return this.cells.get(k);
+      const a = this.D.fields[this.field] && this.D.fields[this.field][this.frame];
+      if (!a) return null;
+      const { nx, ny } = this.D.g, c = document.createElement('canvas'); c.width = nx; c.height = ny;
+      const cc = c.getContext('2d'), img = cc.createImageData(nx, ny), d = img.data, rgbOf = new Map();
+      for (let i = 0; i < nx * ny; i++) {
+        const ci = classOf(this.D, this.field, a[i]);
+        if (ci < 0) continue;
+        let rgb = rgbOf.get(ci); if (!rgb) { rgb = CLASS_CACHE.get(this.field)[ci].rgb; rgbOf.set(ci, rgb); }
+        d[i * 4] = rgb[0]; d[i * 4 + 1] = rgb[1]; d[i * 4 + 2] = rgb[2]; d[i * 4 + 3] = 255;
       }
-      ctx.putImageData(img, 0, 0);
+      cc.putImageData(img, 0, 0);
+      if (this.cells.size > 60) this.cells.delete(this.cells.keys().next().value);
+      this.cells.set(k, c);
       return c;
     }
-    // isolines of the current field at the class bounds, in map px
-    fieldLines(levels) {
-      if (!this.D.fields[this.field]) return levels.map(L => ({ level: L, lines: [] }));
-      const D = this.D, { nx, ny } = D.g, up = upsample(smoothed(D, this.field, this.frame), nx, ny, 3);
-      const sx = this.W / nx, sy = this.H / ny;
-      return levels.map(L => ({ level: L, lines: isolines(up.arr, up.w, up.h, L).map(l => chaikin(l.map(([x, y]) => [(x / 3 + 0.5) * sx, (y / 3 + 0.5) * sy]), 2)) }));
-    }
+    requestDraw() { if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.draw(); }); }
     draw() {
       if (!this.W) return;
-      const ctx = this.cv.getContext('2d');
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const ctx = this.cv.getContext('2d'), s = this.s;
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-      ctx.fillStyle = this.S.paper; ctx.fillRect(0, 0, this.cv.width, this.cv.height);
-      const order = this.S.order || ['fill', 'terrain'];
-      for (const layer of order) {
-        if (layer === 'fill') {
-          const fl = this.fillLayer();
-          if (!fl) continue;
-          ctx.save(); ctx.globalAlpha = this.S.fill.alpha; ctx.globalCompositeOperation = this.S.fill.blend || 'source-over';
-          ctx.drawImage(fl, 0, 0); ctx.restore();
-          if (this.S.afterFill) { ctx.save(); ctx.scale(this.dpr, this.dpr); this.S.afterFill(ctx, this); ctx.restore(); }
-        } else if (layer === 'terrain') {
-          // a style may blend its terrain into the fill (e.g. 'multiply' for hillshade)
-          ctx.save(); if (this.S.terrainBlend) ctx.globalCompositeOperation = this.S.terrainBlend;
-          ctx.drawImage(this.terrainLayer(), 0, 0); ctx.restore();
-        } else if (layer === 'iso' && this.S.drawIso) {
-          ctx.save(); ctx.scale(this.dpr, this.dpr); this.S.drawIso(ctx, this); ctx.restore();
-        }
-      }
-      if (this.S.after) { ctx.save(); ctx.scale(this.dpr, this.dpr); this.S.after(ctx, this); ctx.restore(); }
+      ctx.fillStyle = '#eceae6'; ctx.fillRect(0, 0, this.W, this.H);   // outside the model's area
+      const gx = -this.X0 * s, gy = -this.Y0 * s, gw = this.GW * s, gh = this.GH * s;
+      ctx.fillStyle = this.S.paper; ctx.fillRect(gx, gy, gw, gh);
+      ctx.save(); ctx.beginPath(); ctx.rect(gx, gy, gw, gh); ctx.clip();   // everything stays inside the model's area
+      const cells = this.cellImage();
+      if (cells) { ctx.imageSmoothingEnabled = false; ctx.drawImage(cells, gx, gy, gw, gh); }
+      if (this.S.afterFill) { ctx.save(); this.S.afterFill(ctx, this); ctx.restore(); }   // the 333 m nest
+      // the style draws its terrain over (0, 0, W, H) for the whole grid: map that onto the grid's place on screen
+      ctx.save(); ctx.globalCompositeOperation = this.S.terrainBlend || 'source-over';
+      ctx.translate(gx, gy); ctx.scale(gw / this.W, gh / this.H); this.S.drawTerrain(ctx, this); ctx.restore();
+      if (this.S.after) { ctx.save(); this.S.after(ctx, this); ctx.restore(); }
+      ctx.restore();
+      this.moveLabels(); this.showSel();
     }
-    // labels as DOM (crisp, real fonts); greedy placement without overlaps
+    // ---- labels: placed without overlaps when the map comes to rest, carried along (same size) while it moves
     placeLabels() {
+      if (!this.W) return;
       const items = this.S.labels(this);
-      this.lab.innerHTML = '';
-      const boxes = [], pad = 2, W = this.W, H = this.H, m = 7;   // m: inner margin so halos and italics never touch the frame
-      const fits = (b) => b.x >= m && b.y >= m && b.x + b.w <= W - m && b.y + b.h <= H - m &&
-        !boxes.some(o => b.x < o.x + o.w + pad && o.x < b.x + b.w + pad && b.y < o.y + o.h + pad && o.y < b.y + b.h + pad);
+      this.lab.innerHTML = ''; this.placed = [];
+      const boxes = [], pad = 2, W = this.W, H = this.H, m = 7, Weff = W * this.zoom;
+      // keep clear of the zoom buttons
+      const hr = this.host.getBoundingClientRect(), ur = this.ui.getBoundingClientRect();
+      if (ur.width) boxes.push({ x: ur.left - hr.left - 4, y: ur.top - hr.top - 4, w: ur.width + 8, h: ur.height + 8 });
+      // a label may ask for more room around it (it.pad): minor ones keep their distance, so detail stays readable
+      let gap = pad;
+      const fits = b => b.x >= m && b.y >= m && b.x + b.w <= W - m && b.y + b.h <= H - m &&
+        !boxes.some(o => b.x < o.x + o.w + gap && o.x < b.x + b.w + gap && b.y < o.y + o.h + gap && o.y < b.y + b.h + gap);
       const groups = new Set();
       for (const it of items.sort((a, b) => a.pri - b.pri)) {
-        if (it.minW && W < it.minW) continue;
+        if (it.minW && Weff < it.minW) continue;
         if (it.group && groups.has(it.group)) continue;
+        gap = Math.max(pad, it.pad || 0);
+        // a detail marker (zoomed-in town dot, peak triangle) must not land on a label already placed; the main
+        // places (priority under 20) keep their place, as on the page's map
+        if (it.mark && it.pri >= 20) {
+          const [mx, my] = it.x !== undefined ? [it.x, it.y] : this.project(it.lat, it.lon);
+          if (boxes.some(o => mx - 4 < o.x + o.w && o.x < mx + 4 && my - 5 < o.y + o.h && o.y < my + 4)) continue;
+        }
         const el = document.createElement('span');
         el.className = 'sfl ' + (it.cls || ''); el.textContent = it.text;
         if (it.sub) { const sm = document.createElement('small'); sm.textContent = it.sub; el.appendChild(sm); }
@@ -989,21 +1019,134 @@ const SF = (() => {
           if (it.rot) { const r = Math.abs(it.rot) * Math.PI / 180, rw = w * Math.cos(r) + h * Math.sin(r), rh = w * Math.sin(r) + h * Math.cos(r); b = { x: x + w / 2 - rw / 2, y: y + h / 2 - rh / 2, w: rw, h: rh, ox: x, oy: y }; }
           if (fits(b)) { ok = b; break; }
         }
-        if (!ok) { el.remove(); if (it.mark) it.markEl = null; continue; }
-        boxes.push(ok); el.style.left = (ok.ox ?? ok.x) + 'px'; el.style.top = (ok.oy ?? ok.y) + 'px';
+        if (!ok) { el.remove(); continue; }
+        boxes.push(ok);
+        const lx = ok.ox ?? ok.x, ly = ok.oy ?? ok.y, ax = this.X0 + px / this.s, ay = this.Y0 + py / this.s;
+        el.style.left = lx + 'px'; el.style.top = ly + 'px';
+        this.placed.push({ el, ax, ay, dx: lx - px, dy: ly - py });
         if (it.group) groups.add(it.group);
         if (it.mark) {
-          const m = document.createElement('span'); m.className = 'sfm ' + it.mark;
-          m.style.left = px + 'px'; m.style.top = py + 'px'; this.lab.appendChild(m);
+          const mk = document.createElement('span'); mk.className = 'sfm ' + it.mark;
+          mk.style.left = px + 'px'; mk.style.top = py + 'px'; this.lab.appendChild(mk);
+          this.placed.push({ el: mk, ax, ay, dx: 0, dy: 0 });
           boxes.push({ x: px - 3, y: py - 3, w: 6, h: 6 });
         }
       }
     }
-    select(sel) { this.sel = sel; this.showSel(); }
+    moveLabels() {
+      for (const p of this.placed) { p.el.style.left = ((p.ax - this.X0) * this.s + p.dx) + 'px'; p.el.style.top = ((p.ay - this.Y0) * this.s + p.dy) + 'px'; }
+    }
+    labelsSoon(ms = 140) { clearTimeout(this.labelTimer); this.labelTimer = setTimeout(() => this.placeLabels(), ms); }
+    select(sel) {
+      this.sel = sel;
+      // zoomed in, a spot picked elsewhere (search, a saved place) that is out of view comes to the middle
+      if (sel && this.W && this.zoom > 1.01 && inGrid(this.D, sel.lat, sel.lon)) {
+        const [x, y] = this.project(sel.lat, sel.lon);
+        if (x < 24 || y < 24 || x > this.W - 24 || y > this.H - 24) {
+          this.X0 += (x - this.W / 2) / this.s; this.Y0 += (y - this.H / 2) / this.s; this.clampView(); this.draw(); this.placeLabels(); return;
+        }
+      }
+      this.showSel();
+    }
     showSel() {
       if (!this.sel || !this.W || !inGrid(this.D, this.sel.lat, this.sel.lon)) { this.mk.hidden = true; return; }
       const [x, y] = this.project(this.sel.lat, this.sel.lon);
-      this.mk.hidden = false; this.mk.style.left = x + 'px'; this.mk.style.top = y + 'px';
+      this.mk.hidden = x < -10 || y < -10 || x > this.W + 10 || y > this.H + 10;
+      this.mk.style.left = x + 'px'; this.mk.style.top = y + 'px';
+    }
+    hint(text) {
+      this.hintEl.textContent = text; this.hintEl.hidden = false;
+      clearTimeout(this.hintT); this.hintT = setTimeout(() => { this.hintEl.hidden = true; }, 1400);
+    }
+    // a smooth zoom (buttons, double tap): 180 ms, eased, about a screen point
+    animateTo(s1, px, py, recenter) {
+      cancelAnimationFrame(this.anim);
+      const s0 = this.s, X0 = this.X0, Y0 = this.Y0, t0 = performance.now(), wx = X0 + px / s0, wy = Y0 + py / s0;
+      s1 = Math.min(this.sFit * 16, Math.max(this.sFit, s1));
+      const step = t => {
+        const k = Math.min(1, (t - t0) / 180), e = 1 - (1 - k) ** 3, s = s0 * Math.pow(s1 / s0, e);
+        if (recenter) { const vw = this.W / s1, vh = this.H / s1, tx = (this.GW - vw) / 2, ty = (this.GH - vh) / 2; this.s = s; this.X0 = X0 + (tx - X0) * e; this.Y0 = Y0 + (ty - Y0) * e; }
+        else { this.s = s; this.X0 = wx - px / s; this.Y0 = wy - py / s; }
+        this.clampView(); this.draw();
+        if (k < 1) this.anim = requestAnimationFrame(step); else this.placeLabels();
+      };
+      this.anim = requestAnimationFrame(step);
+    }
+    // ---- gestures: pointer events (touch, pen, mouse); a tap picks a spot, as before
+    gestures() {
+      const host = this.host, P = new Map();
+      let g = null, moved = false, tDown = 0, lastTap = { t: 0, x: 0, y: 0 }, vel = { x: 0, y: 0, t: 0 }, inertia = 0;
+      const local = e => { const r = host.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+      const snap = () => {
+        const pts = [...P.values()], c = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]);
+        const d = pts.length > 1 ? Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]) : 0;
+        g = { s: this.s, X0: this.X0, Y0: this.Y0, c, d, n: pts.length };
+      };
+      const canMove = () => P.size > 1 || this.zoom > 1.01;
+      host.addEventListener('pointerdown', e => {
+        if (e.target.closest('.zm-ui') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        cancelAnimationFrame(inertia); cancelAnimationFrame(this.anim);
+        P.set(e.pointerId, local(e));
+        if (P.size === 1) { moved = false; tDown = performance.now(); vel = { x: 0, y: 0, t: tDown }; }
+        if (canMove()) { try { host.setPointerCapture(e.pointerId); } catch (err) { /* */ } host.classList.add('drag'); }
+        snap();
+      });
+      host.addEventListener('pointermove', e => {
+        if (!P.has(e.pointerId)) return;
+        const prev = P.get(e.pointerId), cur = local(e); P.set(e.pointerId, cur);
+        const pts = [...P.values()];
+        if (pts.length !== g.n) snap();
+        const c = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]);
+        if (!moved && Math.hypot(c[0] - g.c[0], c[1] - g.c[1]) < 6 && pts.length === 1) return;
+        if (!canMove()) return;
+        moved = true;
+        let s = g.s;
+        if (pts.length > 1 && g.d > 0) s = Math.min(this.sFit * 16, Math.max(this.sFit, g.s * Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]) / g.d));
+        const wx = g.X0 + g.c[0] / g.s, wy = g.Y0 + g.c[1] / g.s;
+        this.s = s; this.X0 = wx - c[0] / s; this.Y0 = wy - c[1] / s; this.clampView();
+        const now = performance.now(), dt = Math.max(1, now - vel.t);
+        vel = { x: 0.8 * (cur[0] - prev[0]) / dt + 0.2 * vel.x, y: 0.8 * (cur[1] - prev[1]) / dt + 0.2 * vel.y, t: now };
+        this.requestDraw();
+        e.preventDefault();
+      }, { passive: false });
+      const up = e => {
+        if (!P.has(e.pointerId)) return;
+        host.classList.remove('drag');
+        const at = P.get(e.pointerId); P.delete(e.pointerId);
+        if (P.size) { snap(); return; }
+        const dt = performance.now() - tDown;
+        if (!moved && dt < 450 && e.type === 'pointerup') {
+          const now = performance.now(), dbl = now - lastTap.t < 320 && Math.hypot(at[0] - lastTap.x, at[1] - lastTap.y) < 30;
+          lastTap = { t: dbl ? 0 : now, x: at[0], y: at[1] };
+          clearTimeout(this.pickT);
+          if (dbl) { this.animateTo(this.s * 2, at[0], at[1]); return; }
+          const [lat, lon] = this.unproject(at[0], at[1]), pick = () => this.onPick && this.onPick(lat, lon);
+          // a mouse click picks at once; a finger's tap waits out a possible second tap (a double tap zooms, and on a
+          // phone a pick scrolls the page up to the card)
+          if (e.pointerType === 'mouse') pick(); else this.pickT = setTimeout(pick, 330);
+          return;
+        }
+        if (!moved) return;
+        // a fling keeps going for a moment
+        let vx = vel.x, vy = vel.y, t = performance.now();
+        if (performance.now() - vel.t > 80 || Math.hypot(vx, vy) < 0.25) { this.placeLabels(); return; }
+        const glide = n => {
+          const dtt = n - t; t = n; vx *= Math.pow(0.94, dtt / 16); vy *= Math.pow(0.94, dtt / 16);
+          this.X0 -= vx * dtt / this.s; this.Y0 -= vy * dtt / this.s; this.clampView(); this.draw();
+          if (Math.hypot(vx, vy) > 0.03) inertia = requestAnimationFrame(glide); else this.placeLabels();
+        };
+        inertia = requestAnimationFrame(glide);
+      };
+      host.addEventListener('pointerup', up); host.addEventListener('pointercancel', up);
+      // wheel / trackpad: zoom only with Ctrl or ⌘ held (a trackpad pinch sends that), else the page scrolls
+      host.addEventListener('wheel', e => {
+        if (!(e.ctrlKey || e.metaKey)) { this.hint(navigator.platform.includes('Mac') ? 'Pinch, or hold ⌘ and scroll, to zoom' : 'Hold Ctrl and scroll to zoom'); return; }
+        e.preventDefault();
+        const [x, y] = local(e);
+        this.zoomAt(x, y, this.s * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0022)));
+        this.requestDraw(); this.labelsSoon();
+      }, { passive: false });
+      host.addEventListener('dblclick', e => e.preventDefault());
     }
   }
 
@@ -1708,7 +1851,6 @@ boot().then(D => {
     renderTrailsSection(st);
     renderSki(st);
     renderAbout(st, ro);
-    centreMap(st.sel);
     const sk = st.saved.map(SF.selKey).join('|');
     if (lastFrame !== st.frame || lastSel !== st.sel || lastSaved !== sk) { renderPlaces(st); renderChart(st); lastFrame = st.frame; lastSel = st.sel; lastSaved = sk; }
   }
@@ -2104,15 +2246,6 @@ boot().then(D => {
       <div class="acts"><button class="lk" type="button" id="save">${saved ? 'remove from your places' : 'save to your places'}</button><a href="${SF.nwsLink(s.lat, s.lon)}">weather.gov</a></div>`;
     $('save').onclick = () => a.toggleSave();
   }
-  let centredOn = null;
-  function centreMap(sel) {
-    const sc = $('mapscroll'), m = $('map');
-    if (!sel || sc.scrollWidth <= sc.clientWidth + 1 || sel === centredOn || !SF.inGrid(D, sel.lat, sel.lon)) return;
-    const x = (sel.lon - D.g.lon0) / (D.g.lon1 - D.g.lon0) * m.clientWidth;
-    if (x > sc.scrollLeft + 24 && x < sc.scrollLeft + sc.clientWidth - 24 && centredOn) { centredOn = sel; return; }
-    sc.scrollLeft = Math.max(0, Math.min(sc.scrollWidth - sc.clientWidth, x - sc.clientWidth / 2));
-    centredOn = sel;
-  }
   // places table
   const PL = ['plaza', 'espanola', 'losalamos', 'pecos', 'vallegrande', 'skibase', 'snotel922', 'tesuque', 'deception', 'lake', 'baldy', 'truchas'];
   // your places: the spots saved on this device (the engine's store: localStorage, at most 8), at the top of Places with
@@ -2182,6 +2315,93 @@ boot().then(D => {
     const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     $('ro').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
   };
+  // map zoom, level of detail: the further in, the more of the map. Zoom is relative to the whole map (1 = all
+  // of it). Lines are drawn in model-cell coordinates under one canvas transform, skipping any outside the view.
+  {
+    const M = A.M, Z = () => M.zoom || 1;
+    const LOD = { routes: 1.8, places: 1.8, trailheads: 3, trails: 3, pois: 3.5, hoods: 4.5, streets: 4, elev: 4.5, ski: 5 };
+    const g = D.g, toX = lon => (lon - g.lon0) / (g.lon1 - g.lon0) * M.GW, toY = lat => (g.lat1 - lat) / (g.lat1 - g.lat0) * M.GH;
+    const line = (pts, extra) => {
+      const P = new Float32Array(pts.length * 2); let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+      pts.forEach(([lon, lat], i) => { const X = toX(lon), Y = toY(lat); P[2 * i] = X; P[2 * i + 1] = Y; a = Math.min(a, X); b = Math.min(b, Y); c = Math.max(c, X); d = Math.max(d, Y); });
+      return { P, bb: [a, b, c, d], ...extra };
+    };
+    // [class, x0, y0, dx, dy, ...] in 1e-4 degree steps from the origin (prototypes/map_zoom/build_detail.py)
+    const decode = (doc, a, off = 0) => {
+      const [lo0, la0] = doc.origin, st = doc.step, pts = [];
+      let x = 0, y = 0;
+      for (let i = off + 1; i < a.length; i += 2) { x += a[i]; y += a[i + 1]; pts.push([lo0 + x * st, la0 + y * st]); }
+      return line(pts, { cls: a[off], name: off ? a[0] : null });
+    };
+    const L = { roads: null, trails: null, ski: null }, asked = {};
+    const need = (k, url, make) => {
+      if (asked[k]) return;
+      asked[k] = true;
+      fetch(url).then(r => (r.ok ? r.json() : null)).then(j => { if (j) { L[k] = make(j); M.draw(); M.labelsSoon(10); } }).catch(() => {});
+    };
+    function stroke(ctx, lines, keep, w, color, dash) {
+      if (!lines) return;
+      const s = M.s, X0 = M.X0, Y0 = M.Y0, X1 = X0 + M.W / s, Y1 = Y0 + M.H / s;
+      ctx.save(); ctx.setTransform(M.dpr * s, 0, 0, M.dpr * s, -X0 * s * M.dpr, -Y0 * s * M.dpr);
+      ctx.lineWidth = w / s; ctx.strokeStyle = color; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      if (dash) ctx.setLineDash(dash.map(v => v / s));
+      ctx.beginPath();
+      for (const l of lines) {
+        if (keep && !keep(l)) continue;
+        const b = l.bb; if (b[2] < X0 || b[0] > X1 || b[3] < Y0 || b[1] > Y1) continue;
+        const P = l.P; ctx.moveTo(P[0], P[1]); for (let i = 2; i < P.length; i += 2) ctx.lineTo(P[i], P[i + 1]);
+      }
+      ctx.stroke(); ctx.restore();
+    }
+    const bigRoad = r => r.class === 'motorway' || r.ref.startsWith('I-') || r.ref.startsWith('US ');
+    const COARSE = { roads: null };
+    const coarse = () => (COARSE.n === ROADS.length && COARSE.roads) || (COARSE.n = ROADS.length, COARSE.roads = ROADS.filter(r => !bigRoad(r) && !MINOR.has(r.ref)).map(r => line(r.coords, { ref: r.ref })));
+    const baseAfter = style.after;
+    style.after = (ctx, m) => {
+      const z = Z(), fine = z >= LOD.streets && L.roads;
+      if (z >= LOD.streets) need('roads', 'data/detail_roads.json', j => j.lines.map(a => decode(j, a)));
+      if (z >= LOD.trails) need('trails', `${D.live.runBase}/trails.geojson`, j => j.features.flatMap(f => (f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : [f.geometry.coordinates]).map(c => line(c, { name: f.properties.name }))));
+      if (z >= LOD.ski) need('ski', 'data/ski_lines.json', j => ({ runs: j.runs.map(a => decode(j, a)), lifts: j.lifts.map(a => decode(j, a, 1)) }));
+      // streets first, so rivers and highways sit on top; the coarse highway lines give way to the detailed ones
+      if (fine) {
+        const a = Math.min(0.5, 0.22 + (z - LOD.streets) * 0.06);
+        stroke(ctx, L.roads, l => l.cls === 1, z >= 6 ? 1.1 : 0.8, `rgba(35,35,35,${a})`);
+        stroke(ctx, L.roads, l => l.cls === 2, 0.9, `rgba(35,35,35,${a})`, [3, 3]);
+      } else if (z >= LOD.routes) stroke(ctx, coarse(), null, 0.8, 'rgba(30,30,30,.4)');
+      if (fine) { const keep = ROADS; ROADS = []; baseAfter(ctx, m); ROADS = keep; } else baseAfter(ctx, m);
+      if (fine) {
+        stroke(ctx, L.roads, l => l.cls === 0, 1.2, 'rgba(25,25,25,.7)');
+        stroke(ctx, L.roads, l => l.cls === 3, 3.6, '#fff'); stroke(ctx, L.roads, l => l.cls === 3, 1.7, '#2b2b2b');
+      }
+      if (z >= LOD.trails && L.trails) { stroke(ctx, L.trails, null, 2.6, 'rgba(255,255,255,.75)'); stroke(ctx, L.trails, null, 1.4, '#8a3b12', [4, 3]); }
+      if (z >= LOD.ski && L.ski) {
+        stroke(ctx, L.ski.runs, null, 3, 'rgba(255,255,255,.85)');
+        ['#2e8b3a', '#1f5fbf', '#111', '#111'].forEach((c, k) => stroke(ctx, L.ski.runs, l => l.cls === k, 1.6, c, k === 3 ? [3, 2] : null));
+        stroke(ctx, L.ski.lifts, null, 1, '#111', [1, 3]);
+      }
+    };
+    const baseLabels = style.labels;
+    style.labels = m => {
+      const out = baseLabels(m), z = Z(), have = new Set(out.map(o => o.text));
+      const add = o => { if (!have.has(o.text)) { have.add(o.text); out.push(o); } };
+      if (z >= LOD.places) {
+        for (const t of D.towns) add({ text: t.name, lat: t.label[1], lon: t.label[0], cls: 'town', pri: 21, mark: 'town' });
+        for (const p of D.places) if (p.kind === 'village' || p.kind === 'town' || p.kind === 'city') add({ text: p.name, lat: p.lat, lon: p.lon, cls: 'town vil', pri: 23, mark: 'town', pad: 8 });
+        for (const p of D.places) if (p.kind === 'peak') add({ text: p.name, sub: z >= LOD.elev && p.elev_ft ? ` ${p.elev_ft.toLocaleString()} ft` : '', lat: p.lat, lon: p.lon, cls: 'peak', pri: 22, mark: 'peak', gap: 9 });
+      }
+      if (z >= LOD.routes) for (const r of ROADS) if (!bigRoad(r) && r.ref) {
+        const c = r.coords[Math.floor(r.coords.length / 2)];
+        out.push({ text: r.ref.replace(/^NM /, ''), lat: c[1], lon: c[0], cls: 'shield', pri: 26, center: true, group: 'sh:' + r.ref, pad: 14 });
+      }
+      if (z >= LOD.trailheads) for (const p of D.places) if (p.kind === 'trail' || p.kind === 'trailhead')
+        add({ text: p.name.replace(/\s*\(#\d+\)/, '').replace(/ trailhead.*$/i, '') + ' TH', lat: p.lat, lon: p.lon, cls: 'trail', pri: 27, mark: 'th', pad: 10 });
+      if (z >= LOD.pois) for (const p of D.places) if (['landmark', 'campground', 'lake', 'park', 'base', 'pass', 'snotel', 'station'].includes(p.kind))
+        add({ text: p.name, lat: p.lat, lon: p.lon, cls: 'poi', pri: 30, mark: 'poi', pad: 10 });
+      if (z >= LOD.hoods) for (const p of D.places) if (p.kind === 'neighbourhood') add({ text: p.name, lat: p.lat, lon: p.lon, cls: 'hood', pri: 34, center: true, pad: 12 });
+      return out;
+    };
+    M.draw(); M.placeLabels();
+  }
   // roads after the first paint (static site data, ~80 KB)
   fetch('data/roads.json').then(r => (r.ok ? r.json() : null)).then(j => { if (j && j.roads) { ROADS = j.roads; A.M.draw(); A.M.placeLabels(); } }).catch(() => {});
   if (!location.hash) { const last = savedLocations.getLast() || A.st.saved[0]; if (last && Number.isFinite(last.lat)) openSaved(last); }
