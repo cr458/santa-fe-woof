@@ -43,7 +43,8 @@ S3_BUCKET = os.environ.get("SF_WOOF_S3_BUCKET", "geovibes")
 S3_PREFIX = os.environ.get("SF_WOOF_S3_PREFIX", "aeromancy/forecasts/santa-fe-woof").strip("/")
 CACHE_URL = f"{PUBLIC_BASE}/cache/woof-1.2.2"
 WOOF_VERSION = "1.2.2"
-DEFAULT_PROFILE = "thompson-mp8-ysu-mm5-noah-rte-rrtmgp-v1"
+DEFAULT_PROFILE = "wsm6-mynn-mynn-noahmp-rte-rrtmgp-expert-only-v1"
+DEFAULT_PHYSICS_CHOICES = '{"microphysics":"thompson-mp8","pbl":"ysu","surface_layer":"classic-mm5"}'
 NEST_POLYGON_GEOJSON = {
     "type": "Feature",
     "properties": {"name": "santa-fe-333m-nest"},
@@ -568,7 +569,7 @@ def main() -> None:
     ap.add_argument("--profile", default=DEFAULT_PROFILE)
     ap.add_argument("--pbl", choices=("ysu", "myj"), default="ysu",
                     help="Boundary layer suite: ysu (bl=1, sf=1) or myj (bl=2, sf=2, -43%% dawn blockiness)")
-    ap.add_argument("--physics-choices", default="")
+    ap.add_argument("--physics-choices", default=None)
     ap.add_argument("--clock", choices=("auto", "adaptive", "fixed"), default="fixed")
     ap.add_argument("--speed-tier", choices=("stock", "near-exact", "balanced", "fast", "turbo"), default="fast",
                     help="Verified optimization tier (requires --patch-script for nested GPUWM_FWD_SPEED=1!)")
@@ -601,6 +602,8 @@ def main() -> None:
     ap.add_argument("--mode", choices=("live", "backfill"), default="live")
     ap.add_argument("--patch-script", type=Path, help="Optional Python patch script applied to WOOF site-packages")
     args = ap.parse_args()
+    if args.physics_choices is None:
+        args.physics_choices = DEFAULT_PHYSICS_CHOICES if args.profile == DEFAULT_PROFILE else ""
 
     cyc_clean = args.cycle.rstrip("Z")
     out_dir = args.work_dir / "out"

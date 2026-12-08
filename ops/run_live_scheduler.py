@@ -46,6 +46,8 @@ S3_BUCKET = os.environ.get("SF_WOOF_S3_BUCKET", "geovibes")
 S3_PREFIX = os.environ.get("SF_WOOF_S3_PREFIX", "aeromancy/forecasts/santa-fe-woof").strip("/")
 CACHE_URL = f"{PUBLIC_BASE}/cache/woof-1.2.2"
 DEFAULT_ROLE_ARN = os.environ.get("SOURCE_COOP_ROLE_ARN", "arn:aws:iam::geovibes--sf-woof:role/FullAccess")
+DEFAULT_PROFILE = "wsm6-mynn-mynn-noahmp-rte-rrtmgp-expert-only-v1"
+DEFAULT_PHYSICS_CHOICES = '{"microphysics":"thompson-mp8","pbl":"ysu","surface_layer":"classic-mm5"}'
 NEST_POLYGON_GEOJSON = {
     "type": "Feature",
     "properties": {"name": "santa-fe-333m-nest"},
@@ -239,6 +241,7 @@ def run_free_cpu_prep(
     cycle: str,
     hours: int,
     profile: str,
+    physics_choices: str = "",
     buffer_km: str,
     woof_cpu_bin: str,
     work_dir: Path,
@@ -268,13 +271,16 @@ def run_free_cpu_prep(
     for k in ("PYTHON_CPU_COUNT", "OMP_NUM_THREADS", "RAYON_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
         env[k] = ncpu
 
-    subprocess.run([
+    dcmd = [
         woof_cpu_bin, "domain", "--polygon", str(poly), "--buffer-km", buffer_km,
         "--root-dx", "1", "--chain", "3", "--source", "hrrr",
         "--cycle", cyc_clean, "--hours", str(hours), "--card", "24gb",
         "--physics-profile", profile, "--clock", "fixed",
         "--out", str(toml), "--name", f"sf-prep-{cyc_clean}",
-    ], env=env, check=True)
+    ]
+    if physics_choices:
+        dcmd += ["--physics-choices", physics_choices]
+    subprocess.run(dcmd, env=env, check=True)
 
     # Stage 1: fetch actual .idx-subset HRRR files (~21 GiB for 48 h)
     log(f"Stage 1/3: woof fetch HRRR idx-subset cycle={cyc_clean} hours={hours} ncpu={ncpu}")
@@ -292,7 +298,7 @@ def run_free_cpu_prep(
 
     # Stage 2: root d01 preparation (--skip-stock-wrf-export), then immediately free ~21 GiB downloads!
     log(f"Stage 2/3: tools.prepare_hrrr_wrf (root d01, {hours}h)")
-    subprocess.run([
+    pcmd = [
         woof_py, "-m", "tools.prepare_hrrr_wrf",
         "--source-root", str(downloads),
         "--source-manifest", str(manifest_copy),
@@ -306,9 +312,11 @@ def run_free_cpu_prep(
         "--run-seconds", str(int(hours * 3600)),
         "--history-interval-seconds", "3600",
         "--skip-stock-wrf-export",
-        "--physics-profile", profile,
         "--output-root", str(prep_root),
-    ], env=env, check=True)
+    ]
+    if not physics_choices:
+        pcmd += ["--physics-profile", profile]
+    subprocess.run(pcmd, env=env, check=True)
     shutil.rmtree(downloads, ignore_errors=True)
     log("Reclaimed HRRR download directory before child hierarchy init")
 
@@ -538,6 +546,7 @@ def flip_latest_manifest(
         "init_utc": t_utc.strftime("%Y-%m-%dT%H:00:00Z"),
         "init_mst": f"{t_mt:%Y-%m-%d %H:%M} {t_mt.tzname() or 'MT'}",
         "physics_profile": prov.get("profile", profile),
+        **({"physics_choices": prov["physics_choices"]} if prov.get("physics_choices") else {}),
         "woof_version": prov.get("woof_version", "1.2.2"),
         "hours": int(hours),
         "status": "live",
@@ -568,7 +577,7 @@ def postprocess_site_and_icechunk(
     skip_icechunk: bool = False,
     flip_latest: bool = False,
     hours: int = 48,
-    profile: str = "thompson-mp8-ysu-mm5-noah-rte-rrtmgp-v1",
+    profile: str = DEFAULT_PROFILE,
 ) -> tuple[int, bool]:
     """Download published slim .npz on the free host/CI runner, build full web/v2 nested site
     bundle (with repo `web/v2/data` points/DEM/overlays), upload it, flip live/latest.json as
@@ -681,7 +690,9 @@ def main() -> None:
     ap.add_argument("--gpu", default="T4")
     ap.add_argument("--allow-fallback", "--allow-t4-fallback", dest="allow_fallback", action="store_true", default=True)
     ap.add_argument("--min-cu-balance", type=float, default=15.0)
-    ap.add_argument("--profile", default="thompson-mp8-ysu-mm5-noah-rte-rrtmgp-v1")
+    ap.add_argument("--profile", default=DEFAULT_PROFILE)
+    ap.add_argument("--physics-choices", default=None,
+                    help="JSON physics overrides passed to woof domain / live_job (defaults to Thompson+YSU+MM5 on Noah-MP base; pass '' to disable)")
     ap.add_argument("--pbl", choices=("ysu", "myj"), default="ysu")
     ap.add_argument("--speed-tier", choices=("near-exact", "balanced", "fast", "turbo"), default="fast")
     ap.add_argument("--buffer-km", default="50,0")
@@ -691,6 +702,8 @@ def main() -> None:
     ap.add_argument("--skip-icechunk", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
+    if args.physics_choices is None:
+        args.physics_choices = DEFAULT_PHYSICS_CHOICES if args.profile == DEFAULT_PROFILE else ""
 
     colab_bin = find_colab_bin()
     cycle = resolve_latest_hrrr_cycle(args.hours) if args.cycle == "latest" else args.cycle.rstrip("Z")
@@ -765,6 +778,7 @@ def main() -> None:
         prep_tmp = Path(tempfile.mkdtemp(prefix=f"sf_freeprep_{cycle.replace(':', '')}_"))
         arc = run_free_cpu_prep(
             cycle=cycle, hours=args.hours, profile=args.profile,
+            physics_choices=args.physics_choices,
             buffer_km=args.buffer_km, woof_cpu_bin=args.woof_cpu_bin, work_dir=prep_tmp,
         )
         sts_stage = mint_fresh_sts(session_name=f"sf-stage-{cycle.replace(':', '')}")
@@ -822,6 +836,8 @@ def main() -> None:
                         "--buffer-km", args.buffer_km,
                         "--patch-script", "/content/apply_woof_speed_patches.py",
                     ]
+                    if args.physics_choices:
+                        cmd += ["--physics-choices", args.physics_choices]
                     if prep_bundle_url:
                         cmd += ["--prepared-bundle-url", prep_bundle_url]
                     rc = run_detached_and_poll(colab_bin, cfg, sname, cmd, "/content/live_job.log")
@@ -852,6 +868,7 @@ def main() -> None:
                 cycle=cycle,
                 hours=args.hours,
                 profile=args.profile,
+                physics_choices=args.physics_choices,
                 pbl=args.pbl,
                 speed_tier=args.speed_tier,
                 buffer_km=args.buffer_km,

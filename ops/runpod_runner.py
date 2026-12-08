@@ -233,6 +233,7 @@ def run_forecast_on_runpod(
     cycle: str,
     hours: int,
     profile: str,
+    physics_choices: str = "",
     pbl: str,
     speed_tier: str,
     buffer_km: str,
@@ -288,6 +289,8 @@ def run_forecast_on_runpod(
             "--venv-dir", "/workspace/woof-env",
             "--patch-script", "/workspace/apply_woof_speed_patches.py",
         ]
+        if physics_choices:
+            cmd += ["--physics-choices", physics_choices]
         if prep_bundle_url:
             cmd += ["--prepared-bundle-url", prep_bundle_url]
         launch_py = (
