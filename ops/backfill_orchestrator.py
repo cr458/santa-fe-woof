@@ -326,7 +326,12 @@ def run_worker_loop(
             subprocess.run([colab_bin, "--config", cfg, "stop", "-s", sname], capture_output=True, timeout=30)
             session_ready = False
 
-        ladder = [(gpu, False, 90), ("T4", True, 45), ("L4", False, 45)] if gpu.upper() == "T4" else [(gpu, False, 90), ("T4", False, 90)]
+        if gpu.upper() == "T4":
+            ladder = [("T4", False, 90), ("L4", False, 60)]
+        elif gpu.upper() == "L4":
+            ladder = [("L4", False, 90)]
+        else:
+            ladder = [(gpu, False, 90)]
         for wait_s in (0, 120, 300):
             if wait_s:
                 logw(f"All GPU tiers busy; backing off {wait_s}s...")
