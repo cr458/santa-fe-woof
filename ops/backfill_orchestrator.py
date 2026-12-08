@@ -474,6 +474,8 @@ def run_worker_loop(
                 st = "failed" if cand["attempts"] >= max_attempts else "retry"
                 update_record(queue_path, cyc, {"status": st, "prepared_url": None, "staging_key": None, "last_error": err_s})
                 logw(f"ERROR {cyc_z} -> {st}: {err_s}")
+                # Always stop the existing Colab session before recycling so we never orphan a runtime!
+                subprocess.run([colab_bin, "--config", cfg, "stop", "-s", sname], capture_output=True, timeout=30)
                 session_ready = False
             finally:
                 if staging_key and consumed_staging:
