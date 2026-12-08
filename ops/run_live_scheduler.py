@@ -8,8 +8,9 @@ Key operational guarantees (verified 7 Dec 2026):
   2. Zero GPU waste on CPU HRRR prep (--prep-mode=free-cpu): runs `woof go --prepare-only`
      on the free 4-vCPU host/CI runner, streams compressed `hrrr-hierarchy.tar.gz` through
      Source Coop `staging/<cycle>/`, runs `woof sim` on Colab GPU, then deletes `staging/`.
-  3. Cost-first GPU fallback ladder: T4 standard primary (1.32 CU/hr, cheapest per forecast
-     + warm sm_75 kernel pack) -> T4 retry -> T4 --high-mem -> L4 upward fallback.
+  3. GPU fallback ladder: --gpu L4 (the live workflow's default since 8 Dec: a 48 h run takes ~1 h on
+     the GPU vs ~1 h 45 min on a T4, for ~2.8 vs ~2.35 CU) -> T4 -> T4 --high-mem; with --gpu T4,
+     T4 standard (1.32 CU/hr, warm sm_75 kernel pack) -> T4 --high-mem -> L4.
   4. Bulletproof Colab transport: gzip+base64 script upload, detached `Popen`, 60 s heartbeat
      polling (prevents Colab's ~20 min Jupyter idle reaper), and guaranteed `colab stop` in finally.
   5. Complete atomic publish: slim `.npz` + nested web sprites (`woof_to_site_nested.py`) +
@@ -647,7 +648,9 @@ def main() -> None:
         if args.allow_fallback:
             ladder += [("T4", True, 45), ("L4", False, 45)]
     else:
-        ladder = [(g, False, 45)]
+        # L4 (the live default since 8 Dec): a 48 h run in about 1 h against about 1 h 45 min on a T4; an L4 often
+        # takes 45-70 s to allocate (ops/alloc_probe_log.jsonl), so it gets 90 s before the T4 fallback
+        ladder = [(g, False, 90)]
         if args.allow_fallback:
             ladder += [("T4", False, 90), ("T4", True, 45)]
     # When RunPod fallback is armed, try 2 Colab rounds (0, +5 min) before failing over cleanly;

@@ -35,6 +35,10 @@ on:
         description: "Prep mode (free-cpu | on-gpu)"
         required: true
         default: "free-cpu"
+      gpu:
+        description: "Colab GPU to ask for first: L4 (48 h run ~1 h on the GPU, ~1 h 15 min in all) or T4 (~1 h 45 min, ~2 h 5 min). The other is the fallback."
+        required: true
+        default: "L4"
       compute:
         description: "GPU backend (colab-then-runpod | colab | runpod)"
         required: true
@@ -130,7 +134,7 @@ jobs:
             --icechunk-python /tmp/woof-ops-env/bin/python \
             --speed-tier "${{ inputs.speed_tier || 'fast' }}" \
             --pbl "${{ inputs.pbl || 'ysu' }}" \
-            --gpu T4 --allow-fallback \
+            --gpu "${{ inputs.gpu || 'L4' }}" --allow-fallback \
             --min-cu-balance 20.0 \
             --runpod-max-price 0.95 \
             $FLIP_FLAG
