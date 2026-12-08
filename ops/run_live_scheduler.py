@@ -503,24 +503,88 @@ def publish_from_colab_with_fresh_sts(
         raise RuntimeError(f"Post-sim publish failed: {r.stdout[-400:]} {r.stderr[-400:]}")
 
 
+def _s3_call_with_retry(desc: str, fn, backoff_s: tuple[int, ...] = (5, 15, 30)):
+    """Retry transient Source Coop S3 5xx / timeout errors."""
+    for attempt in range(1 + len(backoff_s)):
+        try:
+            return fn()
+        except Exception as e:
+            if attempt >= len(backoff_s):
+                raise
+            wait = backoff_s[attempt]
+            log(f"[S3 retry {attempt + 1}/{len(backoff_s)}] {desc} failed ({str(e)[:160]}); sleeping {wait}s...")
+            time.sleep(wait)
+
+
+def flip_latest_manifest(
+    cycle: str,
+    sts: dict[str, str],
+    *,
+    hours: int,
+    profile: str,
+    bundle_bytes: int,
+    prov: dict | None = None,
+) -> None:
+    """Atomically flip live/latest.json to `cycle` (with S3 retry)."""
+    cyc_z = cycle if cycle.endswith("Z") else f"{cycle}Z"
+    if prov is None:
+        prov = json.loads(urllib.request.urlopen(f"{PUBLIC_BASE}/live/runs/{cyc_z}/provenance.json", timeout=30).read())
+    from zoneinfo import ZoneInfo
+    t_utc = dt.datetime.strptime(cyc_z, "%Y-%m-%dT%HZ").replace(tzinfo=dt.timezone.utc)
+    t_mt = t_utc.astimezone(ZoneInfo("America/Denver"))
+    latest = {
+        "schema": "sf-woof-latest-v1",
+        "cycle": cyc_z,
+        "init_utc": t_utc.strftime("%Y-%m-%dT%H:00:00Z"),
+        "init_mst": f"{t_mt:%Y-%m-%d %H:%M} {t_mt.tzname() or 'MT'}",
+        "physics_profile": prov.get("profile", profile),
+        "woof_version": prov.get("woof_version", "1.2.2"),
+        "hours": int(hours),
+        "status": "live",
+        "base_url": f"{PUBLIC_BASE}/live/runs/{cyc_z}",
+        "d01_manifest": f"runs/{cyc_z}/manifest.json",
+        "d02_manifest": f"runs/{cyc_z}/nest/manifest.json",
+        "icechunk_url": f"{PUBLIC_BASE}/store.icechunk",
+        "bundle_bytes": int(bundle_bytes),
+        "updated_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+    }
+    body = (json.dumps(latest, indent=2) + "\n").encode("utf-8")
+    s3 = s3_client_from_sts(sts)
+    _s3_call_with_retry(
+        f"put live/latest.json -> {cyc_z}",
+        lambda: s3.put_object(
+            Bucket=S3_BUCKET, Key=f"{S3_PREFIX}/live/latest.json",
+            Body=body, ContentType="application/json", CacheControl="public, max-age=60",
+        ),
+    )
+    log(f"Flipped live/latest.json -> {cyc_z}")
+
+
 def postprocess_site_and_icechunk(
     cycle: str,
     sts: dict[str, str],
     icechunk_python: str,
     *,
     skip_icechunk: bool = False,
-) -> int:
+    flip_latest: bool = False,
+    hours: int = 48,
+    profile: str = "thompson-mp8-ysu-mm5-noah-rte-rrtmgp-v1",
+) -> tuple[int, bool]:
     """Download published slim .npz on the free host/CI runner, build full web/v2 nested site
-    bundle (with repo `web/v2/data` points/DEM/overlays), upload it, and append + stitch Icechunk.
-    Returns total site bundle bytes."""
+    bundle (with repo `web/v2/data` points/DEM/overlays), upload it, flip live/latest.json as
+    soon as the verified web bundle is live, then append + stitch Icechunk (with S3 retries).
+    Returns (bundle_bytes, icechunk_append_ok)."""
     cyc_z = cycle if cycle.endswith("Z") else f"{cycle}Z"
     base_url = f"{PUBLIC_BASE}/live/runs/{cyc_z}"
     tmp = Path(tempfile.mkdtemp(prefix=f"sf_post_{cyc_z}_"))
     bundle_bytes = 0
+    icechunk_ok = True
     try:
         for fn in ("d01_sfc.npz", "d02_sfc.npz", "d01_static.npz", "d02_static.npz", "provenance.json"):
-            with urllib.request.urlopen(f"{base_url}/{fn}", timeout=120) as r, (tmp / fn).open("wb") as f:
-                shutil.copyfileobj(r, f, 4 << 20)
+            def _dl(name=fn):
+                with urllib.request.urlopen(f"{base_url}/{name}", timeout=120) as r, (tmp / name).open("wb") as f:
+                    shutil.copyfileobj(r, f, 4 << 20)
+            _s3_call_with_retry(f"download {fn}", _dl)
         prov = json.loads((tmp / "provenance.json").read_text())
 
         # 1. Render complete web/v2 nested site sprites + named points + DEM/overlays on free CPU
@@ -552,12 +616,21 @@ def postprocess_site_and_icechunk(
                 extra["ContentType"] = "application/json"
             elif p.suffix == ".png":
                 extra["ContentType"] = "image/png"
-            s3.upload_file(str(p), S3_BUCKET, f"{sub_prefix}/{rel}", ExtraArgs=extra)
+            _s3_call_with_retry(
+                f"upload {rel}",
+                lambda p=p, rel=rel, extra=extra: s3.upload_file(str(p), S3_BUCKET, f"{sub_prefix}/{rel}", ExtraArgs=extra),
+            )
             bundle_bytes += p.stat().st_size
             n_site += 1
         log(f"Uploaded complete host-rendered web bundle ({n_site} files, {bundle_bytes/1e6:.2f} MB) -> {sub_prefix}")
 
-        # 2. Append to Icechunk + stitch monthly analysis
+        # 2. Flip live/latest.json RIGHT NOW so a transient Icechunk S3 5xx never holds back a verified forecast!
+        if flip_latest:
+            flip_latest_manifest(
+                cycle, sts, hours=hours, profile=profile, bundle_bytes=bundle_bytes, prov=prov,
+            )
+
+        # 3. Append to Icechunk + stitch monthly analysis (icechunk_store.py has 4x exponential retries)
         if not skip_icechunk:
             env = dict(os.environ, **sts)
             cmd = [
@@ -569,14 +642,23 @@ def postprocess_site_and_icechunk(
                 "--d02-static", str(tmp / "d02_static.npz"),
                 "--wall-s", str(prov.get("go_seconds", 0.0)),
             ]
-            subprocess.run(cmd, env=env, check=True)
-            t_c = dt.datetime.strptime(cyc_z, "%Y-%m-%dT%HZ")
-            subprocess.run([
-                icechunk_python, str(ROOT / "ops" / "icechunk_store.py"), "stitch",
-                "--year", str(t_c.year), "--month", str(t_c.month), "--skip-spinup-h", "1",
-            ], env=env, check=True)
-            log(f"Icechunk append + monthly stitch complete for {cyc_z}")
-        return bundle_bytes
+            try:
+                subprocess.run(cmd, env=env, check=True)
+            except Exception as e:
+                icechunk_ok = False
+                log(f"ERROR: Icechunk append failed after retries for {cyc_z} (live site already flipped!): {e}")
+            if icechunk_ok:
+                t_c = dt.datetime.strptime(cyc_z, "%Y-%m-%dT%HZ")
+                try:
+                    subprocess.run([
+                        icechunk_python, str(ROOT / "ops" / "icechunk_store.py"), "stitch",
+                        "--year", str(t_c.year), "--month", str(t_c.month), "--skip-spinup-h", "1",
+                    ], env=env, check=True)
+                    log(f"Icechunk append + monthly stitch complete for {cyc_z}")
+                except Exception as e:
+                    # Stitch is idempotent and catches up automatically on the next cycle
+                    log(f"WARNING: Icechunk monthly stitch hit transient error for {cyc_z} (append succeeded): {e}")
+        return bundle_bytes, icechunk_ok
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -602,12 +684,24 @@ def main() -> None:
     ap.add_argument("--speed-tier", choices=("near-exact", "balanced", "fast", "turbo"), default="fast")
     ap.add_argument("--buffer-km", default="50,0")
     ap.add_argument("--flip-latest", action="store_true")
+    ap.add_argument("--skip-if-live", action="store_true",
+                    help="Skip cleanly (rc=0) if live/latest.json already has cycle >= resolved cycle")
     ap.add_argument("--skip-icechunk", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
     colab_bin = find_colab_bin()
     cycle = resolve_latest_hrrr_cycle(args.hours) if args.cycle == "latest" else args.cycle.rstrip("Z")
+
+    if args.skip_if_live:
+        try:
+            cur_latest = json.loads(urllib.request.urlopen(f"{PUBLIC_BASE}/live/latest.json", timeout=15).read())
+            live_cyc = str(cur_latest.get("cycle", "")).rstrip("Z")
+            if live_cyc and live_cyc >= cycle:
+                log(f"Cycle {cycle}Z already live (latest={live_cyc}Z); skipping redundant scheduled run.")
+                return
+        except Exception as e:
+            log(f"Warning: could not check live/latest.json for --skip-if-live ({e}); proceeding.")
 
     sys.path.insert(0, str(ROOT / "ops"))
     import runpod_runner
@@ -772,41 +866,20 @@ def main() -> None:
     finally:
         _cleanup_staging()
 
-    # Build complete web/v2 site sprites (with repo points/DEM) + append Icechunk + flip latest.json LAST (zero GPU running!)
+    # Build complete web/v2 site sprites (with repo points/DEM), flip live/latest.json once the
+    # verified web bundle is uploaded, then append + stitch Icechunk (zero GPU running!)
     sts_final = mint_fresh_sts(session_name=f"sf-ic-{cycle.replace(':', '')}")
-    bundle_bytes = postprocess_site_and_icechunk(
-        cycle, sts_final, args.icechunk_python, skip_icechunk=args.skip_icechunk,
+    bundle_bytes, icechunk_ok = postprocess_site_and_icechunk(
+        cycle, sts_final, args.icechunk_python,
+        skip_icechunk=args.skip_icechunk,
+        flip_latest=args.flip_latest,
+        hours=args.hours,
+        profile=args.profile,
     )
-    if args.flip_latest:
-        # Flip latest.json cleanly from host right after site + Icechunk commit succeed
-        cyc_z = f"{cycle}Z"
-        prov = json.loads(urllib.request.urlopen(f"{PUBLIC_BASE}/live/runs/{cyc_z}/provenance.json", timeout=30).read())
-        from zoneinfo import ZoneInfo
-        t_utc = dt.datetime.strptime(cyc_z, "%Y-%m-%dT%HZ").replace(tzinfo=dt.timezone.utc)
-        t_mt = t_utc.astimezone(ZoneInfo("America/Denver"))
-        latest = {
-            "schema": "sf-woof-latest-v1",
-            "cycle": cyc_z,
-            "init_utc": t_utc.strftime("%Y-%m-%dT%H:00:00Z"),
-            "init_mst": f"{t_mt:%Y-%m-%d %H:%M} {t_mt.tzname() or 'MT'}",
-            "physics_profile": prov.get("profile", args.profile),
-            "woof_version": prov.get("woof_version", "1.2.2"),
-            "hours": int(args.hours),
-            "status": "live",
-            "base_url": f"{PUBLIC_BASE}/live/runs/{cyc_z}",
-            "d01_manifest": f"runs/{cyc_z}/manifest.json",
-            "d02_manifest": f"runs/{cyc_z}/nest/manifest.json",
-            "icechunk_url": f"{PUBLIC_BASE}/store.icechunk",
-            "bundle_bytes": int(bundle_bytes),
-            "updated_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
-        }
-        s3_client_from_sts(sts_final).put_object(
-            Bucket=S3_BUCKET, Key=f"{S3_PREFIX}/live/latest.json",
-            Body=(json.dumps(latest, indent=2) + "\n").encode("utf-8"),
-            ContentType="application/json", CacheControl="public, max-age=60",
-        )
-        log(f"Flipped live/latest.json -> {cyc_z}")
-    log(f"END-TO-END LIVE FORECAST COMPLETE: {cycle}Z")
+    if not icechunk_ok:
+        log(f"LIVE FORECAST FLIPPED ({cycle}Z), BUT ICECHUNK APPEND FAILED AFTER RETRIES — catch-up needed!")
+        sys.exit(1)
+    log(f"END-TO-END LIVE FORECAST COMPLETE: {cycle}Z ({bundle_bytes/1e6:.2f} MB)")
 
 
 if __name__ == "__main__":

@@ -232,13 +232,18 @@ def upload_verify_to_source_coop(verify_out: Path, sts: dict[str, str], publish_
         )
 
 
-def live_run_needs_gpu(lead_margin_min: int = 85, post_jitter_min: int = 45) -> tuple[bool, str]:
-    """Return (True, reason) when a scheduled or active live forecast needs the 2nd Colab T4 slot.
+def live_run_needs_gpu(gpu: str = "T4") -> tuple[bool, str]:
+    """Return (True, reason) when a scheduled or active live forecast needs Colab GPU priority.
 
     Checks:
       1. Active GitHub Actions `live_forecast.yml` runs (`queued` / `in_progress` / `waiting`).
-      2. Upcoming scheduled `01:20Z` and `13:20Z` windows (within `lead_margin_min` before or
-         `post_jitter_min` after, so a 75-min T4 backfill cycle won't overlap the live run).
+      2. Daily live forecast windows around `01:20Z` and `13:20Z`:
+         - Guaranteed quiet window: `01:00Z–03:30Z` and `13:00Z–15:30Z` (`-20 m` to `+130 m`
+           around `01:20Z`/`13:20Z`, covering GitHub cron jitter / `:50` watchdog dispatch
+           plus a full 48 h live run).
+         - Pre-window guard so an in-flight backfill cycle finishes before `01:00Z`/`13:00Z`:
+           `L4` (~45 min/cycle) stops starting new cycles at `00:30Z` / `12:30Z` (`-50 m`);
+           `T4` (~85 min/cycle) stops starting new cycles at `00:00Z` / `12:00Z` (`-80 m`).
     """
     try:
         r = subprocess.run(
@@ -252,15 +257,16 @@ def live_run_needs_gpu(lead_margin_min: int = 85, post_jitter_min: int = 45) -> 
     except Exception:
         pass
 
+    lead_margin_min = 50 if str(gpu).upper() == "L4" else 80
+    post_window_min = 130  # 01:20Z + 130m = 03:30Z; 13:20Z + 130m = 15:30Z
     now = dt.datetime.now(dt.timezone.utc)
-    # Scheduled live forecast cron: 01:20Z and 13:20Z daily
     for day_off in (-1, 0, 1):
         base_d = (now + dt.timedelta(days=day_off)).date()
         for hh in (1, 13):
             sched = dt.datetime(base_d.year, base_d.month, base_d.day, hh, 20, tzinfo=dt.timezone.utc)
             delta_min = (now - sched).total_seconds() / 60.0
-            if -lead_margin_min <= delta_min <= post_jitter_min:
-                return True, f"scheduled {sched:%H:%MZ} live window (delta={delta_min:+.0f}m)"
+            if -lead_margin_min <= delta_min <= post_window_min:
+                return True, f"scheduled {sched:%H:%MZ} live window (delta={delta_min:+.0f}m, gpu={gpu})"
     return False, ""
 
 
@@ -384,7 +390,7 @@ def run_worker_loop(
     try:
         while completed_here < max_runs:
             if yield_to_live:
-                need_live, reason = live_run_needs_gpu()
+                need_live, reason = live_run_needs_gpu(gpu=gpu)
                 if need_live:
                     if session_ready:
                         logw(f"Yielding Colab {gpu} slot to live forecast ({reason}); stopping session...")

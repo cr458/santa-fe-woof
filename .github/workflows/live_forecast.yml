@@ -125,6 +125,10 @@ jobs:
           if [ "${{ github.event_name == 'schedule' || inputs.flip_latest }}" = "true" ]; then
             FLIP_FLAG="--flip-latest"
           fi
+          SKIP_LIVE_FLAG=""
+          if [ "${{ github.event_name == 'schedule' }}" = "true" ]; then
+            SKIP_LIVE_FLAG="--skip-if-live"
+          fi
           /tmp/woof-ops-env/bin/python -u ops/run_live_scheduler.py \
             --cycle "${{ inputs.cycle || 'latest' }}" \
             --hours "${{ inputs.hours || '48' }}" \
@@ -137,4 +141,4 @@ jobs:
             --gpu "${{ inputs.gpu || 'L4' }}" --allow-fallback \
             --min-cu-balance 20.0 \
             --runpod-max-price 0.95 \
-            $FLIP_FLAG
+            $FLIP_FLAG $SKIP_LIVE_FLAG

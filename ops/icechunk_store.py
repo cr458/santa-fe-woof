@@ -21,8 +21,9 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import icechunk
 import numpy as np
@@ -278,6 +279,41 @@ def cycle_to_index(cycle_iso: str) -> int:
     return int(round(delta_h / STEP_HOURS))
 
 
+def _retry_icechunk(op_name: str, fn: Callable[[], str], backoff_s: tuple[int, ...] = (10, 25, 60)) -> str:
+    """Retry transient Icechunk / Source Coop S3 5xx / ConflictError with exponential backoff."""
+    retryable: tuple[type[BaseException], ...] = (TimeoutError, OSError)
+    for attr in ("StorageError", "ConflictError", "IcechunkError"):
+        cls = getattr(icechunk, attr, None)
+        if isinstance(cls, type) and issubclass(cls, BaseException):
+            retryable = retryable + (cls,)
+    total_attempts = 1 + len(backoff_s)
+    for attempt in range(total_attempts):
+        try:
+            return fn()
+        except retryable as e:
+            if attempt >= len(backoff_s):
+                raise
+            wait = backoff_s[attempt]
+            print(
+                f"[icechunk][retry {attempt + 1}/{total_attempts - 1}] {op_name} transient error: "
+                f"{str(e).splitlines()[0][:200]}; sleeping {wait}s...",
+                file=sys.stderr, flush=True,
+            )
+            time.sleep(wait)
+    raise RuntimeError(f"{op_name} exhausted retries")
+
+
+def _static_populated(sg) -> bool:
+    """Return True if static/{dom}/HGT is already populated (avoid 26 redundant S3 PUTs per run)."""
+    try:
+        if "HGT" not in sg:
+            return False
+        h = np.asarray(sg["HGT"][:4, :4], dtype=np.float32)
+        return bool(np.isfinite(h).any())
+    except Exception:
+        return False
+
+
 def append_cycle_npz(
     cycle_iso: str,
     d01_sfc_npz: Path | None = None,
@@ -290,64 +326,71 @@ def append_cycle_npz(
     snodas_yyyymmdd: int = 0,
     wall_seconds: float = float("nan"),
     env_file: Path = DEFAULT_ENV_FILE,
+    update_static: bool = False,
 ) -> str:
     idx = cycle_to_index(cycle_iso)
-    storage = make_s3_storage(bucket=bucket, prefix=prefix, env_file=env_file)
-    repo = icechunk.Repository.open(storage)
-    session = repo.writable_session("main")
-    root = zarr.open_group(session.store, mode="r+")
-    fc = root["forecasts"]
-    st = root["static"]
 
-    max_lead = -1
-    for dom, npz_path in [("d01", d01_sfc_npz), ("d02", d02_sfc_npz)]:
-        if npz_path is None:
-            continue
-        dg = fc[dom]
-        lead_step = int(dg.attrs.get("lead_step_minutes", 60))
-        with np.load(npz_path, allow_pickle=False) as d:
-            ref_arr = dg["T2"]
-            comp = _zstd_compressor(4)
-            for vname, meta in SFC_VARS.items():
-                if vname in d and vname not in dg:
-                    new_a = dg.create_array(
-                        vname,
-                        shape=ref_arr.shape,
-                        shards=ref_arr.shards,
-                        chunks=ref_arr.chunks,
-                        dtype="float32",
-                        fill_value=np.nan,
-                        compressors=comp,
-                    )
-                    new_a.attrs.update({
-                        "units": meta["units"],
-                        "long_name": meta["long_name"],
-                        "bitround_keepbits": meta["keepbits"] if meta["keepbits"] is not None else "lossless",
-                    })
-                if vname in d and vname in dg:
-                    arr = d[vname]
-                    # If d02 npz is 15-min but store is hourly, subsample ::4
-                    if dom == "d02" and lead_step == 60 and "files" in d and len(d["files"]) > 49:
-                        arr = arr[::4]
-                    nt = min(arr.shape[0], dg[vname].shape[1])
-                    dg[vname][idx, :nt, :, :] = _bitround_f32(arr[:nt], meta["keepbits"])
-                    max_lead = max(max_lead, int((nt - 1) * lead_step // 60))
+    def _once() -> str:
+        storage = make_s3_storage(bucket=bucket, prefix=prefix, env_file=env_file)
+        repo = icechunk.Repository.open(storage)
+        session = repo.writable_session("main")
+        root = zarr.open_group(session.store, mode="r+")
+        fc = root["forecasts"]
+        st = root["static"]
 
-    for dom, snpz in [("d01", d01_static_npz), ("d02", d02_static_npz)]:
-        if snpz is None:
-            continue
-        sg = st[dom]
-        with np.load(snpz, allow_pickle=False) as d:
-            for vname in STATIC_VARS:
-                if vname in d and vname in sg:
-                    sg[vname][:, :] = np.asarray(d[vname], dtype=np.float32)
+        max_lead = -1
+        for dom, npz_path in [("d01", d01_sfc_npz), ("d02", d02_sfc_npz)]:
+            if npz_path is None:
+                continue
+            dg = fc[dom]
+            lead_step = int(dg.attrs.get("lead_step_minutes", 60))
+            with np.load(npz_path, allow_pickle=False) as d:
+                ref_arr = dg["T2"]
+                comp = _zstd_compressor(4)
+                for vname, meta in SFC_VARS.items():
+                    if vname in d and vname not in dg:
+                        new_a = dg.create_array(
+                            vname,
+                            shape=ref_arr.shape,
+                            shards=ref_arr.shards,
+                            chunks=ref_arr.chunks,
+                            dtype="float32",
+                            fill_value=np.nan,
+                            compressors=comp,
+                        )
+                        new_a.attrs.update({
+                            "units": meta["units"],
+                            "long_name": meta["long_name"],
+                            "bitround_keepbits": meta["keepbits"] if meta["keepbits"] is not None else "lossless",
+                        })
+                    if vname in d and vname in dg:
+                        arr = d[vname]
+                        # If d02 npz is 15-min but store is hourly, subsample ::4
+                        if dom == "d02" and lead_step == 60 and "files" in d and len(d["files"]) > 49:
+                            arr = arr[::4]
+                        nt = min(arr.shape[0], dg[vname].shape[1])
+                        dg[vname][idx, :nt, :, :] = _bitround_f32(arr[:nt], meta["keepbits"])
+                        max_lead = max(max_lead, int((nt - 1) * lead_step // 60))
 
-    fc["cycle_available"][idx] = True
-    fc["max_lead_hours"][idx] = max_lead
-    fc["forcing_era"][idx] = forcing_era
-    fc["snodas_yyyymmdd"][idx] = snodas_yyyymmdd
-    fc["wall_seconds"][idx] = wall_seconds
-    return session.commit(f"Append cycle {cycle_iso} (max_lead={max_lead}h)")
+        for dom, snpz in [("d01", d01_static_npz), ("d02", d02_static_npz)]:
+            if snpz is None:
+                continue
+            sg = st[dom]
+            if not update_static and _static_populated(sg):
+                continue
+            with np.load(snpz, allow_pickle=False) as d:
+                for vname in STATIC_VARS:
+                    if vname in d and vname in sg:
+                        sg[vname][:, :] = np.asarray(d[vname], dtype=np.float32)
+
+        fc["cycle_available"][idx] = True
+        fc["max_lead_hours"][idx] = max_lead
+        fc["forcing_era"][idx] = forcing_era
+        fc["snodas_yyyymmdd"][idx] = snodas_yyyymmdd
+        fc["wall_seconds"][idx] = wall_seconds
+        return session.commit(f"Append cycle {cycle_iso} (max_lead={max_lead}h)")
+
+    return _retry_icechunk(f"append({cycle_iso})", _once)
 
 
 def stitch_analysis(
@@ -372,56 +415,58 @@ def stitch_analysis(
     if h_start < 0 or n_h <= 0:
         raise ValueError(f"Month {year}-{month:02d} precedes EPOCH_HRRRV4")
 
-    storage = make_s3_storage(bucket=bucket, prefix=prefix, env_file=env_file)
-    repo = icechunk.Repository.open(storage)
-    session = repo.writable_session("main")
-    root = zarr.open_group(session.store, mode="r+")
-    fc = root["forecasts"]
-    an = root["analysis"]
-    avail = np.asarray(fc["cycle_available"][:], dtype=bool)
-    max_leads = np.asarray(fc["max_lead_hours"][:], dtype=np.int16)
-    init_h = np.asarray(fc["init_time"][:], dtype=np.int64) - epoch_h
+    def _once() -> str:
+        storage = make_s3_storage(bucket=bucket, prefix=prefix, env_file=env_file)
+        repo = icechunk.Repository.open(storage)
+        session = repo.writable_session("main")
+        root = zarr.open_group(session.store, mode="r+")
+        fc = root["forecasts"]
+        an = root["analysis"]
+        avail = np.asarray(fc["cycle_available"][:], dtype=bool)
+        max_leads = np.asarray(fc["max_lead_hours"][:], dtype=np.int16)
+        init_h = np.asarray(fc["init_time"][:], dtype=np.int64) - epoch_h
 
-    # Choose best (init_idx, lead_h) per valid hour in [h_start, h_end)
-    picks: list[tuple[int, int] | None] = [None] * n_h
-    cand_idxs = np.where(avail & (init_h >= h_start - 48) & (init_h < h_end))[0]
-    for ci in cand_idxs:
-        ih = int(init_h[ci])
-        ml = int(max_leads[ci])
-        for lh in range(skip_spinup_h, ml + 1):
-            vh = ih + lh
-            if h_start <= vh < h_end:
-                pos = vh - h_start
-                prev = picks[pos]
-                if prev is None or lh < prev[1]:
-                    picks[pos] = (int(ci), lh)
+        # Choose best (init_idx, lead_h) per valid hour in [h_start, h_end)
+        picks: list[tuple[int, int] | None] = [None] * n_h
+        cand_idxs = np.where(avail & (init_h >= h_start - 48) & (init_h < h_end))[0]
+        for ci in cand_idxs:
+            ih = int(init_h[ci])
+            ml = int(max_leads[ci])
+            for lh in range(skip_spinup_h, ml + 1):
+                vh = ih + lh
+                if h_start <= vh < h_end:
+                    pos = vh - h_start
+                    prev = picks[pos]
+                    if prev is None or lh < prev[1]:
+                        picks[pos] = (int(ci), lh)
 
-    used_cycles = sorted({p[0] for p in picks if p is not None})
-    if not used_cycles:
-        return "no-available-cycles"
+        used_cycles = sorted({p[0] for p in picks if p is not None})
+        if not used_cycles:
+            return "no-available-cycles"
 
-    an_vars = ("T2", "Q2", "U10", "V10", "WSPD10MAX", "PSFC", "RAINNC", "SNOWFALLAC", "SNOW", "SNOWH", "TSK")
-    for dom in ("d01", "d02"):
-        dg, ag = fc[dom], an[dom]
-        ny, nx = int(ag.attrs["ny"]), int(ag.attrs["nx"])
-        lstep = max(1, int(dg.attrs.get("lead_step_minutes", 60)) // 60)
-        for vname in an_vars:
-            if vname not in dg or vname not in ag:
-                continue
-            cube = np.full((n_h, ny, nx), np.nan, dtype=np.float32)
-            by_cyc: dict[int, list[tuple[int, int]]] = {}
-            for pos, p in enumerate(picks):
-                if p is not None:
-                    by_cyc.setdefault(p[0], []).append((pos, p[1]))
-            for ci, pairs in by_cyc.items():
-                slab = np.asarray(dg[vname][ci, :, :, :], dtype=np.float32)
-                for pos, lh in pairs:
-                    li = lh if int(dg.attrs.get("lead_step_minutes", 60)) == 60 else lh * 4
-                    if li < slab.shape[0]:
-                        cube[pos] = slab[li]
-            ag[vname][h_start:h_end, :, :] = cube
-    filled = sum(1 for p in picks if p is not None)
-    return session.commit(f"Stitch analysis {year}-{month:02d} ({filled}/{n_h} hrs from {len(used_cycles)} cycles)")
+        an_vars = ("T2", "Q2", "U10", "V10", "WSPD10MAX", "PSFC", "RAINNC", "SNOWFALLAC", "SNOW", "SNOWH", "TSK")
+        for dom in ("d01", "d02"):
+            dg, ag = fc[dom], an[dom]
+            ny, nx = int(ag.attrs["ny"]), int(ag.attrs["nx"])
+            for vname in an_vars:
+                if vname not in dg or vname not in ag:
+                    continue
+                cube = np.full((n_h, ny, nx), np.nan, dtype=np.float32)
+                by_cyc: dict[int, list[tuple[int, int]]] = {}
+                for pos, p in enumerate(picks):
+                    if p is not None:
+                        by_cyc.setdefault(p[0], []).append((pos, p[1]))
+                for ci, pairs in by_cyc.items():
+                    slab = np.asarray(dg[vname][ci, :, :, :], dtype=np.float32)
+                    for pos, lh in pairs:
+                        li = lh if int(dg.attrs.get("lead_step_minutes", 60)) == 60 else lh * 4
+                        if li < slab.shape[0]:
+                            cube[pos] = slab[li]
+                ag[vname][h_start:h_end, :, :] = cube
+        filled = sum(1 for p in picks if p is not None)
+        return session.commit(f"Stitch analysis {year}-{month:02d} ({filled}/{n_h} hrs from {len(used_cycles)} cycles)")
+
+    return _retry_icechunk(f"stitch({year}-{month:02d})", _once)
 
 
 def self_test_probe(bucket: str = DEFAULT_BUCKET, prefix: str = "aeromancy/forecasts/santa-fe-woof/.probe_icechunk"):
@@ -487,6 +532,8 @@ def main():
     p_app.add_argument("--prefix", default=DEFAULT_PREFIX)
     p_app.add_argument("--snodas", type=int, default=0)
     p_app.add_argument("--wall-s", type=float, default=float("nan"))
+    p_app.add_argument("--update-static", action="store_true",
+                       help="Force re-writing static/{d01,d02} arrays even when already populated")
     p_st = sub.add_parser("stitch")
     p_st.add_argument("--year", type=int, required=True)
     p_st.add_argument("--month", type=int, required=True)
@@ -504,7 +551,8 @@ def main():
     elif args.cmd == "append":
         print("Committed:", append_cycle_npz(
             args.cycle, args.d01_sfc, args.d02_sfc, args.d01_static, args.d02_static,
-            bucket=args.bucket, prefix=args.prefix, snodas_yyyymmdd=args.snodas, wall_seconds=args.wall_s,
+            bucket=args.bucket, prefix=args.prefix, snodas_yyyymmdd=args.snodas,
+            wall_seconds=args.wall_s, update_static=args.update_static,
         ))
 
 
