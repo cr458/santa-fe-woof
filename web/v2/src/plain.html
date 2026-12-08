@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Santa Fe 333 m forecast</title>
+<meta name="description" content="Hour-by-hour forecast for Santa Fe and the mountains around it, from a weather model run at 1 km, and at 333 m around the city: temperature, wind, snow and more for the next two days.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Santa Fe 333 m forecast">
+<meta property="og:title" content="Santa Fe 333 m forecast">
+<meta property="og:description" content="Hour-by-hour forecast for Santa Fe and the mountains around it, from a weather model run at 1 km, and at 333 m around the city: temperature, wind, snow and more for the next two days.">
+<meta name="twitter:card" content="summary">
 <link rel="icon" href="data:image/svg+xml,<svg viewBox='0 0 128 128' xmlns='http://www.w3.org/2000/svg'><path fill='%232C6A1E' d='M113.69,45.18l-11.26,4.32L80.09,98.67l-36.13,24.59c0,0,24.87,2.06,44.2-11.07  s29.09-30.22,32.29-44.11c3.19-13.89,1.69-18.02,1.69-18.02L113.69,45.18z'/><path fill='%2346A03A' d='M82.53,36.17c0,0-7.13,0.94-10.89,13.51s-1.69,22.52-10.14,33.41S45.36,98.11,31.85,95.48  c-18.46-3.59-17.27-17.1-22.9-17.83C4.63,77.09,2,90.98,8.57,102.05s19.33,19.71,33.22,21.02c13.89,1.31,38.1-6.57,51.62-27.41  S108.62,60,109,50.62S96.42,36.35,96.42,36.35L82.53,36.17z'/><path fill='%23B9E58E' d='M86.1,49.92c-3.1-2.39-7.04,1.27-8.59,7.04c-1.55,5.77-1.69,10.7-2.53,13.51s-3.1,6.76-0.14,8.45  c2.96,1.69,5.91-3.8,7.04-8.02c1.13-4.22,2.11-10,3.66-12.81S88.54,51.8,86.1,49.92z'/><path fill='%23B9E58E' d='M72.77,82.53c-3.19-1.13-3.85,1.6-4.41,2.44s-1.6,2.91,0.19,4.04c1.99,1.26,3.57-0.19,4.5-1.6  C73.99,86,74.59,83.17,72.77,82.53z'/><path fill='%2398B71E' d='M85.06,38.61c2.35,2.25-0.94,4.5,0.75,5.82c1.99,1.55,7.6-1.6,12.2-0.09s4.41,6.95,7.79,7.32  c3.38,0.38,3.28-2.82,7.88-2.16c4.6,0.66,6.76,6.66,9.01,6.01s1.03-8.07-4.41-13.23c-4.34-4.11-7.23-4.97-7.51-6.95  c-0.28-1.97,1.78-11.07,2.44-15.58c0.66-4.5,0.47-10.7-5.16-13.51c-5.63-2.82-10.42-0.19-11.36,1.41c-1.14,1.93-0.73,4.64,4.04,2.82  c4.41-1.69,7.41,2.35,6.85,6.29s-3.57,9.57-5.35,11.83s-2.72,3.57-4.04,3.85c-1.31,0.28-5.63-0.47-9.67-0.28  c-4.81,0.22-9.85,2.63-9.2,4.6S83.23,36.85,85.06,38.61z'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -397,6 +403,7 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
 }
 /* small phones: a little smaller (and no arrow under 340 px), so the link under the name and °F/°C share the row */
 @media (max-width:340px){ .byline .ar{display:none} }
+@media (max-width:411px){ .ro .acts .lg{display:none} }
 @media (max-width:360px){ .ro .acts{column-gap:14px} .byline{font-size:11px} .utabs button{min-width:36px;padding:0 8px} header{gap:0 8px} .status{gap:2px 6px;font-size:11px} .status .st-r{min-width:32px} }
 /* desktop (8 Dec): the weather on the left, the map on the right, and the header on the same two columns: the name
    over the weather, the search over the map. The panel is the phone's card (place, reading, hour graph, details), and
@@ -548,7 +555,10 @@ boot().then(D => {
   // the comparison with HRRR is hidden for now (7 Dec): its section, the map's difference layers and the score note;
   // set this to true (and un-hide #hrrr-s) to bring it back
   const SHOW_HRRR = false;
-  const ORDER = SF.FIELD_ORDER.flatMap(k => (k === 't2' ? ['t2', 'freeze'] : [k])).filter(HAS).filter(k => SHOW_HRRR || (k !== 'dt2' && k !== 'dsnow'));
+  // rain or snow anywhere in the run? Without any, the snow level means nothing (the model then reports the ground), so
+  // its map and its row on the card are left out. A run that does not say counts as wet.
+  const WET = [D.m.fields.precip, D.live && D.live.d02 && D.live.d02.fields && D.live.d02.fields.precip].some(f => f && !(f.max < 0.01));
+  const ORDER = SF.FIELD_ORDER.flatMap(k => (k === 't2' ? ['t2', 'freeze'] : [k])).filter(HAS).filter(k => SHOW_HRRR || (k !== 'dt2' && k !== 'dsnow')).filter(k => k !== 'snowlvl' || WET);
   // open on the hour nearest now, inside the run
   D.m.default_frame = Math.max(0, Math.min(D.m.frame_hours.length - 1, Math.round((Date.now() - Date.parse(D.m.init)) / 3600e3 / ((D.m.frame_hours[1] - D.m.frame_hours[0]) || 1))));
   const NA = k => `<span class="na">not in this run</span>`;
@@ -557,6 +567,14 @@ boot().then(D => {
   // ---------------------------------------------------------------- the model's own pixels: each square is one model cell,
   // 1 km everywhere and 333 m inside the nest (dashed box), drawn from the nest's own sprites through the live client
   const NEST = {};
+  // snow level within this much of the model ground counts as at the ground: whatever falls there is snow (the model
+  // reports the ground when its whole column is below 0 °C wet-bulb; both fields are stored in 40-50 ft steps)
+  const SNOW_GROUND_FT = 150;
+  let nestElev = null;
+  const nestElevFor = () => {
+    if (nestElev === null) { nestElev = 'loading'; D.live.loadField('elev', 'd02').then(sp => { nestElev = sp || false; if (sp && A) A.M.draw(); }).catch(() => { nestElev = false; }); }
+    return nestElev && nestElev !== 'loading' ? nestElev : null;
+  };
   function nestField(f) {
     const k = f === 'freeze' ? 't2' : f, m2 = D.live.d02;
     if (!m2 || !m2.fields || !m2.fields[k] || k === 'wdir') return null;
@@ -570,10 +588,11 @@ boot().then(D => {
     const sp = nestField(M.field), g2 = D.live.d02.grid;
     if (!sp || !g2) return;
     const { nx, ny } = g2, n = nx * ny, o = M.frame * n, c = document.createElement('canvas'); c.width = nx; c.height = ny;
-    const cc = c.getContext('2d'), img = cc.createImageData(nx, ny), d = img.data;
+    const cc = c.getContext('2d'), img = cc.createImageData(nx, ny), d = img.data, el = M.field === 'snowlvl' ? nestElevFor() : null;
     for (let i = 0; i < n; i++) {
       const b = sp.bytes[o + i];
       if (b === sp.missing) continue;
+      if (el && el.bytes[i] !== el.missing && sp.offset + sp.scale * b <= el.offset + el.scale * el.bytes[i] + SNOW_GROUND_FT) continue;
       const rgb = SF.colorOf(D, M.field, sp.offset + sp.scale * b);
       if (!rgb) continue;
       d[i * 4] = rgb[0]; d[i * 4 + 1] = rgb[1]; d[i * 4 + 2] = rgb[2]; d[i * 4 + 3] = 255;
@@ -633,6 +652,7 @@ boot().then(D => {
   }
   const style = {
     paper: '#ffffff', terrainBlend: 'multiply', order: ['fill', 'terrain'],
+    skip: (f, i, v) => f === 'snowlvl' && D.elev && v <= D.elev[i] + SNOW_GROUND_FT,
     fill: { alpha: 1, raw: true, stepped: ['freeze'] },
     after: (ctx, M) => drawRef(ctx, M), afterFill: (ctx, M) => drawNest(ctx, M),
     drawTerrain(ctx, M) {
@@ -1189,7 +1209,7 @@ boot().then(D => {
     const u = D.m.fields[f].units;
     const em = SF.emphasis(f);
     const src = f === 'dt2' || f === 'dsnow' ? 'blue: lower than HRRR' : '';
-    const note = f === 'snow' ? 'Under 0.1 in: no fill.' : f === 'precip' ? 'Under 0.01 in: no fill.' : f === 'gust' && !D.m.sample ? 'The strongest 10 m wind in the past hour; none at the start of the run.' : f === 'dt2' && !D.m.sample ? 'HRRR moved to this model’s ground (3.6 °F per 1,000 ft) before subtracting.' : '';
+    const note = f === 'snow' ? 'Under 0.1 in: no fill.' : f === 'snowlvl' ? 'No fill: the snow level is at the ground, so anything falling there is snow.' : f === 'precip' ? 'Under 0.01 in: no fill.' : f === 'gust' && !D.m.sample ? 'The strongest 10 m wind in the past hour; none at the start of the run.' : f === 'dt2' && !D.m.sample ? 'HRRR moved to this model’s ground (3.6 °F per 1,000 ft) before subtracting.' : '';
     const nm = (D.m.fields[f] && D.m.fields[f].label) || NAME(f);
     const name = { dt2: 'Temperature, this model minus HRRR', dsnow: 'New snow, this model minus HRRR' }[f] || nm;
     const terr = '';   // the grids and shading are explained in About
@@ -1227,15 +1247,44 @@ boot().then(D => {
     const rows = [
       ['temperature', fmt.temp(ro.t2)], ['wind', `${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}`], ['wind chill', fmt.temp(ro.wchill)],
       [`snow expected by ${SF.esc(byEnd)}`, fmt.inch(ahead)], ['new snow so far', ro.snow >= 0.05 ? fmt.inch(ro.snow) : null], ['snow on the ground', sd === null || !Number.isFinite(sd) ? null : fmt.inch(sd)],
-      ['snow level', HAS('snowlvl') && Number.isFinite(ro.snowlvl) ? fmt.ft(Math.round(ro.snowlvl / 50) * 50) : null], ['humidity', fmt.pct(ro.rh)],
+      ['snow level', HAS('snowlvl') && WET && Number.isFinite(ro.snowlvl) ? (Number.isFinite(ro.model) && ro.snowlvl <= ro.model + SNOW_GROUND_FT ? 'below this spot' : fmt.ft(Math.round(ro.snowlvl / 50) * 50)) : null], ['humidity', fmt.pct(ro.rh)],
     ].filter(r => r[1] !== null);
     const gp = s.point && D.byId[s.point], grid = gp && gp.grid ? (String(gp.grid).startsWith('d02') ? '333 m grid' : '1 km grid') : '1 km grid';
     $('ro').innerHTML = `<h2>${SF.esc(name)}</h2><div class="sub">${s.near ? SF.esc(s.near) + '<br>' : ''}${Number.isFinite(ro.real) ? fmt.ft(ro.real) + ' · ' : ''}${SF.esc(SF.tShort(D, ro.h))} ${SF.esc(D.m.tz.name)} · ${grid}</div>
       <div class="hero"><span class="big">${opt(ro.t2) ? SF.neg(Math.round(SF.tconv(ro.t2))) : '–'}<small>${SF.tu()}</small></span><span class="hw">${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}<br><span>feels like</span> ${fmt.temp(ro.wchill)}${cond}${snowLine}</span></div>
       <div class="hours" id="hours"></div>
       <dl>${rows.map(([k, v]) => { const hx = k === 'temperature' || k === 'wind' || k === 'wind chill' ? ' class="hx"' : ''; return `<dt${hx}>${k}</dt><dd${hx}>${v}</dd>`; }).join('')}</dl>
-      <div class="acts"><button class="lk" type="button" id="save">${saved ? 'remove from your places' : 'save to your places'}</button><a href="${SF.nwsLink(s.lat, s.lon)}">weather.gov</a></div>`;
+      <div class="acts"><button class="lk" type="button" id="save" aria-label="${saved ? 'remove from your places' : 'save to your places'}">${saved ? 'remove<span class="lg"> from your places</span>' : 'save<span class="lg"> to your places</span>'}</button><button class="lk" type="button" id="share">share</button><a href="${SF.nwsLink(s.lat, s.lon)}">weather.gov</a></div>`;
     $('save').onclick = () => a.toggleSave();
+    const say = [opt(ro.t2) ? fmt.temp(ro.t2) : null, word(W) ? word(W).toLowerCase() : null, opt(ro.wspd) ? `wind ${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}` : null].filter(Boolean).join(', ');
+    $('share').onclick = () => shareSpot(s, `${s.name === MINE ? 'Here' : name}, ${ro.frame === D.m.default_frame ? 'now' : SF.tShort(D, ro.h)}: ${say}`);
+  }
+  // ---------------------------------------------------------------- share: a link to the spot shown, with its hour and map
+  // when they are not the defaults. ?p=<place> or ?at=<lat>,<lon>&n=<name>, then &t=<hour, UTC>&f=<map>; your own location
+  // goes to about 100 m and without its name. The phone's share sheet where there is one, else the link is copied.
+  const MINE = 'Your location';
+  const cleanName = n => (n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60) || null;
+  function shareLink(s) {
+    const q = new URLSearchParams();
+    if (s.slug) q.set('p', s.slug);
+    else {
+      const own = s.name === MINE, dp = own ? 3 : 4;
+      q.set('at', `${s.lat.toFixed(dp)},${s.lon.toFixed(dp)}`);
+      if (s.name && !own && !/^(Near |[\d.]+ mi )/.test(s.name)) q.set('n', cleanName(s.name));   // the page makes these labels itself
+    }
+    if (A.st.frame !== D.m.default_frame) q.set('t', new Date(INIT + hrs[A.st.frame] * 3600e3).toISOString().slice(0, 13) + 'Z');
+    if (A.st.field !== 't2') q.set('f', A.st.field);
+    return location.origin + location.pathname.replace(/(index|plain)\.html$/, '') + '?' + q.toString().replace(/%2C/g, ',');
+  }
+  async function shareSpot(s, text) {
+    const url = shareLink(s), title = `${s.name && s.name !== MINE ? s.name + ' · ' : ''}Santa Fe 333 m forecast`, b = $('share');
+    if (navigator.share) {
+      try { await navigator.share({ title, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    let ok = false;
+    try { await navigator.clipboard.writeText(url); ok = true; } catch (e) { /* no clipboard here */ }
+    if (!ok) { window.prompt('Copy this link', url); return; }
+    if (b) { b.textContent = 'link copied'; setTimeout(() => { if (b.isConnected) b.textContent = 'share'; }, 2000); }
   }
   // places table
   const PL = ['plaza', 'espanola', 'losalamos', 'pecos', 'vallegrande', 'skibase', 'snotel922', 'tesuque', 'deception', 'lake', 'baldy', 'truchas'];
@@ -1275,7 +1324,7 @@ boot().then(D => {
     const yours = st.saved.length
       ? st.saved.map((sv, i) => `<tr class="${here(sv) ? 'sel' : ''}"><td><button class="lk" type="button" data-y="${i}">${SF.esc(nameOf(sv))}</button></td>` +
         (YEDIT ? `<td colspan="${ncol - 1}" class="yrm"><button class="lk" type="button" data-rm="${i}" aria-label="Remove ${SF.esc(nameOf(sv))} from your places">remove</button></td>` : cells(yoursPoint(sv))) + '</tr>').join('')
-      : `<tr><td colspan="${ncol}" class="yhint">Tap “save to your places” on any spot to keep it here, on this device.</td></tr>`;
+      : `<tr><td colspan="${ncol}" class="yhint">Tap “save” on any spot to keep it here, on this device.</td></tr>`;
     const edit = st.saved.length ? `<button class="lk yed" type="button" id="yedit">${YEDIT ? 'done' : 'edit'}</button>` : '';
     const body = PL.filter(id => D.byId[id]).map(id => {
       const p = D.byId[id], on = st.sel && st.sel.point === id;
@@ -1395,7 +1444,15 @@ boot().then(D => {
   }
   // roads after the first paint (static site data, ~80 KB)
   fetch('data/roads.json').then(r => (r.ok ? r.json() : null)).then(j => { if (j && j.roads) { ROADS = j.roads; A.M.draw(); A.M.placeLabels(); } }).catch(() => {});
-  if (!location.hash) { const last = savedLocations.getLast() || A.st.saved[0]; if (last && Number.isFinite(last.lat)) openSaved(last); }
+  // a shared link (see shareLink): its spot, hour and map; then the address goes back to the page's own (#place)
+  const SQ = new URLSearchParams(location.search), sAt = (SQ.get('at') || '').split(',').map(Number), sP = SQ.get('p') && SF.bySlug(D, SQ.get('p'));
+  if (sP || (sAt.length === 2 && sAt.every(Number.isFinite))) {
+    if (sP) A.select(sP); else spot(sAt[0], sAt[1], cleanName(SQ.get('n')));
+    const f = SQ.get('f'), t = Date.parse((SQ.get('t') || '').replace(/Z$/, ':00Z')), i = hrs.findIndex(h => INIT + h * 3600e3 === t);
+    if (f && F1.includes(f)) A.setField(f);
+    if (i >= nowFrame()) A.setFrame(i);
+    try { history.replaceState(null, '', location.pathname + (A.st.sel && A.st.sel.slug ? '#' + A.st.sel.slug : '')); } catch (e) { /* sandbox */ }
+  } else if (!location.hash) { const last = savedLocations.getLast() || A.st.saved[0]; if (last && Number.isFinite(last.lat)) openSaved(last); }
   // the cloud cover first and at once (the weather icons need it), then redraw: the page may already be showing a spot
   // without it; then the other map fields once the terrain is in, then the nest's basics for spot forecasts
   if (HAS('sky')) D.need('sky').then(() => { lastSel = null; A.render(); });

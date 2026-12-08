@@ -363,7 +363,8 @@ const SF = (() => {
   }
 
   // ------------------------------------------------------------------ map
-  // style: { paper, terrainBlend, drawTerrain(ctx, M), afterFill(ctx, M) (over the fill), after(ctx, M) (on top), labels(M) }
+  // style: { paper, terrainBlend, drawTerrain(ctx, M), afterFill(ctx, M) (over the fill), after(ctx, M) (on top), labels(M),
+  //         skip(field, cellIndex, value) (true: leave that cell unfilled) }
   // the map: pinch, +/- or double tap to zoom, drag to move once zoomed in; a tap still picks a spot. The fill is drawn
   // from an image of the model's own cells (one pixel per 1 km cell; the style draws the 333 m nest on top), scaled
   // with smoothing off, so every zoom level stays sharp and a frame costs a few milliseconds. In the page, one finger
@@ -443,8 +444,9 @@ const SF = (() => {
       const a = this.D.fields[this.field] && this.D.fields[this.field][this.frame];
       if (!a) return null;
       const { nx, ny } = this.D.g, c = document.createElement('canvas'); c.width = nx; c.height = ny;
-      const cc = c.getContext('2d'), img = cc.createImageData(nx, ny), d = img.data, rgbOf = new Map();
+      const cc = c.getContext('2d'), img = cc.createImageData(nx, ny), d = img.data, rgbOf = new Map(), skip = this.S.skip;
       for (let i = 0; i < nx * ny; i++) {
+        if (skip && skip(this.field, i, a[i])) continue;   // the style may leave a cell unfilled (e.g. snow level at the ground)
         const ci = classOf(this.D, this.field, a[i]);
         if (ci < 0) continue;
         let rgb = rgbOf.get(ci); if (!rgb) { rgb = CLASS_CACHE.get(this.field)[ci].rgb; rgbOf.set(ci, rgb); }
@@ -896,7 +898,7 @@ const SF = (() => {
     render();
     // background loading (load(..., {lazy: true}) or fromLive): the shown field, the terrain, then the rest
     if (D.need && !D.fields[st.field]) D.need(st.field).then(() => { M.set(st.field, st.frame); render(); });
-    if (D.demReady) D.demReady.then(() => { M.terrain = null; M.draw(); render(); });
+    if (D.demReady) D.demReady.then(() => { M.terrain = null; if (M.cells) M.cells.clear(); M.draw(); render(); });
     if (D.ready) D.ready.then(() => render());
     return { st, M, select, setField, setFrame, render };
   }
