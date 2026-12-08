@@ -24,6 +24,8 @@ a,.lk{color:var(--link);text-decoration:underline;text-decoration-thickness:1px;
 button.lk{font:inherit;background:none;border:0;padding:0;cursor:pointer}
 .lk:hover,a:hover{text-decoration-thickness:2px}
 :focus-visible{outline:2px solid var(--link);outline-offset:2px}
+.fsel:focus,.fsel:focus-visible{outline:none}
+.fsel:focus-visible{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
 .wrap{box-sizing:content-box;max-width:1120px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 h1{font-size:26px;line-height:1.3;font-weight:400;letter-spacing:-.01em;margin:40px 0 0}
 h1 b{font-weight:600}
@@ -104,7 +106,7 @@ aside{font-size:13px}
 .ro dd{text-align:right;white-space:nowrap;padding-left:16px}
 .ro .ground{margin-top:16px;color:var(--mid);font-size:12px}
 .ro .vs{margin-top:12px;color:var(--mid);font-size:12px}
-.ro .acts{display:flex;gap:16px;flex-wrap:wrap;margin-top:16px}
+.ro .acts{display:flex;gap:4px 16px;flex-wrap:wrap;margin-top:16px}
 .trails{margin-top:24px;font-size:12px;line-height:1.9;color:var(--mid)}
 .trails>span{display:block;color:var(--ink);font-weight:500}
 .trails small{color:var(--soft);font-size:inherit}
@@ -116,7 +118,7 @@ aside{font-size:13px}
 .relief+.relief{margin-top:8px}
 .cmpw{max-width:760px}
 #ro{scroll-margin-top:12px}
-.status .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2e8b3a;margin-right:8px;vertical-align:1px}
+.status .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2e8b3a;margin-right:7px;vertical-align:0}
 .status.aging .dot{background:#d08a00}
 .status.stale .dot{background:#c0392b}
 .status.new .dot{background:#1f5fbf}
@@ -173,6 +175,14 @@ td{padding:9px 0 9px 16px;border-bottom:1px solid var(--rule);text-align:right;w
 th:first-child,td:first-child{text-align:left;padding-left:0;white-space:normal}
 td .lk{font-weight:500}
 tr.sel td{background:#f6f6f6}
+tr.grp th{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mid);text-align:left;padding-top:18px}
+tbody:first-of-type tr.grp th{padding-top:8px}
+td.yhint{color:var(--mid);font-size:13px;white-space:normal}
+@media (max-width:900px){ #places th .hb{display:block} #places thead th{vertical-align:bottom} }
+.yed{float:right;font:400 13px/1.4 "IBM Plex Mono",monospace;letter-spacing:0;text-transform:none}
+td.yrm{text-align:right}
+td.yrm .lk{color:#b03a2e}
+@media (max-width:900px){ .yed{padding:8px 0;margin:-8px 0} td.yrm .lk{display:inline-block;text-align:right} }
 .col{max-width:760px}
 .chart{max-width:760px}
 .chart svg{display:block;overflow:visible}
@@ -271,7 +281,7 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
 .g-p{fill:#2a6fb0}
 .g-pl{font:11px "IBM Plex Mono",monospace;fill:#2a6fb0}
 .g-base{stroke:var(--rule2);stroke-width:1}
-.g-r{font:11px "IBM Plex Mono",monospace;fill:var(--soft)}
+.g-r{font:11px "IBM Plex Mono",monospace;fill:var(--soft)} .g-rbg{fill:var(--bg)}
 .g-wa{fill:#e9e9e9;stroke:none}
 .g-wl{fill:none;stroke:var(--mid);stroke-width:1.2;stroke-linejoin:round}
 .g-gl{fill:none;stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3}
@@ -292,11 +302,13 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
   .meta .m-model{display:none}
   .meta .m-model+span::before{content:none}
   .top{display:flex;flex-direction:column;align-items:stretch;gap:28px}
-  aside{order:-1;font-size:15px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:end}
+  aside{order:-1;font-size:15px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:0;align-items:end}
   aside>*{grid-column:1/-1}
   aside>.find{grid-column:1}
   aside>.fline{grid-column:2;margin:0}
-  #loc{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid var(--ink);color:var(--ink);text-decoration:none}
+  /* the location button sits at the end of the search line, on the same underline, with no box */
+  #loc{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-bottom:1px solid var(--ink);color:var(--ink);text-decoration:none}
+  aside:has(#q:focus) #loc{border-bottom-width:2px}
   #loc .lt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   #loc .ico{display:block;width:22px;height:22px}
   .find input{padding:10px 0;min-height:44px}
@@ -311,17 +323,16 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
   .ro dl{margin-top:10px}
   .ro dt,.ro dd{padding:8px 0;font-size:15px}
   .ro .ground,.ro .vs{font-size:13px}
-  .ro .acts{gap:22px;margin-top:8px}
+  .ro .acts{gap:0 22px;margin-top:8px}
   .ro .acts a,.ro .acts .lk{display:inline-block;padding:11px 0}
   .trails{font-size:14px;line-height:1.5}
   .trails .lk{display:inline-block;padding:10px 0}
   #map{width:auto}
   .mapscroll{overflow:hidden}
   .swipe{display:none}
-  .pick{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;padding:6px 0 0;color:var(--mid)}
-  .pick b{color:var(--ink);font-weight:600}
-  .pick .lk{display:inline-block;padding:10px 0;white-space:nowrap;flex:none}
-  .pick>span{min-width:0}
+  .pick{display:flex;align-items:baseline;gap:12px;font-size:14px;padding:12px 0 0;color:var(--mid);white-space:nowrap}
+  .pick .pk-n{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:600}
+  .pick .pk-v{flex:none;font-variant-numeric:tabular-nums}
   .ctl{padding-top:6px}
   .fsel,.mlab{font-size:16px}
   .fsel{min-height:44px;max-width:62%}
@@ -329,12 +340,12 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
   .csel{min-height:44px;font-size:14px;min-width:11em}
   .fzl{grid-template-columns:minmax(0,1fr);font-size:13px}
   .time{margin-top:0;align-items:center;gap:14px}
-  .time .now{top:16px;font-size:15px}
+  .time .now{top:16px;font-size:15px;font-variant-numeric:tabular-nums}
   .scrub{height:44px}
   .scrub::-webkit-slider-thumb{width:24px;height:24px;margin-top:-12px;border-width:3px}
   .scrub::-moz-range-thumb{width:20px;height:20px}
   .days{font-size:12px;margin-top:-8px;height:16px}
-  .time #play{min-width:64px;min-height:44px;line-height:1;border:1px solid var(--ink);color:var(--ink);text-decoration:none}
+  .time #play{min-height:44px;min-width:72px;line-height:1;padding:0;text-align:right;font-size:15px;text-decoration:none}
   .key{font-size:12px;margin-top:18px}
   section{margin-top:52px}
   section h3{font-size:15px}
@@ -344,7 +355,6 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
   td{padding:12px 0 12px 10px}
   td .lk{text-align:left;display:block;padding:12px 0;margin:-12px 0}
   .ro .acts a,.ro .acts .lk{min-width:44px;text-align:center}
-  .pick .lk{min-height:44px}
   .chart .ch-tick,.chart .ch-dayl,.chart .ch-tot,.chart .ch-dl{font-size:12px}
   footer{font-size:13px;margin-top:64px}
 }
@@ -354,53 +364,46 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
 .status.run .dot{animation:st-pulse 2s ease-in-out infinite}
 @keyframes st-pulse{50%{opacity:.3}}
 @media (prefers-reduced-motion:reduce){ .status.run .dot{animation:none} }
-/* header (tidied 8 Dec): name and link on the left, sections and °F/°C on the right, one hairline under it; on
-   phones the sections take their own row. Type: 17 px name, 14 px sections, 12-13 px small print. */
-header{display:flex;align-items:center;gap:10px 28px;padding:28px 0 14px;border-bottom:1px solid var(--rule)}
+/* header (tidied 8 Dec; section links removed the same day): name and link on the left, °F/°C on the right, one
+   hairline under it. Type: 17 px name, 12-13 px small print. */
+header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-bottom:1px solid var(--rule)}
 .brand{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0;margin-right:auto}
 .mark{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:17px;line-height:1.3;color:var(--ink);text-decoration:none;white-space:nowrap}
 .mark svg{width:24px;height:24px;flex:none}
 .byline{font-size:12px;line-height:1.4;color:var(--link);text-decoration:none;margin-left:32px;white-space:nowrap}
 .byline:hover,.byline:focus-visible{text-decoration:underline}
-nav{display:flex;align-items:center;gap:24px;font-size:14px}
-nav a{color:var(--ink);text-decoration:none;padding:6px 0}
-nav a:hover,nav a:focus-visible{color:var(--link);text-decoration:underline}
 .utabs{display:inline-flex;border:1px solid var(--ink);flex:none}
 .utabs button{font:inherit;font-size:13px;line-height:1;background:none;border:0;padding:0 10px;min-height:30px;min-width:38px;color:var(--ink);cursor:pointer}
-/* the status line: no box; a dot for freshness, then the forecast's age and when the next is due */
-.status{display:flex;align-items:center;gap:2px 14px;font-size:13px;margin:12px 0 0}
-.status .st-r{font:inherit;font-size:13px;background:none;border:0;color:var(--link);cursor:pointer;min-height:32px;padding:0;white-space:nowrap;flex:none}
+/* the status line (moved to the very top, 8 Dec): one quiet line above the name; a dot for freshness, then the
+   forecast's age and when the next is due */
+.status{display:flex;align-items:center;gap:2px 14px;font-size:12px;line-height:1.4;color:var(--mid);margin:0;padding:10px 0 0}
+.status .st-r{font:inherit;font-size:12px;background:none;border:0;color:var(--link);cursor:pointer;min-height:32px;padding:0;white-space:nowrap;flex:none}
 .status.new .st-m b{color:var(--link)}
 @media (max-width:900px){
-  header{flex-wrap:wrap;padding:18px 0 0;gap:0 12px;border-bottom:1px solid var(--rule)}
-  nav{order:3;flex-basis:100%;gap:26px;font-size:15px;margin-top:8px}
-  nav a{padding:10px 0}
+  header{padding:8px 0 12px;gap:0 12px}
   .utabs button{min-height:36px;min-width:44px;font-size:14px}
-  .status{margin:14px 0 4px;font-size:13px;flex-wrap:nowrap}
+  .status{padding:6px 0 0;flex-wrap:nowrap}
   .status .st-s,.status .st-tz,.status .st-rl{display:none}
-  .status .st-n{display:block;padding-left:17px;color:var(--mid);font-size:12px}
-  .status .st-sep{display:none}
-  .status .st-r{font-size:20px;min-width:44px;min-height:44px;text-align:right}
-  .status.new .st-r{font-size:13px}
+  .status .st-r{font-size:16px;min-width:36px;min-height:36px;text-align:right}
+  .status.new .st-r{font-size:12px}
 }
 /* small phones: a little smaller (and no arrow under 340 px), so the link under the name and °F/°C share the row */
 @media (max-width:340px){ .byline .ar{display:none} }
-@media (max-width:360px){ .byline{font-size:11px} .utabs button{min-width:36px;padding:0 8px} header{gap:0 8px} .status{gap:2px 6px} .status .st-r{min-width:40px} }
+@media (max-width:360px){ .ro .acts{column-gap:14px} .byline{font-size:11px} .utabs button{min-width:36px;padding:0 8px} header{gap:0 8px} .status{gap:2px 6px;font-size:11px} .status .st-r{min-width:32px} }
 </style>
 </head>
 <body>
 <div class="wrap">
+  <div class="status" id="status" role="status" aria-live="polite"></div>
   <header>
     <div class="brand">
       <a class="mark" href="#" aria-label="Santa Fe 333 m, home"><svg viewBox="0 0 128 128" aria-hidden="true"><path fill="#2C6A1E" d="M113.69,45.18l-11.26,4.32L80.09,98.67l-36.13,24.59c0,0,24.87,2.06,44.2-11.07  s29.09-30.22,32.29-44.11c3.19-13.89,1.69-18.02,1.69-18.02L113.69,45.18z"/><path fill="#46A03A" d="M82.53,36.17c0,0-7.13,0.94-10.89,13.51s-1.69,22.52-10.14,33.41S45.36,98.11,31.85,95.48  c-18.46-3.59-17.27-17.1-22.9-17.83C4.63,77.09,2,90.98,8.57,102.05s19.33,19.71,33.22,21.02c13.89,1.31,38.1-6.57,51.62-27.41  S108.62,60,109,50.62S96.42,36.35,96.42,36.35L82.53,36.17z"/><path fill="#B9E58E" d="M86.1,49.92c-3.1-2.39-7.04,1.27-8.59,7.04c-1.55,5.77-1.69,10.7-2.53,13.51s-3.1,6.76-0.14,8.45  c2.96,1.69,5.91-3.8,7.04-8.02c1.13-4.22,2.11-10,3.66-12.81S88.54,51.8,86.1,49.92z"/><path fill="#B9E58E" d="M72.77,82.53c-3.19-1.13-3.85,1.6-4.41,2.44s-1.6,2.91,0.19,4.04c1.99,1.26,3.57-0.19,4.5-1.6  C73.99,86,74.59,83.17,72.77,82.53z"/><path fill="#98B71E" d="M85.06,38.61c2.35,2.25-0.94,4.5,0.75,5.82c1.99,1.55,7.6-1.6,12.2-0.09s4.41,6.95,7.79,7.32  c3.38,0.38,3.28-2.82,7.88-2.16c4.6,0.66,6.76,6.66,9.01,6.01s1.03-8.07-4.41-13.23c-4.34-4.11-7.23-4.97-7.51-6.95  c-0.28-1.97,1.78-11.07,2.44-15.58c0.66-4.5,0.47-10.7-5.16-13.51c-5.63-2.82-10.42-0.19-11.36,1.41c-1.14,1.93-0.73,4.64,4.04,2.82  c4.41-1.69,7.41,2.35,6.85,6.29s-3.57,9.57-5.35,11.83s-2.72,3.57-4.04,3.85c-1.31,0.28-5.63-0.47-9.67-0.28  c-4.81,0.22-9.85,2.63-9.2,4.6S83.23,36.85,85.06,38.61z"/></svg><span>santa fe 333 m</span></a>
       <a class="byline" href="https://christopherren.substack.com" target="_blank" rel="noopener">Read more about my work<span class="ar"> ↗</span></a>
     </div>
-    <nav aria-label="Sections"><a href="#places-s">places</a><a href="#trails-s">trails</a><a href="#scores-s" id="nav-scores">scores</a><a href="#about-s">about</a></nav>
     <span class="utabs" id="units" role="group" aria-label="Temperature unit"></span>
   </header>
 
   <h1>A 333-metre forecast for <b>Santa Fe</b> and the southern <b>Sangre de Cristo</b>, with 1&#8239;km around them.</h1>
-  <div class="status" id="status" role="status" aria-live="polite"></div>
   <p class="meta" id="meta"></p>
 
   <div class="hours band" id="band" aria-live="polite"></div>
@@ -413,14 +416,14 @@ nav a:hover,nav a:focus-visible{color:var(--link);text-decoration:underline}
         <ul class="fields" id="fields" aria-label="Map field"></ul>
         <div class="fl2 dsk">difference from HRRR: <ul class="fields" id="fields2" aria-label="Difference from HRRR"></ul></div>
         <span class="mlab" aria-hidden="true">map:</span><select class="fsel" id="fsel" aria-label="Map field"></select>
-        <div class="time"><span class="now" id="now"></span><div class="scrubw"><div id="scrub"></div><div class="days" id="days" aria-hidden="true"></div></div><button class="lk" id="play" type="button">play</button></div>
+        <div class="time"><span class="now" id="now"></span><div class="scrubw"><div id="scrub"></div><div class="days" id="days" aria-hidden="true"></div></div><button class="lk" id="play" type="button">▶ play</button></div>
       </div>
       <div class="key" id="key"></div>
       <div class="trails" id="trails" hidden></div>
     </div>
     <aside>
       <div class="find">
-        <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="place, address, trail or ski run" aria-label="Find a place">
+        <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="place, address or trail" aria-label="Find a place">
         <ul class="hits" id="hits" hidden></ul>
       </div>
       <div class="fline"><button class="lk" id="loc" type="button" title="Use my location"><svg class="ico" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="11" cy="11" r="2.1" fill="currentColor"/><path d="M11 1.5v4M11 16.5v4M1.5 11h4M16.5 11h4" stroke="currentColor" stroke-width="1.5"/></svg><span class="lt">use my location</span></button></div>
@@ -455,7 +458,7 @@ nav a:hover,nav a:focus-visible{color:var(--link);text-decoration:underline}
     <div class="tbl col"><table id="scores"></table></div>
   </section>
 
-  <!-- the comparison with HRRR is hidden for now (7 Dec); remove `hidden` and restore the nav link to bring it back -->
+  <!-- the comparison with HRRR is hidden for now (7 Dec); remove `hidden` to bring it back -->
   <section id="hrrr-s" hidden>
     <h3>This model and HRRR</h3>
     <p class="lede" id="hrrr-lede"></p>
@@ -471,7 +474,6 @@ nav a:hover,nav a:focus-visible{color:var(--link);text-decoration:underline}
 
   <footer>
     <span>Not an official NWS forecast. For watches and warnings: <a href="https://www.weather.gov/abq/">weather.gov/abq</a></span>
-    <span><a href="#about-s">about and credits</a></span>
   </footer>
 </div>
 <script src="palette.js"></script>
@@ -1392,7 +1394,7 @@ boot().then(D => {
   }
   const HAS = k => SF.hasField(D, k), NAME = k => SF.fieldName(D, k);
   // the comparison with HRRR is hidden for now (7 Dec): its section, the map's difference layers and the score note;
-  // set this to true (and un-hide #hrrr-s, restore its nav link) to bring it back
+  // set this to true (and un-hide #hrrr-s) to bring it back
   const SHOW_HRRR = false;
   const ORDER = SF.FIELD_ORDER.flatMap(k => (k === 't2' ? ['t2', 'freeze'] : [k])).filter(HAS).filter(k => SHOW_HRRR || (k !== 'dt2' && k !== 'dsnow'));
   // open on the hour nearest now, inside the run
@@ -1518,7 +1520,8 @@ boot().then(D => {
   $('fields2').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (b) A.setField(b.dataset.f); });
   $('fsel').innerHTML = ORDER.map(k => `<option value="${k}">${NAME(k)}</option>`).join('');
   $('fields').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (b) A.setField(b.dataset.f); });
-  $('fsel').addEventListener('change', e => A.setField(e.target.value));
+  // after a choice on a touch screen the picker lets go of the focus, so no focus outline lingers on it
+  $('fsel').addEventListener('change', e => { A.setField(e.target.value); if (matchMedia('(pointer: coarse)').matches) e.target.blur(); });
   const fitSel = () => {
     const el = $('fsel'), o = el.options[el.selectedIndex]; if (!o || !el.offsetParent) return;
     const cs = getComputedStyle(el), c = (fitSel.c = fitSel.c || document.createElement('canvas').getContext('2d'));
@@ -1529,13 +1532,12 @@ boot().then(D => {
 
   // time
   const SC = SF.scrubber($('scrub'), D, i => A.setFrame(i));
-  $('play').addEventListener('click', () => { const on = SC.play(); $('play').textContent = on ? 'pause' : 'play'; });
+  $('play').addEventListener('click', () => { const on = SC.play(); $('play').textContent = on ? '❚❚ pause' : '▶ play'; });
   const hrs = D.m.frame_hours, last = hrs[hrs.length - 1];
   const seenDay = new Set();
   $('days').innerHTML = hrs.filter(h => { const c = SF.clock(D, h); if ((c.hr !== 11 && c.hr !== 12) || seenDay.has(c.day)) return false; seenDay.add(c.day); return true; }).map(h => `<span style="left:${(h / last * 100).toFixed(2)}%">${SF.clock(D, h).dShort}</span>`).join('');
 
   // finder (a shorter hint where the box is narrow, so it is not cut off; ski runs are found all the same)
-  if (!matchMedia('(min-width: 901px)').matches) $('q').placeholder = 'place, address or trail';
   let hits = [], hi = -1, qSeq = 0, qCtl = null;
   const PARTN = { summit: 'summit', upper: 'upper mountain', lower: 'lower mountain' }, DSY = { easiest: '●', 'more difficult': '■', 'most difficult': '◆', 'experts only': '◆◆' };
   const fold = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’'.]/g, '').toLowerCase();
@@ -1632,6 +1634,10 @@ boot().then(D => {
     const r = await D.live.locate();
     if (!r.ok) { A.st.msg = r.message; A.render(); return; }
     spot(r.lat, r.lon, 'Your location', r.label);
+    // the fix can take a few seconds and the reader may have scrolled on to the map: bring the card back into view
+    // (on desktop it sits beside the map, so only if it is off the screen)
+    const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('ro').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: WIDE.matches ? 'nearest' : 'start' });
   };
   // a spot that is not a named forecast point: the 1 km reading at once, then the live client's forecast for it
   // (333 m inside the nest, 1 km outside, moved to the real ground), which replaces it when it arrives
@@ -1664,7 +1670,7 @@ boot().then(D => {
   const openSaved = s => (s.slug && SF.bySlug(D, s.slug) ? A.select(SF.bySlug(D, s.slug)) : spot(s.lat, s.lon, s.name));
 
   // ---------------------------------------------------------------- render
-  let api = null, lastSel = null, lastFrame = null;
+  let api = null, lastSel = null, lastFrame = null, lastSaved = null;
   function render(st, ro, a) {
     api = a;
     document.querySelectorAll('#fields button, #fields2 button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === st.field)));
@@ -1675,7 +1681,7 @@ boot().then(D => {
     renderKey(st.field);
     $('msg').hidden = !st.msg; $('msg').textContent = st.msg;
     $('saved').hidden = !st.saved.length;
-    $('saved').innerHTML = st.saved.length ? 'saved: ' + st.saved.map((s, i) => `<button class="lk" type="button" data-s="${i}">${SF.esc(s.name || `${fmt.lat(s.lat)}, ${fmt.lon(s.lon)}`)}</button>`).join(', ') : '';
+    $('saved').innerHTML = st.saved.length ? 'your places: ' + st.saved.map((s, i) => `<button class="lk" type="button" data-s="${i}">${SF.esc(s.name || `${fmt.lat(s.lat)}, ${fmt.lon(s.lon)}`)}</button>`).join(', ') : '';
     $('saved').querySelectorAll('[data-s]').forEach(b => b.onclick = () => openSaved(st.saved[+b.dataset.s]));
     const hs = document.querySelector('#hours .hrs'), keep = hs ? hs.scrollLeft : null;
     renderReadout(st, ro, a);
@@ -1685,7 +1691,8 @@ boot().then(D => {
     renderSki(st);
     renderAbout(st, ro);
     centreMap(st.sel);
-    if (lastFrame !== st.frame || lastSel !== st.sel) { renderPlaces(st); renderChart(st); lastFrame = st.frame; lastSel = st.sel; }
+    const sk = st.saved.map(SF.selKey).join('|');
+    if (lastFrame !== st.frame || lastSel !== st.sel || lastSaved !== sk) { renderPlaces(st); renderChart(st); lastFrame = st.frame; lastSel = st.sel; lastSaved = sk; }
   }
   // ---------------------------------------------------------------- phone: next 24 hours as a sideways strip; tap an hour to show it
   // the hourly series of a spot, with water and snow per hour and cloud cover (NaN where the run has none)
@@ -1807,13 +1814,17 @@ boot().then(D => {
       if (tickAt[k]) g += `<text class="g-pl" x="${f1(x(k))}" y="${f1(yP - hh - 3)}" text-anchor="middle">${snowy ? sn.toFixed(1) : pr.toFixed(2)}″</text>`;
     });
     // the wind band: gridline, sustained speed as a shaded area, gusts dashed
-    g += `<line class="g-base" x1="${padX}" x2="${W - padX}" y1="${yW1}" y2="${yW1}"/><text class="g-r" x="${padX - 4}" y="${yW0 - 6}">wind${hasG ? ', gusts dashed' : ''} · mph</text>`;
+    g += `<line class="g-base" x1="${padX}" x2="${W - padX}" y1="${yW1}" y2="${yW1}"/>`;
+    // the band's label, on a patch of background so the selected-hour and day lines don't run through it (11 px mono: 6.6 px a character)
+    const wl = `wind${hasG ? ', gusts dashed' : ''} · mph`;
+    const windLab = `<rect class="g-rbg" x="${padX - 6}" y="${yW0 - 17}" width="${f1(wl.length * 6.6 + 4)}" height="14"/><text class="g-r" x="${padX - 4}" y="${yW0 - 6}">${wl}</text>`;
     const area = line(ws, yWv);
     if (area) g += `<path class="g-wa" d="${area}L${f1(x(n - 1))},${yW1}L${f1(x(0))},${yW1}Z"/><path class="g-wl" d="${area}"/>`;
     if (hasG) g += `<path class="g-gl" d="${line(gs, yWv)}"/>`;
     g += `<text class="g-r" x="${W - padX + 4}" y="${f1(yWv(wMax) + 4)}" text-anchor="end">${wMax}</text>`;
     // selected hour
     if (sel >= 0) g += `<line class="g-sel" x1="${f1(x(sel))}" x2="${f1(x(sel))}" y1="38" y2="${yW1}"/>`;
+    g += windLab;
     g += `<path class="g-t" d="${line(items.map(o => R.t[o.i]), yT)}"/>`;
     const near = k => sel >= 0 && k !== sel && Math.abs(x(k) - x(sel)) < 30;
     items.forEach((o, k) => {
@@ -1853,7 +1864,7 @@ boot().then(D => {
     // from now to the end of the run
     const shown = items.length ? items[items.length - 1].h - items[0].h : 0;
     const title = shown >= 1 ? `Next ${shown} hours, to ${SF.tShort(D, items[items.length - 1].h)}` : 'This forecast run has ended';
-    const head = `<div class="hh"><h4>${title}${wide ? ` at ${SF.esc(st.sel.name || 'this spot')}` : ''}<small>wind in mph</small></h4></div>`;
+    const head = `<div class="hh"><h4>${title}${wide ? ` at ${SF.esc(st.sel.name || 'this spot')}` : ''}</h4></div>`;
     const skySrc = D.m.fields.sky && D.m.fields.sky.source === 'hrrr' ? 'Sky icons: cloud cover from HRRR (3 km), the model that drives this forecast.' : '';
     const note = noSky ? '<p class="hn">Icons show rain, snow and wind only: this run has no cloud cover, so dry hours have none.</p>' : '';   // HRRR cloud credit: in About
     el.innerHTML = head + `<div class="grw">${graph(R, items, st, el.clientWidth || 360)}</div>` + note;
@@ -1936,13 +1947,18 @@ boot().then(D => {
     const state = ST.newer ? 'new' : late < GRACE_H * 3.6e6 ? 'fresh' : late < CYCLE_H * 3.6e6 ? 'aging' : 'stale';
     // a forecast run going on GitHub Actions right now (/api/run): say so, with when it should be out
     const run = !ST.newer && ST.run, eta = run ? run.eta : 0;
-    const nw = 'new <span class="st-w">forecast</span><span class="st-p">one</span> being made';
-    const nxt = run ? (now < eta + 20 * 6e4 ? `${nw}, out about ${atTime(eta)}` : `${nw}, <span class="st-w">taking longer than usual</span><span class="st-p">running late</span>`)
+    // wide screens get the full sentence, phones a short one that fits on one line
+    const onTime = run && now < eta + 20 * 6e4;
+    const nxtW = run ? (onTime ? `new forecast being made, out about ${atTime(eta)}` : 'new forecast being made, taking longer than usual')
       : state === 'fresh' ? (late < 0 ? `next forecast about ${atTime(NEXT)}` : 'next forecast due now') : state === 'aging' ? `next was due about ${atTime(NEXT)}` : '';
+    // (phones: a red age already says a very old one is late)
+    const nxtP = run ? (onTime ? `new one ~${atTime(eta)}` : 'new one running late')
+      : state === 'fresh' ? (late < 0 ? `next ~${atTime(NEXT)}` : 'next due now') : state === 'aging' ? 'next is late' : '';
+    const nxt = (nxtW ? `<span class="st-w">${nxtW}</span>` : '') + (nxtP ? `<span class="st-p">${nxtP}</span>` : '');
     const mins = Math.round((Date.now() - ST.checked) / 6e4), chk = mins < 1 ? 'just now' : mins < 60 ? `${mins}${TS}min ago` : `${Math.round(mins / 60)}${TS}h ago`;
     const main = ST.newer
       ? `<b>A newer forecast is out</b>, from ${ampm(SF.clock(D, (Date.parse(ST.newer.init_utc) - INIT) / 3.6e6))}`
-      : `<span class="st-w">Forecast from </span>${ampm(SF.clock(D, 0))}<span class="st-p"> forecast</span><span class="st-tz"> ${SF.esc(D.m.tz.name)}</span> · <span class="st-age" style="white-space:nowrap">${ageH < 1 ? 'under an hour' : Math.round(ageH) + TS + 'h'} old</span>${state === 'stale' ? ' · newer runs are late' : ''}${nxt ? `<span class="st-n"><span class="st-sep"> · </span>${nxt}</span>` : ''}`;
+      : `<span class="st-w">Forecast from ${ampm(SF.clock(D, 0))}<span class="st-tz"> ${SF.esc(D.m.tz.name)}</span> · </span><span class="st-p">Forecast </span><span class="st-age" style="white-space:nowrap">${ageH < 1 ? 'under an hour' : Math.round(ageH) + TS + 'h'} old</span>${state === 'stale' ? '<span class="st-w"> · newer runs are late</span>' : ''}${nxt ? `<span class="st-n"><span class="st-sep${nxtW ? '' : ' st-p'}${nxtP ? '' : ' st-w'}"> · </span>${nxt}</span>` : ''}`;
     const sub = ST.busy ? 'checking…' : ST.err ? 'couldn’t check for a newer one' : `checked ${chk}`;
     const el = $('status');
     el.className = 'status ' + state + (run ? ' run' : '');
@@ -1979,8 +1995,6 @@ boot().then(D => {
     renderStatus();
   }
   renderStatus();
-  const placeStatus = () => { const el = $('status'); if (WIDE.matches) document.querySelector('h1').after(el); else $('ro').before(el); };
-  placeStatus(); WIDE.addEventListener && WIDE.addEventListener('change', placeStatus);
   checkRun().then(renderStatus);
   // look again every 10 minutes while the page is in front, every 2 once a run in progress is nearly done
   setInterval(() => {
@@ -2006,14 +2020,16 @@ boot().then(D => {
       <p>With thanks to Recast Systems, who make <a href="https://github.com/recastsystems/woof">WOOF</a>.</p>
       <p>Roads and street addresses: US Census TIGER/Line. Shops and buildings in search: OpenStreetMap contributors (ODbL), via Photon. Ski runs: OpenStreetMap contributors (ODbL). Weather icons: Meteocons (MIT licence). Chile: Noto Emoji (Apache 2.0), coloured green. ${(D.m.fields.sky && D.m.fields.sky.source === 'hrrr') || SKYX ? 'Cloud cover for the icons: HRRR, until this model’s own is in the run. ' : ''}Forecast data served from Source Cooperative.</p>`;
   }
+  // "Near Stewart Lake (3.4 mi N)" and "6.2 mi NE of Pecos" as "Near Stewart Lake", "Near Pecos" where room is short
+  const shortName = n => String(n).replace(/\s*\([\d.]+\s*mi [NSEW]{1,3}\)$/, '').replace(/^[\d.]+\s*mi [NSEW]{1,3} of (.+)$/, 'Near $1');
   // phone: what the map tap or the time slider just picked, right under the map
   function renderPick(st, ro) {
     const el = $('pick');
     if (!ro) { el.innerHTML = ''; return; }
-    const s = ro.sel, name = s.name || `${fmt.lat(s.lat)}, ${fmt.lon(s.lon)}`;
+    // "Near Stewart Lake (3.4 mi N)" and "6.2 mi NE of Pecos" read as "Near Stewart Lake", "Near Pecos" here
+    const s = ro.sel, nm = shortName(s.name || `${fmt.lat(s.lat)}, ${fmt.lon(s.lon)}`);
     const val = ro.inside ? `${fmt.temp(ro.t2)} · ${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}` : 'outside our grid';
-    el.innerHTML = `<span><b>${SF.esc(name)}</b> ${SF.esc(val)}</span><button class="lk" type="button" id="pickgo">details ↑</button>`;
-    $('pickgo').onclick = () => $('ro').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.innerHTML = `<span class="pk-n">${SF.esc(nm)}</span><span class="pk-v">${SF.esc(val)}</span>`;
   }
   function renderKey(f) {
     const u = D.m.fields[f].units;
@@ -2045,7 +2061,7 @@ boot().then(D => {
         <p>The National Weather Service forecast for this spot: <a href="${u}">forecast.weather.gov</a></p><p class="url">${SF.esc(u)}</p></div>`;
       return;
     }
-    const saved = a.isSaved(s), share = s.slug ? `<a href="#${s.slug}">link</a>` : '';
+    const saved = a.isSaved(s);
     const ground = Math.abs(ro.real - ro.model) >= 50 ?
       `Model ground ${fmt.ft(ro.model)}, real ground ${fmt.ft(ro.real)}; temperatures adjusted ${fmt.signed(SF.dconv(ro.adjust), 1, SF.tu())}.` :
       `Model ground ${fmt.ft(ro.model)}, close to the real ground.`;
@@ -2064,7 +2080,7 @@ boot().then(D => {
       <div class="hero"><span class="big">${opt(ro.t2) ? SF.neg(Math.round(SF.tconv(ro.t2))) : '–'}<small>${SF.tu()}</small></span><span class="hw">${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}<br><span>feels like</span> ${fmt.temp(ro.wchill)}${cond}${snowLine}</span></div>
       <div class="hours" id="hours"></div>
       <dl>${rows.map(([k, v]) => { const hx = k === 'temperature' || k === 'wind' || k === 'wind chill' ? ' class="hx"' : ''; return `<dt${hx}>${k}</dt><dd${hx}>${v}</dd>`; }).join('')}</dl>
-      <div class="acts"><button class="lk" type="button" id="save">${saved ? 'remove from saved' : 'save this place'}</button>${share}<a href="${SF.nwsLink(s.lat, s.lon)}">weather.gov</a></div>`;
+      <div class="acts"><button class="lk" type="button" id="save">${saved ? 'remove from your places' : 'save to your places'}</button><a href="${SF.nwsLink(s.lat, s.lon)}">weather.gov</a></div>`;
     $('save').onclick = () => a.toggleSave();
   }
   let centredOn = null;
@@ -2078,16 +2094,54 @@ boot().then(D => {
   }
   // places table
   const PL = ['plaza', 'espanola', 'losalamos', 'pecos', 'vallegrande', 'skibase', 'snotel922', 'tesuque', 'deception', 'lake', 'baldy', 'truchas'];
+  // your places: the spots saved on this device (the engine's store: localStorage, at most 8), at the top of Places with
+  // the same columns. A named place reads its own series; any other spot gets the live client's forecast once, cached
+  // here (the same height-adjusted forecast its card shows), and its row fills in when that arrives
+  const YOURS = new Map();
+  let YEDIT = false;
+  function yoursPoint(sv) {
+    const pl = sv.slug ? D.places.find(q => q.slug === sv.slug) : null, id = sv.point || (pl && pl.point);
+    if (id && D.byId[id] && !String(id).startsWith('_')) return D.byId[id];
+    const k = SF.selKey(sv);
+    if (!YOURS.has(k)) {
+      YOURS.set(k, null);
+      D.live.forecastAt(sv.lat, sv.lon, { fields: ['t2', 'wspd', 'gust', 'wdir', 'snow'] }).then(fc => {
+        if (!fc || !fc.inside) return;
+        const f = fc.series;
+        YOURS.set(k, { name: sv.name, lat: sv.lat, lon: sv.lon, elev_ft: fc.real_ground_ft, series: { t: f.t, wspd: f.wspd, gust: f.gust, wdir: f.wdir, snow_acc: f.snow_acc } });
+        lastSel = undefined; A.render();
+      }).catch(() => {});
+    }
+    return YOURS.get(k);
+  }
   function renderPlaces(st) {
-    const h = hrs[st.frame], h24 = Math.min(48, h + 24);
-    const head = `<thead><tr><th>Place</th><th class="hide-s">Elev</th><th>${SF.esc(SF.tShort(D, h))}</th><th>Next 24${TS}h</th><th>Snow 48${TS}h</th>${HAS('gust') ? `<th class="hide-s">${D.m.sample ? 'Gust' : 'Max wind'}</th>` : ''}</tr></thead>`;
+    const h = hrs[st.frame], h24 = Math.min(48, h + 24), gust = HAS('gust'), ncol = 4 + (gust ? 2 : 1);
+    // on phones each column heading takes two short lines, so the place names get the width
+    const hs = SF.tShort(D, h), sp = hs.indexOf(' '), hT = sp > 0 ? `${SF.esc(hs.slice(0, sp))}<span class="hb"> ${SF.esc(hs.slice(sp + 1))}</span>` : SF.esc(hs);
+    const head = `<thead><tr><th>Place</th><th class="hide-s">Elev</th><th>${hT}</th><th>Next<span class="hb"> 24${TS}h</span></th><th>Snow<span class="hb"> 48${TS}h</span></th>${gust ? `<th class="hide-s">${D.m.sample ? 'Gust' : 'Max wind'}</th>` : ''}</tr></thead>`;
+    const cells = p => {
+      if (!p) return `<td class="hide-s"></td><td colspan="${ncol - 2}" class="na">…</td>`;
+      const s = p.series, smm = SF.summary(p, h, h24), sall = SF.summary(p, 0, 48);
+      return `<td class="hide-s">${fmt.num(p.elev_ft)}</td><td>${SF.tdeg(s.t[h])}</td><td>${SF.tdeg(smm.tmin)} to ${SF.tdeg(smm.tmax)}</td><td>${fmt.inch(sall.snow)}</td>${gust ? `<td class="hide-s">${opt(sall.gust) ? Math.round(sall.gust) : '<span class="na">–</span>'}</td>` : ''}`;
+    };
+    const nameOf = sv => shortName(sv.name || `${fmt.lat(sv.lat)}, ${fmt.lon(sv.lon)}`), here = sv => st.sel && SF.selKey(st.sel) === SF.selKey(sv);
+    // rows look like the others; "edit" swaps each row's numbers for a remove link, "done" swaps them back
+    if (!st.saved.length) YEDIT = false;
+    const yours = st.saved.length
+      ? st.saved.map((sv, i) => `<tr class="${here(sv) ? 'sel' : ''}"><td><button class="lk" type="button" data-y="${i}">${SF.esc(nameOf(sv))}</button></td>` +
+        (YEDIT ? `<td colspan="${ncol - 1}" class="yrm"><button class="lk" type="button" data-rm="${i}" aria-label="Remove ${SF.esc(nameOf(sv))} from your places">remove</button></td>` : cells(yoursPoint(sv))) + '</tr>').join('')
+      : `<tr><td colspan="${ncol}" class="yhint">Tap “save to your places” on any spot to keep it here, on this device.</td></tr>`;
+    const edit = st.saved.length ? `<button class="lk yed" type="button" id="yedit">${YEDIT ? 'done' : 'edit'}</button>` : '';
     const body = PL.filter(id => D.byId[id]).map(id => {
-      const p = D.byId[id], s = p.series, smm = SF.summary(p, h, h24), sall = SF.summary(p, 0, 48);
-      const on = st.sel && st.sel.point === id;
-      return `<tr class="${on ? 'sel' : ''}"><td><button class="lk" type="button" data-p="${id}">${SF.esc(p.name.replace(' (Valles Caldera)', '').replace(' (Aspen Vista)', ''))}</button></td><td class="hide-s">${fmt.num(p.elev_ft)}</td><td>${SF.tdeg(s.t[h])}</td><td>${SF.tdeg(smm.tmin)} to ${SF.tdeg(smm.tmax)}</td><td>${fmt.inch(sall.snow)}</td>${HAS('gust') ? `<td class="hide-s">${opt(sall.gust) ? Math.round(sall.gust) : '<span class="na">–</span>'}</td>` : ''}</tr>`;
+      const p = D.byId[id], on = st.sel && st.sel.point === id;
+      return `<tr class="${on ? 'sel' : ''}"><td><button class="lk" type="button" data-p="${id}">${SF.esc(p.name.replace(' (Valles Caldera)', '').replace(' (Aspen Vista)', ''))}</button></td>${cells(p)}</tr>`;
     }).join('');
-    $('places').innerHTML = head + `<tbody>${body}</tbody>`;
-    $('places').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = D.byId[b.dataset.p], pl = D.places.find(q => q.point === p.id); api.select(pl ? SF.bySlug(D, pl.slug) : { name: p.name, lat: p.lat, lon: p.lon, point: p.id }); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+    $('places').innerHTML = head + `<tbody><tr class="grp"><th colspan="${ncol}">Your places${edit}</th></tr>${yours}</tbody><tbody><tr class="grp"><th colspan="${ncol}">Around Santa Fe</th></tr>${body}</tbody>`;
+    const top = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+    $('places').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = D.byId[b.dataset.p], pl = D.places.find(q => q.point === p.id); api.select(pl ? SF.bySlug(D, pl.slug) : { name: p.name, lat: p.lat, lon: p.lon, point: p.id }); top(); });
+    $('places').querySelectorAll('[data-y]').forEach(b => b.onclick = () => { openSaved(st.saved[+b.dataset.y]); top(); });
+    $('places').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { st.saved.splice(+b.dataset.rm, 1); SF.store.put(st.saved); A.render(); });
+    if ($('yedit')) $('yedit').onclick = () => { YEDIT = !YEDIT; renderPlaces(st); };
   }
   function renderChart(st) {
     if ($('chart-s').hidden) return;   // hidden: the card's graph shows the same hours
@@ -2166,7 +2220,7 @@ boot().then(D => {
   }
   // scores
   const V = D.ver, mx = 6;
-  $('scores-s').hidden = $('nav-scores').hidden = !(V.rows && V.rows.length);
+  $('scores-s').hidden = !(V.rows && V.rows.length);
   if (!V.rows || !V.rows.length) { $('scores-lede').textContent = (SHOW_HRRR && V.note) || (SHOW_HRRR ? 'Not scored yet. A running score of this model and HRRR against airport, SNOTEL and citizen weather stations is planned.' : 'Not scored yet. A running score against airport, SNOTEL and citizen weather stations is planned.'); $('scores').closest('.tbl').hidden = true; }
   else {
   $('scores-lede').innerHTML = `Mean absolute error of 2&#8239;m temperature, ${SF.esc(V.window)}, with 90% intervals. Black: this model; grey: HRRR. Sample numbers; nothing has been scored yet.`;
