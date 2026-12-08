@@ -896,8 +896,22 @@ def run_step_maybe_graphed(
     entry = cache.get(key)
     phys = node.state.physics
 
-    # State 0: First time seeing this key -> allocate pre-seeded private MemoryPool & run 1 eager warmup
+    # State 0: First time seeing this key -> evict stale radiation-epoch pools BEFORE allocating!
     if entry is None:
+        _cur_rad = key[-1][0]
+        _stale = [k for k in list(cache.keys()) if k[-1][0] != _cur_rad]
+        if len(cache) - len(_stale) >= 8:
+            _stale = list(cache.keys())
+        if _stale:
+            gstream.synchronize()
+            for _ok in _stale:
+                _old = cache.pop(_ok, None)
+                if _old is not None:
+                    _old["graph"] = None
+                    _op = _old.get("pool")
+                    if _op is not None:
+                        _op.free_all_blocks()
+                    _old["pool"] = None
         pool = cp.cuda.MemoryPool()
         # Pre-seed pool slab once outside capture so capture NEVER triggers cudaMalloc!
         _slab_floats = (48 if meta["pbl_due"] else 20) * 1024 * 1024
@@ -905,12 +919,6 @@ def run_step_maybe_graphed(
             _seed = cp.empty(_slab_floats, dtype=cp.float32)
             del _seed
             _run_eager_body()
-        # Evict stale radiation-epoch / forcing-interval graphs so VRAM stays bounded across 48 h
-        _cur_rad = key[-1][0]
-        for _ok in [k for k in list(cache.keys()) if k[-1][0] != _cur_rad]:
-            cache.pop(_ok, None)
-        if not is_child and len(cache) >= 6:
-            cache.clear()
         desc_snap = dict(step_ledger._describe) if step_ledger is not None else {}
         cache[key] = {"pool": pool, "graph": None, "desc": desc_snap, "call_delta": None, "mp_delta": 0}
         return bool(validate_state)
