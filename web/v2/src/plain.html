@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Santa Fe 1 km forecast</title>
+<title>Santa Fe 333 m forecast</title>
+<link rel="icon" href="data:image/svg+xml,<svg viewBox='0 0 128 128' xmlns='http://www.w3.org/2000/svg'><path fill='%232C6A1E' d='M113.69,45.18l-11.26,4.32L80.09,98.67l-36.13,24.59c0,0,24.87,2.06,44.2-11.07  s29.09-30.22,32.29-44.11c3.19-13.89,1.69-18.02,1.69-18.02L113.69,45.18z'/><path fill='%2346A03A' d='M82.53,36.17c0,0-7.13,0.94-10.89,13.51s-1.69,22.52-10.14,33.41S45.36,98.11,31.85,95.48  c-18.46-3.59-17.27-17.1-22.9-17.83C4.63,77.09,2,90.98,8.57,102.05s19.33,19.71,33.22,21.02c13.89,1.31,38.1-6.57,51.62-27.41  S108.62,60,109,50.62S96.42,36.35,96.42,36.35L82.53,36.17z'/><path fill='%23B9E58E' d='M86.1,49.92c-3.1-2.39-7.04,1.27-8.59,7.04c-1.55,5.77-1.69,10.7-2.53,13.51s-3.1,6.76-0.14,8.45  c2.96,1.69,5.91-3.8,7.04-8.02c1.13-4.22,2.11-10,3.66-12.81S88.54,51.8,86.1,49.92z'/><path fill='%23B9E58E' d='M72.77,82.53c-3.19-1.13-3.85,1.6-4.41,2.44s-1.6,2.91,0.19,4.04c1.99,1.26,3.57-0.19,4.5-1.6  C73.99,86,74.59,83.17,72.77,82.53z'/><path fill='%2398B71E' d='M85.06,38.61c2.35,2.25-0.94,4.5,0.75,5.82c1.99,1.55,7.6-1.6,12.2-0.09s4.41,6.95,7.79,7.32  c3.38,0.38,3.28-2.82,7.88-2.16c4.6,0.66,6.76,6.66,9.01,6.01s1.03-8.07-4.41-13.23c-4.34-4.11-7.23-4.97-7.51-6.95  c-0.28-1.97,1.78-11.07,2.44-15.58c0.66-4.5,0.47-10.7-5.16-13.51c-5.63-2.82-10.42-0.19-11.36,1.41c-1.14,1.93-0.73,4.64,4.04,2.82  c4.41-1.69,7.41,2.35,6.85,6.29s-3.57,9.57-5.35,11.83s-2.72,3.57-4.04,3.85c-1.31,0.28-5.63-0.47-9.67-0.28  c-4.81,0.22-9.85,2.63-9.2,4.6S83.23,36.85,85.06,38.61z'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
@@ -26,7 +27,7 @@ button.lk{font:inherit;background:none;border:0;padding:0;cursor:pointer}
 .wrap{box-sizing:content-box;max-width:1120px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 header{display:flex;justify-content:space-between;align-items:center;gap:8px 24px;flex-wrap:wrap;padding-top:40px}
 .mark{display:inline-flex;align-items:center;gap:10px;font-weight:600;font-size:16px;color:var(--ink);text-decoration:none}
-.mark svg{width:22px;height:22px}
+.mark svg{width:26px;height:26px;margin:-2px -2px -2px -2px}
 nav{display:flex;gap:16px;flex-wrap:wrap}
 h1{font-size:26px;line-height:1.3;font-weight:400;letter-spacing:-.01em;margin:56px 0 8px}
 h1 b{font-weight:600}
@@ -120,7 +121,7 @@ aside{font-size:13px}
 .relief+.relief{margin-top:8px}
 .cmpw{max-width:760px}
 #ro{scroll-margin-top:12px}
-.status{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px;font-size:13px;border:1px solid var(--rule);padding:2px 4px 2px 12px;margin:0 0 12px;max-width:760px}
+.status{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px;font-size:13px;border:1px solid var(--rule);padding:2px 4px 2px 12px;margin:0 0 12px;max-width:1000px}
 .status .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2e8b3a;margin-right:8px;vertical-align:1px}
 .status.aging .dot{background:#d08a00}
 .status.stale .dot{background:#c0392b}
@@ -360,20 +361,22 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
 }
 @media (max-width:360px){ nav{gap:0 14px} }
 @media (max-width:900px){ .status{flex-wrap:nowrap;padding:0 0 0 12px} .status .st-s,.status .st-tz,.status .st-rl{display:none} .status .st-r{font-size:18px;min-width:44px;min-height:42px} .status.new .st-r{font-size:13px} }
+.status.aging .st-n{color:#9a6700}
+@media (max-width:900px){ .status .st-n{display:block;padding-left:17px;color:var(--mid);font-size:12px} .status .st-sep{display:none} }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <a class="mark" href="#" aria-label="Santa Fe 1 km, home">
-      <svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 2.5c4.9 0 8.6 3.4 8.6 8.2 0 4.6-3.8 8.8-8.9 8.8C5.8 19.5 2.4 15.8 2.4 11 2.4 6.3 6.2 2.5 11 2.5z" fill="none" stroke="#111" stroke-width="1.3"/><path d="M11.2 6.4c2.6 0 4.6 1.9 4.6 4.5 0 2.4-2.1 4.6-4.8 4.6-2.6 0-4.4-2-4.4-4.5 0-2.6 2-4.6 4.6-4.6z" fill="none" stroke="#111" stroke-width="1.3"/><circle cx="11.3" cy="10.9" r="1.6" fill="#111"/></svg>
-      santa fe 1 km
+    <a class="mark" href="#" aria-label="Santa Fe 333 m, home">
+      <svg viewBox="0 0 128 128" aria-hidden="true"><path fill="#2C6A1E" d="M113.69,45.18l-11.26,4.32L80.09,98.67l-36.13,24.59c0,0,24.87,2.06,44.2-11.07  s29.09-30.22,32.29-44.11c3.19-13.89,1.69-18.02,1.69-18.02L113.69,45.18z"/><path fill="#46A03A" d="M82.53,36.17c0,0-7.13,0.94-10.89,13.51s-1.69,22.52-10.14,33.41S45.36,98.11,31.85,95.48  c-18.46-3.59-17.27-17.1-22.9-17.83C4.63,77.09,2,90.98,8.57,102.05s19.33,19.71,33.22,21.02c13.89,1.31,38.1-6.57,51.62-27.41  S108.62,60,109,50.62S96.42,36.35,96.42,36.35L82.53,36.17z"/><path fill="#B9E58E" d="M86.1,49.92c-3.1-2.39-7.04,1.27-8.59,7.04c-1.55,5.77-1.69,10.7-2.53,13.51s-3.1,6.76-0.14,8.45  c2.96,1.69,5.91-3.8,7.04-8.02c1.13-4.22,2.11-10,3.66-12.81S88.54,51.8,86.1,49.92z"/><path fill="#B9E58E" d="M72.77,82.53c-3.19-1.13-3.85,1.6-4.41,2.44s-1.6,2.91,0.19,4.04c1.99,1.26,3.57-0.19,4.5-1.6  C73.99,86,74.59,83.17,72.77,82.53z"/><path fill="#98B71E" d="M85.06,38.61c2.35,2.25-0.94,4.5,0.75,5.82c1.99,1.55,7.6-1.6,12.2-0.09s4.41,6.95,7.79,7.32  c3.38,0.38,3.28-2.82,7.88-2.16c4.6,0.66,6.76,6.66,9.01,6.01s1.03-8.07-4.41-13.23c-4.34-4.11-7.23-4.97-7.51-6.95  c-0.28-1.97,1.78-11.07,2.44-15.58c0.66-4.5,0.47-10.7-5.16-13.51c-5.63-2.82-10.42-0.19-11.36,1.41c-1.14,1.93-0.73,4.64,4.04,2.82  c4.41-1.69,7.41,2.35,6.85,6.29s-3.57,9.57-5.35,11.83s-2.72,3.57-4.04,3.85c-1.31,0.28-5.63-0.47-9.67-0.28  c-4.81,0.22-9.85,2.63-9.2,4.6S83.23,36.85,85.06,38.61z"/></svg>
+      santa fe 333 m
     </a>
     <span class="utabs" id="units" role="group" aria-label="Temperature unit"></span>
     <nav aria-label="Sections"><a href="#places-s">places</a><a href="#trails-s">trails</a><a href="#scores-s">scores</a><a href="#about-s">about</a></nav>
   </header>
 
-  <h1>A one-kilometre forecast for <b>Santa Fe</b> and the <b>Sangre de Cristo</b>.</h1>
+  <h1>A 333-metre forecast for <b>Santa Fe</b> and the southern <b>Sangre de Cristo</b>, with 1&#8239;km around them.</h1>
   <div class="status" id="status" role="status" aria-live="polite"></div>
   <p class="meta" id="meta"></p>
 
@@ -445,7 +448,7 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
 
   <footer>
     <span>Not an official forecast. For watches and warnings: <a href="https://www.weather.gov/abq/">weather.gov/abq</a></span>
-    <span>WOOF-ArWen 1&#8239;km · driven by HRRR · roads: US Census TIGER/Line · icons: Meteocons (MIT)</span>
+    <span>WOOF-ArWen 1&#8239;km + 333&#8239;m · driven by HRRR · roads: US Census TIGER/Line · icons: Meteocons (MIT)</span>
   </footer>
 </div>
 <script src="palette.js"></script>
@@ -954,12 +957,25 @@ boot().then(D => {
   const ST = { checked: Date.now(), newer: null, err: false, busy: false }, INIT = Date.parse(D.m.init);
   const ampm = c => `${c.dShort} ${c.h12}${TS}${c.am ? 'am' : 'pm'}`;
   const nowFrame = () => Math.max(0, Math.min(hrs.length - 1, Math.round((Date.now() - INIT) / 3600e3 / ((hrs[1] - hrs[0]) || 1))));
+  // when the next forecast should be out: runs start from HRRR's 00Z and 12Z cycles (cron 01:20Z and 13:20Z in
+  // .github/workflows/live_forecast.yml) and take about 2 hours on the GPU, so each is out about 3.5 hours after its
+  // start time. A `next_expected_utc` in latest.json, if the pipeline writes one, takes precedence.
+  const CYCLE_H = 12, READY_H = 3.5, GRACE_H = 1;
+  const NEXT = Date.parse((D.live.latest || {}).next_expected_utc || '') || INIT + (CYCLE_H + READY_H) * 3.6e6;
+  const atTime = t => {
+    const off = D.m.tz.offset_hours * 3.6e6, d = new Date(Math.round(t / 18e5) * 18e5 + off), n = new Date(Date.now() + off), hr = d.getUTCHours(), m = d.getUTCMinutes();
+    const day = d.toISOString().slice(0, 10) === n.toISOString().slice(0, 10) ? '' : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()] + ' ';
+    return `${day}${hr % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''}${TS}${hr < 12 ? 'am' : 'pm'}`;
+  };
   function renderStatus() {
-    const ageH = (Date.now() - INIT) / 3.6e6, state = ST.newer ? 'new' : ageH <= 14 ? 'fresh' : ageH <= 24 ? 'aging' : 'stale';
+    // green until the next run is an hour overdue, amber while it is late, red once another one is due as well
+    const now = Date.now(), ageH = (now - INIT) / 3.6e6, late = now - NEXT;
+    const state = ST.newer ? 'new' : late < GRACE_H * 3.6e6 ? 'fresh' : late < CYCLE_H * 3.6e6 ? 'aging' : 'stale';
+    const nxt = state === 'fresh' ? (late < 0 ? `next forecast about ${atTime(NEXT)}` : 'next forecast due now') : state === 'aging' ? `next was due about ${atTime(NEXT)}` : '';
     const mins = Math.round((Date.now() - ST.checked) / 6e4), chk = mins < 1 ? 'just now' : mins < 60 ? `${mins}${TS}min ago` : `${Math.round(mins / 60)}${TS}h ago`;
     const main = ST.newer
       ? `<b>A newer forecast is out</b>, from ${ampm(SF.clock(D, (Date.parse(ST.newer.init_utc) - INIT) / 3.6e6))}`
-      : `Forecast from ${ampm(SF.clock(D, 0))}<span class="st-tz"> ${SF.esc(D.m.tz.name)}</span> · <span class="st-age">${ageH < 1 ? 'under an hour' : Math.round(ageH) + TS + 'h'} old</span>${state === 'stale' ? ' · newer runs are late' : ''}`;
+      : `Forecast from ${ampm(SF.clock(D, 0))}<span class="st-tz"> ${SF.esc(D.m.tz.name)}</span> · <span class="st-age">${ageH < 1 ? 'under an hour' : Math.round(ageH) + TS + 'h'} old</span>${state === 'stale' ? ' · newer runs are late' : ''}${nxt ? `<span class="st-n"><span class="st-sep"> · </span>${nxt}</span>` : ''}`;
     const sub = ST.busy ? 'checking…' : ST.err ? 'couldn’t check for a newer one' : `checked ${chk}`;
     const el = $('status');
     el.className = 'status ' + state;
@@ -1001,7 +1017,7 @@ boot().then(D => {
       <p>Two grids: 1${TS}km over the whole map, and 333${TS}m in the dashed box around Santa Fe and the southern Sangre de Cristo. Spots inside the box are read from the 333${TS}m grid.</p>
       <p>The model’s ground is smoother than the real ground, so temperatures are moved to each spot’s real height at ${lapse}.${spot}</p>
       <p>With thanks to Recast Systems, who make <a href="https://github.com/recastsystems/woof">WOOF</a>.</p>
-      <p>Roads: US Census TIGER/Line. Ski runs: OpenStreetMap contributors (ODbL). Weather icons: Meteocons (MIT licence). ${D.m.fields.sky && D.m.fields.sky.source === 'hrrr' ? 'Cloud cover for the icons: HRRR, until this model’s own is in the run. ' : ''}Forecast data served from Source Cooperative.</p>`;
+      <p>Roads: US Census TIGER/Line. Ski runs: OpenStreetMap contributors (ODbL). Weather icons: Meteocons (MIT licence). Chile: Noto Emoji (Apache 2.0), coloured green. ${D.m.fields.sky && D.m.fields.sky.source === 'hrrr' ? 'Cloud cover for the icons: HRRR, until this model’s own is in the run. ' : ''}Forecast data served from Source Cooperative.</p>`;
   }
   // phone: what the map tap or the time slider just picked, right under the map
   function renderPick(st, ro) {
