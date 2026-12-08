@@ -227,6 +227,25 @@ td.yrm .lk{color:#b03a2e}
 .dots b{position:absolute;top:3px;width:7px;height:7px;margin-left:-3.5px;border-radius:50%}
 .dots .w i{background:var(--ink)} .dots .w b{background:var(--ink)}
 .dots .h i{background:var(--soft);top:6px} .dots .h b{background:#fff;border:1px solid var(--soft);width:5px;height:5px;margin-left:-3.5px}
+/* report a problem (8 Dec): a modal form; shown only when the site's /api/report is switched on */
+dialog#rep{border:1px solid var(--ink);border-radius:0;padding:20px;width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box;color:var(--ink);background:var(--bg);font:inherit;font-size:14px}
+dialog#rep::backdrop{background:rgba(17,17,17,.35)}
+#rep h2{font-size:16px;font-weight:600;margin:0 0 14px}
+#rep label{display:block;margin:14px 0 6px;color:var(--mid);font-size:13px}
+#rep label span{color:var(--soft)}
+#rep textarea,#rep input{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16px;line-height:1.4;border:1px solid var(--rule2);border-radius:0;padding:8px;color:var(--ink);background:var(--bg);resize:vertical}
+#rep textarea:focus,#rep input:focus{outline:2px solid var(--link);outline-offset:-1px}
+#rep details{margin:14px 0 0;font-size:12px;color:var(--mid)}
+#rep summary{cursor:pointer}
+#rep pre{white-space:pre-wrap;word-break:break-word;font:inherit;font-size:11px;line-height:1.5;margin:8px 0 0;max-height:180px;overflow:auto;border-left:2px solid var(--rule);padding-left:10px}
+#rep-ts{margin:14px 0 0}
+.rep-m{min-height:1.4em;margin:10px 0 0;font-size:13px}
+.rep-m.bad{color:#b3261e}
+.rep-b{display:flex;gap:20px;align-items:center;margin-top:4px}
+.rep-send{font:inherit;font-weight:600;background:var(--ink);color:#fff;border:0;border-radius:0;padding:10px 20px;min-height:44px;cursor:pointer}
+.rep-send:disabled{opacity:.45;cursor:default}
+.ro .rep{margin:12px 0 0;font-size:12px;color:var(--mid)}
+.ro .rep .lk{color:var(--mid);text-decoration:underline;text-underline-offset:3px}
 footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:var(--mid);font-size:12px}
 @media (max-width:900px){
   .top{grid-template-columns:minmax(0,1fr);gap:32px}
@@ -507,7 +526,21 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
 
   <footer>
     <span>Not an official NWS forecast. For watches and warnings: <a href="https://www.weather.gov/abq/">weather.gov/abq</a></span>
+    <button class="lk" type="button" data-rep hidden id="rep-f">report a problem</button>
   </footer>
+  <dialog id="rep" aria-labelledby="rep-h">
+    <form id="rep-form" novalidate>
+      <h2 id="rep-h">Report a problem</h2>
+      <label for="rep-t">What went wrong?</label>
+      <textarea id="rep-t" rows="5" maxlength="3000" placeholder="e.g. the ski base looks far too warm this morning"></textarea>
+      <label for="rep-c">Your email, if you would like a reply <span>(optional)</span></label>
+      <input id="rep-c" type="email" maxlength="200" autocomplete="email" inputmode="email">
+      <details><summary>Also sent: what the page was showing</summary><pre id="rep-ctx"></pre></details>
+      <div id="rep-ts"></div>
+      <p class="rep-m" id="rep-m" role="status" aria-live="polite"></p>
+      <div class="rep-b"><button type="submit" class="rep-send" id="rep-send">send</button><button type="button" class="lk" id="rep-x">cancel</button></div>
+    </form>
+  </dialog>
 </div>
 <script src="palette.js"></script>
 <script>
@@ -1254,7 +1287,7 @@ boot().then(D => {
       <div class="hero"><span class="big">${opt(ro.t2) ? SF.neg(Math.round(SF.tconv(ro.t2))) : '–'}<small>${SF.tu()}</small></span><span class="hw">${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}<br><span>feels like</span> ${fmt.temp(ro.wchill)}${cond}${snowLine}</span></div>
       <div class="hours" id="hours"></div>
       <dl>${rows.map(([k, v]) => { const hx = k === 'temperature' || k === 'wind' || k === 'wind chill' ? ' class="hx"' : ''; return `<dt${hx}>${k}</dt><dd${hx}>${v}</dd>`; }).join('')}</dl>
-      <div class="acts"><button class="lk" type="button" id="save" aria-label="${saved ? 'remove from your places' : 'save to your places'}">${saved ? 'remove<span class="lg"> from your places</span>' : 'save<span class="lg"> to your places</span>'}</button><button class="lk" type="button" id="share">share</button><a href="${SF.nwsLink(s.lat, s.lon)}">weather.gov</a></div>`;
+      <div class="acts"><button class="lk" type="button" id="save" aria-label="${saved ? 'remove from your places' : 'save to your places'}">${saved ? 'remove<span class="lg"> from your places</span>' : 'save<span class="lg"> to your places</span>'}</button><button class="lk" type="button" id="share">share</button><a href="${SF.nwsLink(s.lat, s.lon)}">weather.gov</a></div>${REP.on ? '<p class="rep">Something look wrong? <button class="lk" type="button" data-rep>Report it</button></p>' : ''}`;
     $('save').onclick = () => a.toggleSave();
     const say = [opt(ro.t2) ? fmt.temp(ro.t2) : null, word(W) ? word(W).toLowerCase() : null, opt(ro.wspd) ? `wind ${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}` : null].filter(Boolean).join(', ');
     $('share').onclick = () => shareSpot(s, `${s.name === MINE ? 'Here' : name}, ${ro.frame === D.m.default_frame ? 'now' : SF.tShort(D, ro.h)}: ${say}`);
@@ -1286,6 +1319,52 @@ boot().then(D => {
     if (!ok) { window.prompt('Copy this link', url); return; }
     if (b) { b.textContent = 'link copied'; setTimeout(() => { if (b.isConnected) b.textContent = 'share'; }, 2000); }
   }
+  // ---------------------------------------------------------------- report a problem: a form that the site's /api/report
+  // files as an issue in a private repository (no address of the owner's anywhere). Its links show only when that is
+  // switched on; in the preview (no server) the form opens but sends nothing.
+  const REP = { on: false, demo: !!document.querySelector('meta[name="sf-data-root"]'), key: null, ts: null, wid: null, ctx: null };
+  if (REP.demo) REP.on = true;
+  else fetch('/api/report').then(r => (r.ok ? r.json() : null)).then(j => { if (j && j.enabled && j.sitekey) { REP.on = true; REP.key = j.sitekey; $('rep-f').hidden = false; if (A) A.render(); } }).catch(() => {});
+  if (REP.demo) $('rep-f').hidden = false;
+  function reportContext() {
+    const s = A.st.sel;
+    return { spot: s ? { name: s.name === MINE ? 'your location (rounded)' : (s.name || null), lat: +s.lat.toFixed(3), lon: +s.lon.toFixed(3), place: s.slug || null } : null,
+      hour: `${SF.tShort(D, hrs[A.st.frame])} ${D.m.tz.name}`, map: NAME(A.st.field), zoom: +(A.M.zoom || 1).toFixed(1), forecast_from: D.m.init,
+      screen: `${innerWidth}×${innerHeight} at ${devicePixelRatio || 1}x`, browser: navigator.userAgent.slice(0, 200), page: location.href.split('?')[0].slice(0, 200) };
+  }
+  const repMsg = (t, bad) => { const m = $('rep-m'); m.textContent = t; m.classList.toggle('bad', !!bad); };
+  function turnstileWidget() {
+    if (REP.demo || !REP.key || REP.wid !== null) { if (REP.wid !== null && window.turnstile) window.turnstile.reset(REP.wid); REP.ts = null; return; }
+    const go = () => { REP.wid = window.turnstile.render('#rep-ts', { sitekey: REP.key, size: 'flexible', callback: t => { REP.ts = t; }, 'expired-callback': () => { REP.ts = null; }, 'error-callback': () => { REP.ts = null; } }); };
+    if (window.turnstile) return go();
+    const sc = document.createElement('script'); sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; sc.async = true; sc.onload = go;
+    sc.onerror = () => repMsg('The check that you are a person could not load. Please try again later.', true);
+    document.head.appendChild(sc);
+  }
+  function openReport() {
+    REP.ctx = reportContext(); $('rep-ctx').textContent = JSON.stringify(REP.ctx, null, 1); repMsg('');
+    $('rep-send').disabled = false; $('rep').showModal(); $('rep-t').focus(); turnstileWidget();
+  }
+  document.addEventListener('click', e => { if (e.target.closest('[data-rep]')) openReport(); });
+  $('rep-x').onclick = () => $('rep').close();
+  $('rep').addEventListener('click', e => { if (e.target === $('rep')) $('rep').close(); });   // a click on the backdrop
+  $('rep-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const text = $('rep-t').value.trim(), contact = $('rep-c').value.trim();
+    if (text.length < 5) { repMsg('Please say a little more about what went wrong.', true); $('rep-t').focus(); return; }
+    if (REP.demo) { repMsg('Preview only: nothing was sent.'); return; }
+    if (!REP.ts) { repMsg('One moment: the check below has not finished.', true); return; }
+    $('rep-send').disabled = true; repMsg('Sending…');
+    const res = await fetch('/api/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, contact, context: REP.ctx, turnstile: REP.ts }) })
+      .then(r => r.json()).catch(() => null);
+    if (res && res.ok) {
+      repMsg('Thank you, sent.'); $('rep-t').value = '';
+      setTimeout(() => { if ($('rep').open) $('rep').close(); }, 1600);
+    } else {
+      repMsg((res && res.error) || 'Could not send just now. Please try again.', true); $('rep-send').disabled = false;
+      REP.ts = null; if (window.turnstile && REP.wid !== null) window.turnstile.reset(REP.wid);
+    }
+  });
   // places table
   const PL = ['plaza', 'espanola', 'losalamos', 'pecos', 'vallegrande', 'skibase', 'snotel922', 'tesuque', 'deception', 'lake', 'baldy', 'truchas'];
   // your places: the spots saved on this device (the engine's store: localStorage, at most 8), at the top of Places with
