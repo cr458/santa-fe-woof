@@ -185,7 +185,7 @@ export async function onRequestGet(context) {
     const u = metric ? { t: "c", w: "kmh", p: "mm", s: "cm", h: "m" } : { t: "f", w: "mph", p: "in", s: "in", h: "ft" };
     const col = (rows, k) => rows.map((h) => h[k]).filter(Number.isFinite), sum = (a) => a.reduce((x, y) => x + y, 0);
     const lo = (a) => (a.length ? Math.min(...a) : null), hi = (a) => (a.length ? Math.max(...a) : null);
-    const forecastBlock = (H, w) => ({ run_utc: d01.init, run_local: local(init), answered_at_local: local(Math.floor(Date.now() / 6e4) * 6e4), current_hour: local(init + H[w.now] * 3.6e6),
+    const forecastBlock = (H, w) => ({ run_utc: d01.init, run_local: local(init), answered_at_local: local(Math.floor(Date.now() / 6e4) * 6e4), nearest_hour_to_now: local(init + H[w.now] * 3.6e6),
       first_row: local(init + H[w.from] * 3.6e6), timezone: `America/Denver (${tzName}, UTC${off < 0 ? "−" : "+"}${Math.abs(off)})`, hours_left_in_run: H.length - w.now,
       new_runs: "twice a day, from the 5 am and 5 pm MST model runs, usually ready about 3½ hours later" });
     // a column with no values at all in this run (e.g. gusts) is left out, with a note
@@ -248,7 +248,7 @@ export async function onRequestGet(context) {
         },
         hours: rows,
         notes: [
-          "Each row is the hour starting at `time` (local time, with its UTC offset); the first is forecast.first_row. trailhead_* is the trailhead; top_* is the trail's high point.",
+          "Each row is for `time` (local time, with its UTC offset): temperatures and wind at that moment, precip and new snow in the hour ending then; the first row is the hour nearest to now. trailhead_* is the trailhead; top_* is the trail's high point.",
           "best_hours_up_top: for each day, the 3 hours between 8 am and 5 pm with the mildest feels-like temperature at the high point.",
           ...tnotes,
         ],
@@ -280,7 +280,7 @@ export async function onRequestGet(context) {
         }
         const np = near.p;
         S = { s: np.series, hours: d01.series_hours || d01.frame_hours, real: np.elev_ft, model: np.model_ground_ft, grid: String(np.grid).startsWith("d02") ? "333 m" : "1 km" };
-        substitute = { asked_for: { name: spot.name, lat: Math.round(spot.lat * 1e4) / 1e4, lon: Math.round(spot.lon * 1e4) / 1e4, [`ground_${u.h}`]: FT(here) },
+        substitute = { asked_for: { near: spot.name, lat: Math.round(spot.lat * 1e4) / 1e4, lon: Math.round(spot.lon * 1e4) / 1e4, [`ground_${u.h}`]: FT(here) },
           using: np.name, place: slugOf[np.id] || null, miles_away: r1(near.mi),
           height: Number.isFinite(here) ? (() => { const d = np.elev_ft - here, dt = (Math.abs(d) * (run.d01.dem?.lapse_f_per_1000ft || LAPSE_F_PER_1000FT)) / 1000;
             return `${np.name} is ${FT(Math.abs(d)).toLocaleString("en-US")} ${u.h} ${d < 0 ? "lower" : "higher"} than the spot asked for, so expect the spot to be about ${metric ? r1(dt * 5 / 9) + " °C" : r1(dt) + " °F"} ${d < 0 ? "colder" : "warmer"}.`; })() : null,
@@ -338,7 +338,7 @@ export async function onRequestGet(context) {
       hours,
       notes: [
         ...(substitute ? [`No forecast for the exact spot asked for in this run yet: these are ${substitute.using}'s, ${substitute.miles_away} mi away (see substituted).`] : []),
-        "Each row is the hour starting at `time` (local time, with its UTC offset); the first is forecast.first_row, normally the current hour. precip and new_snow are the amounts in that hour; precip is liquid (rain plus melted snow).",
+        "Each row is for `time` (local time, with its UTC offset): temperatures, wind, cloud and humidity at that moment; precip and new_snow are the amounts in the hour ending then (precip is liquid: rain plus melted snow). The first row is the hour nearest to now (forecast.first_row).",
         "Temperatures are moved from the model's ground to the real ground at this spot, about 3.6 °F per 1,000 ft (2 °C per 300 m).",
         wet ? "snow_level is the height above sea level where rain turns to snow; null means it is at the ground here, so anything falling is snow." : "No rain or snow anywhere in this run, so there is no snow level.",
         ...snotes,

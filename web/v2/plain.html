@@ -2375,7 +2375,7 @@ boot().then(D => {
       '- add &hours=24 to limit the hours, &units=metric for °C, km/h and mm',
       ...(here ? [`- the spot I'm looking at, ${here}`] : []),
       '',
-      'Each answer has hourly rows in local Mountain Time starting with the current hour, a summary, and links.page to show me the spot on the site. If ok is false, read its error sentence; if the answer has "substituted", say it is a nearby place\'s forecast.',
+      'Each answer has hourly rows in local Mountain Time starting with the hour nearest to now, a summary, and links.page to show me the spot on the site. If ok is false, read its error sentence; if the answer has "substituted", say it is a nearby place\'s forecast.',
       `Full guide for agents: ${SITE_URL}/llms.txt (names of places and trails: ${SITE_URL}/data/places.json)`,
       '',
       "It is a research forecast (the WOOF-ArWen weather model at 1 km, and 333 m around Santa Fe, from NOAA's HRRR), new about 8:30 am and 8:30 pm MST, not an official one: for watches and warnings use https://www.weather.gov/abq/. Credit it as \"Santa Fe 333 m forecast\" (CC BY 4.0).",
