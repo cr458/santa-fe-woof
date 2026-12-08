@@ -1,0 +1,66 @@
+# Santa Fe 333 m forecast
+
+> Hour-by-hour weather forecast for Santa Fe, New Mexico, and the mountains and valleys around it (Sangre de Cristo, Jemez, Rio Grande), for the next 48 hours. It comes from the WOOF-ArWen weather model, run at 1 km over northern New Mexico and at 333 m around Santa Fe, driven by NOAA's HRRR. New forecasts twice a day, from the 5 am and 5 pm MST model runs, usually ready about 3½ hours later. Not an official forecast: for watches and warnings, use the National Weather Service at https://www.weather.gov/abq/.
+
+This file is for programs and AI agents. People can use the site itself: https://santa-fe-woof.pages.dev/
+
+## Ask for a forecast
+
+One JSON endpoint, no key, open to any origin (CORS):
+
+- `GET https://santa-fe-woof.pages.dev/api/forecast?place=<slug>` — a named place, by its slug (see Places below)
+- `GET https://santa-fe-woof.pages.dev/api/forecast?q=<name>` — look a place up by name, e.g. `q=ski santa fe` (other likely matches come back in `other_matches`)
+- `GET https://santa-fe-woof.pages.dev/api/forecast?lat=<deg>&lon=<deg>` — any spot in the forecast area, decimal degrees (west is negative)
+- `GET https://santa-fe-woof.pages.dev/api/forecast?trail=<id>` — a trail: its trailhead and its high point, hour by hour, with the conditions up top and the best window (trail names also work through `q=`, and trail slugs through `place=`)
+- Any link to the site works too: swap `/?` for `/api/forecast?`. So a spot someone shared or saved, `https://santa-fe-woof.pages.dev/?at=35.6821,-105.9513&n=Home`, is `https://santa-fe-woof.pages.dev/api/forecast?at=35.6821,-105.9513&n=Home`. Its `t=` (an hour in UTC, e.g. `2026-12-10T01Z`) starts the rows at that hour.
+
+Options: `&hours=<n>` (how many hours; default all that remain in the run, up to 48) and `&units=metric` (°C, km/h, mm, cm, m; default °F, mph, in, ft).
+
+Examples:
+
+- https://santa-fe-woof.pages.dev/api/forecast?place=santa-fe-plaza
+- https://santa-fe-woof.pages.dev/api/forecast?q=tesuque%20peak&hours=24
+- https://santa-fe-woof.pages.dev/api/forecast?lat=35.7956&lon=-105.8022&units=metric
+- https://santa-fe-woof.pages.dev/api/forecast?trail=winsor-254&hours=12
+
+What comes back (`schema: sfwx.forecast/v1`):
+
+- `place`: the name, slug, latitude and longitude, the real ground height and the model's ground height, and the grid used (`333 m` inside the Santa Fe nest, `1 km` elsewhere).
+- `forecast`: when the model run started (`run_utc`, `run_local`), the time zone, and how many hours are left in the run.
+- `summary`: low and high temperature, strongest wind and gust, total precipitation and new snow over the hours returned, and whether the run has any rain or snow at all.
+- `hours`: one row per hour, starting with the current hour. Each row has `time` (local, with its UTC offset), `temp`, `feels_like` (wind chill), `wind`, `gust`, `wind_from` (16-point compass), `cloud_cover_pct`, `humidity_pct`, `precip` and `new_snow` (the amounts in that hour; precip is liquid, rain plus melted snow), `snow_depth`, and, when the run has rain or snow, `snow_level`. Every name carries its unit, e.g. `temp_f`, `wind_mph`, `precip_in`.
+- For a trail, `trail` replaces `place` (length, climb, the way it faces, trailhead and top), each hour has `trailhead_temp` and `top_*` values, and `summary` adds `conditions_up_top` (e.g. snow-packed, freeze-thaw mud) and `best_window`.
+- `links.page`: the same spot on the site, to give to a person. `links.official_forecast`: the National Weather Service forecast for the spot.
+- `license`, `credit`, `disclaimer`.
+
+Errors are JSON with an `error` sentence: 400 for a malformed request, 404 for an unknown place (with `did_you_mean`) or trail (with the list of trails), 422 outside the forecast area (with the NWS link), 503 when a spot cannot be served yet (see below; it names the nearest place that can).
+
+How to read it:
+
+- Temperatures are moved from the model's ground to the real ground at the spot (about 3.6 °F per 1,000 ft), as on the site.
+- `snow_level` is a height above sea level, where rain turns to snow. `null` means it is at the ground there, so anything falling is snow. With no rain or snow anywhere in the run, the field is left out.
+- `gust` can be `null` for the first hour of a run, and in runs that did not keep gusts.
+- Twelve places have hourly series of their own: santa-fe-plaza, ski-santa-fe, deception-peak, lake-peak, santa-fe-baldy, tesuque-peak, santa-fe-snotel, truchas-peak, los-alamos, valle-grande, pecos, espanola. Every other spot is read from the model grid at that point. If a run lacks the file for that (a 503), use its `nearest_hourly_place`, or a trail.
+- People's saved places ("Your places") stay in their own browser; the site never sees them. A person can share one with you as a link (the site's share button), which you can query as above.
+
+## Places
+
+- https://santa-fe-woof.pages.dev/data/places.json — 132 named places (27 of them trails, with `trail_id`): towns, villages, neighbourhoods, peaks, trailheads and trails, lakes, landmarks and Ski Santa Fe. Each has `slug`, `name`, `kind`, `area`, `lat`, `lon` and `elev_ft`.
+
+The forecast area is 35.31–36.39° N and 105.07–107.00° W (Santa Fe, Española, Los Alamos, Pecos, Las Vegas, the Pecos Wilderness and the Jemez). The 333 m nest covers 35.49–35.94° N and 105.65–106.13° W.
+
+## Links for people
+
+The site opens any spot from its address: `https://santa-fe-woof.pages.dev/?p=<slug>` or `?at=<lat>,<lon>&n=<name>`, with optional `&t=<hour in UTC, e.g. 2026-12-10T01Z>` and `&f=<map: t2, freeze, snow, wspd, precip, wchill, snowlvl, rh>`.
+
+## Bulk data
+
+- https://santa-fe-woof.pages.dev/api/data/live/latest.json — the current run and where its files are.
+- Each run's files (Source Cooperative): `manifest.json` (grid, hours, field encodings), `points.json` (the twelve hourly series), and 8-bit PNG sprite sheets, one per field (`f_<field>.png`: value = offset + scale × byte, 255 = missing; one frame per hour, stacked top to bottom, each with its rows north to south).
+- The whole archive as an Icechunk (Zarr) store: https://data.source.coop/geovibes/aeromancy/forecasts/santa-fe-woof/store.icechunk
+
+## Licence and credit
+
+The forecast data is licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Credit it as: "Santa Fe 333 m forecast (santa-fe-woof.pages.dev), from the WOOF-ArWen weather model driven by NOAA's HRRR." The HRRR input is NOAA's, in the public domain. Place search uses the US Census geocoder and © OpenStreetMap contributors.
+
+Please cache what you fetch for a few minutes; forecasts change only twice a day.
