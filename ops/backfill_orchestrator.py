@@ -414,6 +414,8 @@ def run_worker_loop(
             staging_key = cand.get("staging_key")
             prep_url = cand.get("prepared_url") or ""
             consumed_staging = False
+            succeeded = False
+            st = "retry"
             try:
                 # 1. Reuse pre-staged CPU bundle if prep-feeder already prepared it (0 s GPU idle!)
                 if prep_url:
@@ -453,11 +455,18 @@ def run_worker_loop(
                 )
 
                 # 3. Run live_job.py detached + 60 s heartbeat polling (no STS during compute!)
+                prev_err = str(cand.get("last_error") or "")
+                eff_tier = speed_tier
+                if cand.get("attempts", 1) >= 2 and ("DeferredHealthError" in prev_err or "non-finite" in prev_err):
+                    tier_ladder = ["turbo", "fast", "balanced", "near-exact"]
+                    idx = tier_ladder.index(speed_tier) if speed_tier in tier_ladder else 1
+                    eff_tier = tier_ladder[min(len(tier_ladder) - 1, idx + int(cand["attempts"]) - 1)]
+                    logw(f"Stability step-down for {cyc_z} (attempt {cand['attempts']}): speed_tier {speed_tier} -> {eff_tier}")
                 cmd = [
                     "python3", "-u", "/content/live_job.py",
                     "--mode", "backfill", "--cycle", cyc, "--hours", str(hrs),
                     "--profile", profile, "--pbl", pbl,
-                    "--clock", "fixed", "--speed-tier", speed_tier,
+                    "--clock", "fixed", "--speed-tier", eff_tier,
                     "--buffer-km", "50,0", "--d02-history-s", "3600", "--restart-interval-s", "0",
                     "--patch-script", "/content/apply_woof_speed_patches.py",
                     "--work-dir", "/content/sf_bf_run",
@@ -518,19 +527,29 @@ def run_worker_loop(
                     "completed_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 })
                 completed_here += 1
-                logw(f"DONE {cyc_z}: wall={wall_s:.0f}s (graph={use_graph}), cu_delta={cu_delta:.2f}, bal={bal_after:.2f} CU")
+                succeeded = True
+                logw(f"DONE {cyc_z}: wall={wall_s:.0f}s (tier={eff_tier}, graph={use_graph}), cu_delta={cu_delta:.2f}, bal={bal_after:.2f} CU")
 
             except Exception as e:
                 bal_after = S.colab_balance(colab_bin)
                 err_s = str(e)[-400:]
                 st = "failed" if cand["attempts"] >= max_attempts else "retry"
-                update_record(queue_path, cyc, {"status": st, "prepared_url": None, "staging_key": None, "last_error": err_s})
+                is_numeric_err = ("DeferredHealthError" in err_s or "non-finite" in err_s)
+                upd = {"status": st, "last_error": err_s}
+                if not (is_numeric_err and st == "retry"):
+                    upd["prepared_url"] = None
+                    upd["staging_key"] = None
+                update_record(queue_path, cyc, upd)
                 logw(f"ERROR {cyc_z} -> {st}: {err_s}")
-                # Always stop the existing Colab session before recycling so we never orphan a runtime!
-                subprocess.run([colab_bin, "--config", cfg, "stop", "-s", sname], capture_output=True, timeout=30)
-                session_ready = False
+                if is_numeric_err and session_ready:
+                    # GPU VM is healthy — only the timestep blew up; keep warm session for next cycle!
+                    S.colab_exec(colab_bin, cfg, sname, "import shutil; shutil.rmtree('/content/sf_bf_run', ignore_errors=True)", timeout_s=30, retries=1)
+                else:
+                    # Always stop the existing Colab session before recycling so we never orphan a runtime!
+                    subprocess.run([colab_bin, "--config", cfg, "stop", "-s", sname], capture_output=True, timeout=30)
+                    session_ready = False
             finally:
-                if staging_key and consumed_staging:
+                if staging_key and consumed_staging and (succeeded or st == "failed"):
                     try:
                         S.s3_client_from_sts(S.mint_fresh_sts("sf-bf-clean")).delete_object(Bucket=S.S3_BUCKET, Key=staging_key)
                     except Exception:
