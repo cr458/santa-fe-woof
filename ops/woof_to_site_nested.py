@@ -16,6 +16,9 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import sys
+import time
+import zlib
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -233,9 +236,189 @@ def emit_grid_sprites(dom: dict, bbox: tuple[float, float, float, float], nx: in
     return meta_f, grid_meta, point_meta
 
 
+FRAME_SKIP_FIELDS = {"wdir"}
+
+
+def _paeth_vec(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> np.ndarray:
+    p = a.astype(np.int16) + b.astype(np.int16) - c.astype(np.int16)
+    pa = np.abs(p - a)
+    pb = np.abs(p - b)
+    pc = np.abs(p - c)
+    return np.where((pa <= pb) & (pa <= pc), a, np.where(pb <= pc, b, c)).astype(np.uint8)
+
+
+def encode_frame_paeth_deflate_raw(img2d: np.ndarray) -> bytes:
+    """Paeth-predict a 2-D uint8 grid and compress with raw DEFLATE (Z_FILTERED, level 9).
+
+    Decodes bit-identically in browsers via `DecompressionStream('deflate-raw')` + Paeth unfilter.
+    """
+    left = np.zeros_like(img2d)
+    left[:, 1:] = img2d[:, :-1]
+    up = np.zeros_like(img2d)
+    up[1:, :] = img2d[:-1, :]
+    ul = np.zeros_like(img2d)
+    ul[1:, 1:] = img2d[:-1, :-1]
+    resid = ((img2d.astype(np.int16) - _paeth_vec(left, up, ul).astype(np.int16)) & 0xFF).astype(np.uint8)
+    co = zlib.compressobj(9, zlib.DEFLATED, -15, 9, zlib.Z_FILTERED)
+    return co.compress(resid.tobytes()) + co.flush()
+
+
+def build_frames_bin(dom_dir: Path, manifest: dict) -> dict | None:
+    """Emit additive `frames.bin` with individually HTTP-Range-readable compressed map frames."""
+    grid = manifest.get("grid") or {}
+    nx, ny = int(grid.get("nx", 0)), int(grid.get("ny", 0))
+    nt = len(manifest.get("frame_hours") or [])
+    fields_meta = manifest.get("fields") or {}
+    if not (nx and ny and nt and fields_meta):
+        return None
+    fkeys = [k for k in fields_meta if k not in FRAME_SKIP_FIELDS and fields_meta[k].get("file")]
+    if not fkeys:
+        return None
+    blobs: list[bytes] = []
+    lens: dict[str, list[int]] = {}
+    for k in fkeys:
+        png_path = dom_dir / fields_meta[k]["file"]
+        if not png_path.exists():
+            continue
+        arr = np.asarray(Image.open(png_path), dtype=np.uint8)
+        if arr.ndim == 3:
+            arr = arr[..., 0]
+        if arr.shape != (nt * ny, nx):
+            continue
+        cube = arr.reshape(nt, ny, nx)
+        klens: list[int] = []
+        for t in range(nt):
+            blob = encode_frame_paeth_deflate_raw(cube[t])
+            blobs.append(blob)
+            klens.append(len(blob))
+        lens[k] = klens
+    if not lens:
+        return None
+    (dom_dir / "frames.bin").write_bytes(b"".join(blobs))
+    return {
+        "file": "frames.bin",
+        "codec": "paeth-deflate-raw",
+        "fields": list(lens.keys()),
+        "lens": lens,
+    }
+
+
+def emit_dem_bins(run_dir: Path, static_dir: Path, manifest: dict) -> None:
+    """Emit additive little-endian uint16 DEM files (`dem_crest.bin`, `dem_region.bin`) for Range reads."""
+    dem = manifest.get("dem")
+    if not isinstance(dem, dict):
+        return
+    for kind in ("crest", "region"):
+        info = dem.get(kind)
+        if not isinstance(info, dict):
+            continue
+        dst = run_dir / f"dem_{kind}.bin"
+        u16_src = static_dir / f"dem_{kind}.u16"
+        png_src = (run_dir / info["file"]) if info.get("file") and (run_dir / info["file"]).exists() else (static_dir / f"dem_{kind}.png")
+        if u16_src.exists():
+            shutil.copy2(u16_src, dst)
+        elif png_src.exists():
+            rgb = np.asarray(Image.open(png_src).convert("RGB"), dtype=np.uint16)
+            ft = (rgb[..., 0] * 256 + rgb[..., 1]).astype("<u2")
+            dst.write_bytes(ft.tobytes())
+        else:
+            continue
+        info["bin"] = dst.name
+
+
+def build_boot_doc(run_dir: Path, d01: dict, d02: dict | None, latest: dict | None = None) -> dict:
+    """Build combined `boot.json` coalescing initial boot JSONs (trails stored summary-only)."""
+    def _read_opt(name: str):
+        p = run_dir / name
+        return json.loads(p.read_text()) if p.exists() else None
+
+    trails_raw = _read_opt("trails.json")
+    trails_summary = None
+    if isinstance(trails_raw, dict):
+        trails_summary = {
+            "schema": trails_raw.get("schema", "sfwx.trails/v1"),
+            "init": trails_raw.get("init"),
+            "trails": [{k: v for k, v in t.items() if k != "series"} for t in trails_raw.get("trails", [])],
+        }
+    if latest is None:
+        cyc = run_dir.name
+        latest = {
+            "schema": "sf-woof-latest-v1",
+            "cycle": cyc,
+            "init_utc": d01.get("init"),
+            "hours": max(0, len(d01.get("frame_hours") or []) - 1),
+            "status": "live",
+            "d01_manifest": f"runs/{cyc}/manifest.json",
+            **({"d02_manifest": f"runs/{cyc}/nest/manifest.json"} if d02 else {}),
+        }
+    towns_raw = _read_opt("towns.json")
+    towns_slim = None
+    if isinstance(towns_raw, dict):
+        towns_slim = {
+            "schema": towns_raw.get("schema", "sfwx.towns/v1"),
+            "towns": [{k: v for k, v in t.items() if k != "polys"} for t in towns_raw.get("towns", [])],
+        }
+    return {
+        "schema": "sfwx.boot/v1",
+        "latest": latest,
+        "d01": d01,
+        "d02": d02,
+        "points": _read_opt("points.json"),
+        "towns": towns_slim if towns_slim is not None else towns_raw,
+        "rivers": _read_opt("rivers.json"),
+        "verify": _read_opt("verify.json"),
+        **({"trails": trails_summary} if trails_summary is not None else {}),
+    }
+
+
+def augment_run_dir(
+    run_dir: Path,
+    static_dir: Path,
+    *,
+    latest_path: Path | None = None,
+    live_boot_out: Path | None = None,
+) -> dict:
+    """Add frame-indexed sprites, range-readable DEM bins, optional manifest keys, and `boot.json`."""
+    t0 = time.perf_counter()
+    d01_path = run_dir / "manifest.json"
+    d01 = json.loads(d01_path.read_text())
+    f1 = build_frames_bin(run_dir, d01)
+    if f1 is not None:
+        d01["frames"] = f1
+    emit_dem_bins(run_dir, static_dir, d01)
+    d01_path.write_text(json.dumps(d01, separators=(",", ":"), ensure_ascii=False))
+
+    d02 = None
+    d02_path = run_dir / "nest" / "manifest.json"
+    if d02_path.exists():
+        d02 = json.loads(d02_path.read_text())
+        f2 = build_frames_bin(run_dir / "nest", d02)
+        if f2 is not None:
+            d02["frames"] = f2
+        d02_path.write_text(json.dumps(d02, separators=(",", ":"), ensure_ascii=False))
+
+    latest = json.loads(latest_path.read_text()) if (latest_path and latest_path.exists()) else None
+    boot = build_boot_doc(run_dir, d01, d02, latest=latest)
+    boot_bytes = json.dumps(boot, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    (run_dir / "boot.json").write_bytes(boot_bytes)
+    if live_boot_out is not None:
+        live_boot_out.write_bytes(boot_bytes)
+    dt_s = time.perf_counter() - t0
+    stats = {
+        "seconds": round(dt_s, 3),
+        "d01_frames_bytes": (run_dir / "frames.bin").stat().st_size if (run_dir / "frames.bin").exists() else 0,
+        "d02_frames_bytes": (run_dir / "nest" / "frames.bin").stat().st_size if (run_dir / "nest" / "frames.bin").exists() else 0,
+        "dem_crest_bin_bytes": (run_dir / "dem_crest.bin").stat().st_size if (run_dir / "dem_crest.bin").exists() else 0,
+        "dem_region_bin_bytes": (run_dir / "dem_region.bin").stat().st_size if (run_dir / "dem_region.bin").exists() else 0,
+        "boot_json_bytes": len(boot_bytes),
+    }
+    print(f"Augmented run {run_dir} in {dt_s:.2f}s: {stats}")
+    return stats
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--d01-sfc", type=Path, required=True)
+    ap.add_argument("--d01-sfc", type=Path)
     ap.add_argument("--d01-static", type=Path)
     ap.add_argument("--d02-sfc", type=Path)
     ap.add_argument("--d02-static", type=Path)
@@ -245,11 +428,26 @@ def main() -> None:
     ap.add_argument("--static-dir", type=Path, default=STATIC_DEFAULT)
     ap.add_argument("--trails", type=Path, default=ROOT / "config" / "sf_trails.geojson",
                     help="Optional curated GeoJSON trail catalog to emit per-trail forecasts (`trails.json`)")
-    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--out", type=Path)
+    ap.add_argument("--augment-run", type=Path,
+                    help="Offline mode: add additive frames.bin, dem_*.bin, and boot.json to an existing run directory")
+    ap.add_argument("--latest-json", type=Path, help="Optional latest.json to embed in boot.json during --augment-run")
+    ap.add_argument("--live-boot-out", type=Path, help="Optional path to also write top-level live/boot.json")
     ap.add_argument("--base-url", default="https://data.source.coop/geovibes/aeromancy/forecasts/santa-fe-woof")
     ap.add_argument("--note", default="WOOF-ArWen research forecast, not an official NWS product")
     ap.add_argument("--fallback", action="store_true")
     args = ap.parse_args()
+
+    if args.augment_run is not None:
+        augment_run_dir(
+            args.augment_run,
+            args.static_dir,
+            latest_path=args.latest_json,
+            live_boot_out=args.live_boot_out,
+        )
+        return
+    if not args.d01_sfc or not args.out:
+        ap.error("--d01-sfc and --out are required unless --augment-run is set")
 
     d1 = load_domain(args.d01_sfc, args.d01_static, subsample=1)
     d2_sub = args.d02_subsample
@@ -541,6 +739,10 @@ def main() -> None:
     (args.out / "points.json").write_text(json.dumps({"schema": "sfwx.points/v2", "sample": False, "points": pts}, separators=(",", ":")))
     if not (args.out / "verify.json").exists():
         (args.out / "verify.json").write_text(json.dumps({"schema": "sfwx.verify/v1", "sample": False, "rows": []}, indent=1))
+    try:
+        augment_run_dir(args.out, args.static_dir)
+    except Exception as e:
+        print(f"WARNING: augment_run_dir failed (continuing with base bundle): {e}", file=sys.stderr, flush=True)
     total_bytes = sum(f.stat().st_size for f in args.out.rglob("*") if f.is_file())
     print(f"Built v2 site bundle at {args.out}: init={d1['init']:%Y-%m-%dT%HZ}, d01={nx1}x{ny1} ({d1['nt']} frames), d02={'yes' if d2 else 'no'}, pts={len(pts)}, {total_bytes/1e6:.2f} MB")
 

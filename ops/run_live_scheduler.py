@@ -532,8 +532,9 @@ def flip_latest_manifest(
     profile: str,
     bundle_bytes: int,
     prov: dict | None = None,
+    boot_path: Path | None = None,
 ) -> None:
-    """Atomically flip live/latest.json to `cycle` (with S3 retry)."""
+    """Atomically flip live/boot.json (if present) and live/latest.json to `cycle` (with S3 retry)."""
     cyc_z = cycle if cycle.endswith("Z") else f"{cycle}Z"
     if prov is None:
         prov = json.loads(urllib.request.urlopen(f"{PUBLIC_BASE}/live/runs/{cyc_z}/provenance.json", timeout=30).read())
@@ -559,6 +560,21 @@ def flip_latest_manifest(
     }
     body = (json.dumps(latest, indent=2) + "\n").encode("utf-8")
     s3 = s3_client_from_sts(sts)
+    if boot_path is not None and boot_path.exists():
+        try:
+            boot_doc = json.loads(boot_path.read_text())
+            boot_doc["latest"] = latest
+            boot_body = json.dumps(boot_doc, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+            _s3_call_with_retry(
+                f"put live/boot.json -> {cyc_z}",
+                lambda: s3.put_object(
+                    Bucket=S3_BUCKET, Key=f"{S3_PREFIX}/live/boot.json",
+                    Body=boot_body, ContentType="application/json", CacheControl="public, max-age=60",
+                ),
+            )
+            log(f"Flipped live/boot.json -> {cyc_z} ({len(boot_body)/1e3:.1f} kB)")
+        except Exception as e:
+            log(f"WARNING: live/boot.json flip failed (continuing with live/latest.json): {e}")
     _s3_call_with_retry(
         f"put live/latest.json -> {cyc_z}",
         lambda: s3.put_object(
@@ -635,10 +651,11 @@ def postprocess_site_and_icechunk(
             n_site += 1
         log(f"Uploaded complete host-rendered web bundle ({n_site} files, {bundle_bytes/1e6:.2f} MB) -> {sub_prefix}")
 
-        # 2. Flip live/latest.json RIGHT NOW so a transient Icechunk S3 5xx never holds back a verified forecast!
+        # 2. Flip live/boot.json + live/latest.json RIGHT NOW so a transient Icechunk S3 5xx never holds back a verified forecast!
         if flip_latest:
             flip_latest_manifest(
                 cycle, sts, hours=hours, profile=profile, bundle_bytes=bundle_bytes, prov=prov,
+                boot_path=site_dir / "boot.json",
             )
 
         # 3. Append to Icechunk + stitch monthly analysis (icechunk_store.py has 4x exponential retries)

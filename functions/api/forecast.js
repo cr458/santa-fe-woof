@@ -13,9 +13,12 @@
  * Twelve named places carry hourly series in the run's points.json and are read from there, as the page does. Any
  * other spot is read from the run's point.bin (cell-major bytes: two small range reads, no image decoding, so it fits
  * the free plan's CPU time), with temperatures moved from the model's ground to the real ground as on the page. Until
- * a run carries point.bin, other spots answer 503 and name the twelve. Data: CC BY 4.0. Nothing is logged or stored.
+ * a run carries point.bin, other spots get the nearest of the twelve within 10 mi, said so in `substituted`. Each answer
+ * also lists the National Weather Service alerts in effect at the spot (`alerts`, functions/_lib/nws_alerts.js).
+ * Data: CC BY 4.0. Nothing is logged or stored.
  */
-import { nearestPlace, searchLocations, windChillF, nwsFallbackUrl, haversineMi, D01_BOUNDS, D02_BOUNDS, LAPSE_F_PER_1000FT } from "../../web/v2/live_client.js";
+import { nearestPlace, searchLocations, windChillF, nwsFallbackUrl, haversineMi, D01_BOUNDS, D02_BOUNDS, LAPSE_F_PER_1000FT, alertsAt } from "../../web/v2/live_client.js";
+import { areaAlerts } from "../_lib/nws_alerts.js";
 
 const UPSTREAM = "https://data.source.coop/geovibes/aeromancy/forecasts/santa-fe-woof";
 const LICENSE = "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)";
@@ -132,6 +135,8 @@ export async function onRequestGet(context) {
   if (![...q.keys()].length) return json({ ...help, places: `${base}/data/places.json`, license: LICENSE }, 200, 3600);
   const metric = (q.get("units") || "").toLowerCase().startsWith("m");
   try {
+    // the NWS alerts in the area, asked for at once; at most 2.5 s, and the forecast never waits on a failure
+    const alertsP = Promise.race([areaAlerts(context), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 2500))]).catch(() => null);
     // the run
     const latest = await cachedJSON(context, `${UPSTREAM}/live/latest.json`, 60);
     const runBase = latest.base_url || `${UPSTREAM}/live/runs/${latest.cycle}`;
@@ -175,6 +180,18 @@ export async function onRequestGet(context) {
     // hours: from now, or from the share link's t= (an hour still to come), for &hours= of them
     const init = Date.parse(d01.init), off = (d01.tz && d01.tz.offset_hours) ?? -7, tzName = (d01.tz && d01.tz.name) || "MST";
     const local = (ms) => new Date(ms + off * 3.6e6).toISOString().slice(0, 16) + `${off < 0 ? "-" : "+"}${String(Math.abs(off)).padStart(2, "0")}:00`;
+    // the alerts covering these spots (a trail: its trailhead and its top), official text and local times; null if unknown
+    const alertsFor = async (spots) => {
+      const a = await alertsP;
+      if (!a) return null;
+      const got = new Map();
+      for (const [la, lo] of spots) for (const x of alertsAt(a.alerts, a.zones, la, lo)) got.set(x.id, x);
+      const t = (iso) => (iso && Number.isFinite(Date.parse(iso)) ? local(Date.parse(iso)) : null);
+      return [...got.values()].map((x) => ({ event: x.event, severity: x.severity, urgency: x.urgency, headline: x.headline, from_local: t(x.onset), until_local: t(x.ends),
+        message_expires_local: t(x.expires), area: x.area, description: x.description, instruction: x.instruction || null, issued_by: x.sender }));
+    };
+    const alertNote = (al) => (al == null ? ["alerts: the National Weather Service's alerts could not be checked just now; see links.official_forecast."]
+      : al.length ? ["alerts: the National Weather Service's watches, warnings and advisories in effect here. They are official (this forecast is not): tell the person about them first."] : []);
     const span = (H) => {
       const step = (H[1] - H[0]) || 1, now = Math.max(0, Math.min(H.length - 1, Math.round((Date.now() - init) / 3.6e6 / step)));
       const tq = Date.parse(P("t").replace(/Z$/, ":00Z")), ti = H.findIndex((h) => init + h * 3.6e6 === tq), from = ti >= now ? ti : now;
@@ -232,11 +249,13 @@ export async function onRequestGet(context) {
       }
       dropEmpty(rows, [`top_gust_${u.w}`], tnotes);
       const page = new URL(base + "/"); page.searchParams.set("at", `${(+th.lat).toFixed(4)},${(+th.lon).toFixed(4)}`); page.searchParams.set("n", tr.name);
+      const talerts = await alertsFor([[+th.lat, +th.lon], [+top.lat, +top.lon]].filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b)));
       return json({
         trail: { trail: tr.id, name: tr.name, area: tr.area || null, activities: tr.activities || [], [`length_${metric ? "km" : "mi"}`]: metric ? r1(tr.distance_mi * 1.609344) : tr.distance_mi,
           [`climb_${u.h}`]: FT(tr.elev_span_ft), faces: tr.dominant_aspect || null, grid: String(tr.grid).startsWith("d02") ? "333 m" : "1 km",
           trailhead: { lat: th.lat, lon: th.lon, [`ground_${u.h}`]: FT(th.elev_ft) }, top: { lat: top.lat, lon: top.lon, [`ground_${u.h}`]: FT(top.elev_ft) } },
         forecast: forecastBlock(H, w),
+        alerts: talerts,
         summary: {
           conditions_up_top: sm.condition || null, note: sm.condition_note || null,
           best_hours_up_top: best,
@@ -250,6 +269,7 @@ export async function onRequestGet(context) {
         notes: [
           "Each row is for `time` (local time, with its UTC offset): temperatures and wind at that moment, precip and new snow in the hour ending then; the first row is the hour nearest to now. trailhead_* is the trailhead; top_* is the trail's high point.",
           "best_hours_up_top: for each day, the 3 hours between 8 am and 5 pm with the mildest feels-like temperature at the high point.",
+          ...alertNote(talerts),
           ...tnotes,
         ],
         ...tail(th.lat, th.lon, page),
@@ -322,12 +342,14 @@ export async function onRequestGet(context) {
 
     if (w.from !== w.now) page.searchParams.set("t", new Date(init + S.hours[w.from] * 3.6e6).toISOString().slice(0, 13) + "Z");
     const pageUrl = page.toString().replace(/%2C/g, ",");
+    const salerts = await alertsFor([[spot.lat, spot.lon]]);
     return json({
       ...(substitute ? { substituted: substitute } : {}),
       place: { name: spot.name, place: spot.slug, kind: spot.kind, lat: Math.round(spot.lat * 1e4) / 1e4, lon: Math.round(spot.lon * 1e4) / 1e4,
         [`ground_${u.h}`]: FT(S.real), [`model_ground_${u.h}`]: FT(S.model), grid: S.grid },
       ...(also.length ? { other_matches: also } : {}),
       forecast: forecastBlock(S.hours, w),
+      alerts: salerts,
       summary: {
         [`low_${u.t}`]: temps.length ? Math.min(...temps) : null, [`high_${u.t}`]: temps.length ? Math.max(...temps) : null,
         [`max_wind_${u.w}`]: winds.length ? Math.max(...winds) : null, ...(gusts.length ? { [`max_gust_${u.w}`]: Math.max(...gusts) } : {}),
@@ -338,6 +360,7 @@ export async function onRequestGet(context) {
       hours,
       notes: [
         ...(substitute ? [`No forecast for the exact spot asked for in this run yet: these are ${substitute.using}'s, ${substitute.miles_away} mi away (see substituted).`] : []),
+        ...alertNote(salerts),
         "Each row is for `time` (local time, with its UTC offset): temperatures, wind, cloud and humidity at that moment; precip and new_snow are the amounts in the hour ending then (precip is liquid: rain plus melted snow). The first row is the hour nearest to now (forecast.first_row).",
         "Temperatures are moved from the model's ground to the real ground at this spot, about 3.6 °F per 1,000 ft (2 °C per 300 m).",
         wet ? "snow_level is the height above sea level where rain turns to snow; null means it is at the ground here, so anything falling is snow." : "No rain or snow anywhere in this run, so there is no snow level.",

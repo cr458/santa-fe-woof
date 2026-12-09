@@ -1,12 +1,14 @@
 /**
  * Cloudflare Pages Function: GET /api/alerts
  *
- * Proxies official NWS active weather alerts for the Santa Fe domain
- * (Santa Fe County / Sangre de Cristo Mountains) with a compliant User-Agent
- * and 5-minute edge caching. Zero API keys, $0 on Cloudflare Pages free tier.
+ * The National Weather Service's watches, warnings and advisories in effect anywhere in the forecast area
+ * (functions/_lib/nws_alerts.js): each with the zones it names, its own outline when it has one, and its colour and
+ * rank on the NWS hazard map, so a page or a program can tell which cover a spot without sending the spot anywhere
+ * (`zone_outlines`: the outlines of the zones these alerts name, all a spot check needs; every zone in the area:
+ * /data/nws_zones.json; matching: web/v2/live_client.js alertsAt). Cached at the edge for 5 minutes.
+ * No key, no logging. The alerts are NOAA's, in the public domain.
  */
-const NWS_ALERTS_URL =
-  "https://api.weather.gov/alerts/active?point=35.687,-105.860";
+import { areaAlerts } from "../_lib/nws_alerts.js";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -15,66 +17,25 @@ const CORS_HEADERS = {
 };
 
 export async function onRequest(context) {
-  if (context.request.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  if (context.request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
+  if (context.request.method !== "GET" && context.request.method !== "HEAD") {
+    return new Response(JSON.stringify({ ok: false, error: "Method not allowed" }), { status: 405, headers: CORS_HEADERS });
   }
-
-  const cache = caches.default;
-  const cacheKey = new Request(new URL(context.request.url).toString(), { method: "GET" });
-  const cached = await cache.match(cacheKey);
-  if (cached) return cached;
-
+  let body, status = 200, cc = "public, max-age=120";
   try {
-    const resp = await fetch(NWS_ALERTS_URL, {
-      headers: {
-        "User-Agent": "santa-fe-woof-forecast/1.0 (https://github.com/cr458/santa-fe-woof)",
-        Accept: "application/geo+json",
-      },
-      cf: { cacheTtl: 300, cacheEverything: true },
-    });
-    if (!resp.ok) {
-      return new Response(
-        JSON.stringify({ schema: "sfwx.alerts/v1", ok: false, status: resp.status, alerts: [] }),
-        { status: 502, headers: { ...CORS_HEADERS, "Cache-Control": "public, max-age=60" } },
-      );
-    }
-    const raw = await resp.json();
-    const alerts = (raw.features || []).map((f) => {
-      const p = f.properties || {};
-      return {
-        id: p.id || f.id,
-        event: p.event || "",
-        severity: p.severity || "",
-        certainty: p.certainty || "",
-        urgency: p.urgency || "",
-        headline: p.headline || p.event || "",
-        area: p.areaDesc || "",
-        onset: p.onset || p.effective || null,
-        expires: p.expires || p.ends || null,
-        description: p.description || "",
-        instruction: p.instruction || "",
-        sender: p.senderName || "NWS Albuquerque",
-      };
-    });
-
-    const body = JSON.stringify({
-      schema: "sfwx.alerts/v1",
-      ok: true,
-      fetched_utc: new Date().toISOString(),
-      source: NWS_ALERTS_URL,
-      count: alerts.length,
-      alerts,
-    });
-    const out = new Response(body, {
-      status: 200,
-      headers: { ...CORS_HEADERS, "Cache-Control": "public, max-age=300, s-maxage=300" },
-    });
-    context.waitUntil(cache.put(cacheKey, out.clone()));
-    return out;
+    const a = await areaAlerts(context);
+    body = {
+      schema: "sfwx.alerts/v2", ok: true, fetched_utc: a.fetched_utc,
+      source: "National Weather Service, api.weather.gov (public domain)",
+      area: "the forecast area, 35.31–36.39° N and 105.07–107.00° W",
+      how_to_match: "An alert with `polygons` covers the spots inside them; one without covers the spots in any of its `zones` (their outlines: `zone_outlines`, [lon, lat] rings). Colours and ranks: the NWS hazard map's (rank 1 first).",
+      count: a.alerts.length, alerts: a.alerts,
+      zone_outlines: a.zones.filter((z) => a.alerts.some((x) => !x.polygons && x.zones.includes(z.id))),
+    };
   } catch (err) {
-    return new Response(
-      JSON.stringify({ schema: "sfwx.alerts/v1", ok: false, error: String(err), alerts: [] }),
-      { status: 502, headers: { ...CORS_HEADERS, "Cache-Control": "public, max-age=60" } },
-    );
+    status = 502; cc = "public, max-age=60";
+    body = { schema: "sfwx.alerts/v2", ok: false, error: "The alerts could not be loaded just now.", detail: String((err && err.message) || err).slice(0, 200), alerts: [] };
   }
+  const headers = { ...CORS_HEADERS, "Cache-Control": cc };
+  return new Response(context.request.method === "HEAD" ? null : JSON.stringify(body), { status, headers });
 }

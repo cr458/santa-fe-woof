@@ -30,3 +30,18 @@
 
 /data/dem_*.u16
   Cache-Control: public, max-age=604800
+
+/data/nws_zones.json
+  Cache-Control: public, max-age=86400
+
+/data/nws_hazards.json
+  Cache-Control: public, max-age=86400
+
+/data/roads.json
+  Cache-Control: public, max-age=604800
+
+/data/ski_runs.json
+  Cache-Control: public, max-age=604800
+
+/icons/*
+  Cache-Control: public, max-age=604800

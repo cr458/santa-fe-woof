@@ -4,17 +4,25 @@
  * Strictly allow-listed read-only edge cache in front of Source Cooperative's public
  * Santa Fe WOOF forecast prefix. Source Coop sends `Cache-Control: private, no-cache`
  * (`cf-cache-status: DYNAMIC`); proxying through Cloudflare Pages adds:
- *   - `live/latest.json`: 60 s edge cache + 5 min stale-while-revalidate (~20 ms TTFB)
+ *   - `live/latest.json` and `live/boot.json`: 60 s edge cache + 5 min stale-while-revalidate (~20 ms TTFB)
  *   - `live/runs/<cycle>/*`: 1 year immutable edge + browser cache (0 ms repeat loads!)
+ *   - a run's `point.bin` and `dem_*.bin` are read in byte ranges (one spot's rows, about 1 KB): those pass straight
+ *     through to Source Cooperative and back (206), not cached here and not logged, so a spot's forecast never needs
+ *     the whole file.
+ *   - a run's `frames.bin` is read in byte ranges per (field, forecast hour) — identical for every visitor — so its
+ *     immutable 206 responses are edge-cached keyed by range.
  *
  * Zero secrets, zero API keys, $0 on Cloudflare Pages free tier (100k req/day).
  */
 const UPSTREAM_ROOT =
   "https://data.source.coop/geovibes/aeromancy/forecasts/santa-fe-woof";
 
-// Strict allow-list: only live/latest.json and immutable live/runs/<cycle>/... files
+// Strict allow-list: only live/latest.json, live/boot.json, and immutable live/runs/<cycle>/... files
 const ALLOWED_PATH_RE =
-  /^live\/(?:latest\.json|runs\/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}Z\/[A-Za-z0-9_./-]+\.(?:json|geojson|png))$/;
+  /^live\/(?:latest\.json|boot\.json|runs\/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}Z\/[A-Za-z0-9_./-]+\.(?:json|geojson|png|bin))$/;
+// point.bin is only served in ranges: one simple range of at most this many bytes
+const RANGE_RE = /^bytes=(\d{1,9})-(\d{1,9})$/;
+const MAX_RANGE = 65536;
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -38,7 +46,54 @@ export async function onRequest(context) {
     );
   }
 
-  const isLatest = relPath === "live/latest.json";
+  if (relPath.endsWith(".bin")) {
+    const m = RANGE_RE.exec(context.request.headers.get("Range") || "");
+    if (!m || +m[2] < +m[1] || +m[2] - +m[1] >= MAX_RANGE) {
+      return new Response(JSON.stringify({ ok: false, error: "Read this file in byte ranges (Range: bytes=a-b, up to 64 KB)" }), {
+        status: 416, headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+      });
+    }
+    // Public frame-indexed map slices (`frames.bin`) depend only on (field, hour), never on user coordinates,
+    // so edge-caching them by range avoids upstream Source Cooperative RTTs. Point and DEM reads are never cached.
+    const cacheableRange = relPath.endsWith("/frames.bin");
+    const rangeCache = cacheableRange ? caches.default : null;
+    const rangeCacheKey = cacheableRange
+      ? new Request(`${new URL(context.request.url).toString()}?__range=${m[1]}-${m[2]}`, { method: "GET" })
+      : null;
+    if (rangeCache) {
+      const hit = await rangeCache.match(rangeCacheKey);
+      if (hit) {
+        const headers = new Headers(hit.headers);
+        headers.delete("X-Range-Cached");
+        return context.request.method === "HEAD"
+          ? new Response(null, { status: 206, headers })
+          : new Response(hit.body, { status: 206, headers });
+      }
+    }
+    const r = await fetch(`${UPSTREAM_ROOT}/${relPath}`, { headers: { Range: m[0] } });
+    if (r.status === 200) {
+      // upstream ignored the range: never stream the whole file through
+      if (r.body) r.body.cancel();
+      return new Response(JSON.stringify({ ok: false, error: "Upstream did not answer the range" }), {
+        status: 502, headers: { ...CORS_HEADERS, "Content-Type": "application/json", "Cache-Control": "no-store" },
+      });
+    }
+    const headers = new Headers(CORS_HEADERS);
+    headers.set("Content-Type", "application/octet-stream");
+    headers.set("Cache-Control", r.status === 206 ? "public, max-age=31536000, s-maxage=31536000, immutable" : "public, max-age=30");
+    for (const k of ["Content-Range", "Content-Length", "ETag"]) if (r.headers.get(k)) headers.set(k, r.headers.get(k));
+    const out = new Response(context.request.method === "HEAD" ? null : r.body, { status: r.status, headers });
+    if (rangeCache && r.status === 206 && context.request.method === "GET") {
+      // Cache API stores 200 responses; wrap the exact sliced body with its Content-Range header and restore 206 on hit.
+      const toStore = out.clone();
+      const cacheHeaders = new Headers(headers);
+      cacheHeaders.set("X-Range-Cached", "1");
+      context.waitUntil(rangeCache.put(rangeCacheKey, new Response(toStore.body, { status: 200, headers: cacheHeaders })));
+    }
+    return out;
+  }
+
+  const isLatest = relPath === "live/latest.json" || relPath === "live/boot.json";
   const cacheTtl = isLatest ? 60 : 31536000;
   const cacheControl = isLatest
     ? "public, max-age=60, s-maxage=60, stale-while-revalidate=300"
@@ -54,10 +109,28 @@ export async function onRequest(context) {
   }
 
   const upstreamUrl = `${UPSTREAM_ROOT}/${relPath}`;
-  const resp = await fetch(upstreamUrl, {
+  let resp = await fetch(upstreamUrl, {
     method: "GET",
     cf: { cacheTtl, cacheEverything: true },
   });
+  // live/boot.json is only good while it names the same run as live/latest.json (the pipeline writes it just before
+  // flipping latest.json; a run published without it would leave it behind). If they differ, answer 404 so the page
+  // takes the latest.json path instead of showing an older run.
+  if (resp.ok && relPath === "live/boot.json") {
+    const [text, latest] = await Promise.all([
+      resp.text(),
+      fetch(`${UPSTREAM_ROOT}/live/latest.json`, { cf: { cacheTtl: 60, cacheEverything: true } })
+        .then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ]);
+    let cycle = null;
+    try { cycle = JSON.parse(text)?.latest?.cycle ?? null; } catch { /* unreadable: treated as behind */ }
+    if (!latest || !cycle || cycle !== latest.cycle) {
+      return new Response(JSON.stringify({ error: "boot.json is not for the latest run; use live/latest.json" }), {
+        status: 404, headers: { ...CORS_HEADERS, "Content-Type": "application/json", "Cache-Control": "public, max-age=30" },
+      });
+    }
+    resp = new Response(text, { status: 200, headers: resp.headers });
+  }
   if (!resp.ok) {
     return new Response(resp.body, {
       status: resp.status,

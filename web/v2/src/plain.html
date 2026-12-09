@@ -11,9 +11,103 @@
 <meta property="og:description" content="Hour-by-hour forecast for Santa Fe and the mountains around it, from a weather model run at 1 km, and at 333 m around the city: temperature, wind, snow and more for the next two days.">
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="data:image/svg+xml,<svg viewBox='0 0 128 128' xmlns='http://www.w3.org/2000/svg'><path fill='%232C6A1E' d='M113.69,45.18l-11.26,4.32L80.09,98.67l-36.13,24.59c0,0,24.87,2.06,44.2-11.07  s29.09-30.22,32.29-44.11c3.19-13.89,1.69-18.02,1.69-18.02L113.69,45.18z'/><path fill='%2346A03A' d='M82.53,36.17c0,0-7.13,0.94-10.89,13.51s-1.69,22.52-10.14,33.41S45.36,98.11,31.85,95.48  c-18.46-3.59-17.27-17.1-22.9-17.83C4.63,77.09,2,90.98,8.57,102.05s19.33,19.71,33.22,21.02c13.89,1.31,38.1-6.57,51.62-27.41  S108.62,60,109,50.62S96.42,36.35,96.42,36.35L82.53,36.17z'/><path fill='%23B9E58E' d='M86.1,49.92c-3.1-2.39-7.04,1.27-8.59,7.04c-1.55,5.77-1.69,10.7-2.53,13.51s-3.1,6.76-0.14,8.45  c2.96,1.69,5.91-3.8,7.04-8.02c1.13-4.22,2.11-10,3.66-12.81S88.54,51.8,86.1,49.92z'/><path fill='%23B9E58E' d='M72.77,82.53c-3.19-1.13-3.85,1.6-4.41,2.44s-1.6,2.91,0.19,4.04c1.99,1.26,3.57-0.19,4.5-1.6  C73.99,86,74.59,83.17,72.77,82.53z'/><path fill='%2398B71E' d='M85.06,38.61c2.35,2.25-0.94,4.5,0.75,5.82c1.99,1.55,7.6-1.6,12.2-0.09s4.41,6.95,7.79,7.32  c3.38,0.38,3.28-2.82,7.88-2.16c4.6,0.66,6.76,6.66,9.01,6.01s1.03-8.07-4.41-13.23c-4.34-4.11-7.23-4.97-7.51-6.95  c-0.28-1.97,1.78-11.07,2.44-15.58c0.66-4.5,0.47-10.7-5.16-13.51c-5.63-2.82-10.42-0.19-11.36,1.41c-1.14,1.93-0.73,4.64,4.04,2.82  c4.41-1.69,7.41,2.35,6.85,6.29s-3.57,9.57-5.35,11.83s-2.72,3.57-4.04,3.85c-1.31,0.28-5.63-0.47-9.67-0.28  c-4.81,0.22-9.85,2.63-9.2,4.6S83.23,36.85,85.06,38.61z'/></svg>">
+<script>
+// Start the combined boot bundle and NWS alerts immediately (before fonts/scripts) so they arrive while HTML parses,
+// and chain the current hour's map frame + any saved spot's point/DEM byte ranges as soon as boot.json lands.
+const __preview = !!document.querySelector('meta[name="sf-data-root"]');
+window.SF_RANGE_PREFETCH = new Map();
+window.SF_RANGE_PREFETCH.ready = new Map();
+window.SF_ALERTS_URL = __preview ? 'sc/alerts.json' : '/api/alerts';
+window.SF_ALERTS = fetch(window.SF_ALERTS_URL).then(r => (r.ok ? r.json() : null)).catch(() => null);
+window.SF_PLACES = fetch('./data/places.json').then(r => (r.ok ? r.json() : null)).catch(() => null);
+const __preRange = (url, a, b, inflate) => {
+  const key = `${url}#${a}-${b}`;
+  if (window.SF_RANGE_PREFETCH.has(key)) return;
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  window.SF_RANGE_PREFETCH.set(key, fetch(url, { mode: 'cors', headers: { Range: `bytes=${a}-${b}` }, priority: 'high', signal: ctrl && ctrl.signal })
+    .then(async r => {
+      let res;
+      if (r.status !== 206) { if (ctrl) ctrl.abort(); res = { status: r.status, buf: null }; }
+      else if (inflate && r.body && typeof DecompressionStream === 'function') {
+        const buf = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+        res = { status: 206, inflated: buf };
+      } else {
+        res = { status: 206, buf: new Uint8Array(await r.arrayBuffer()) };
+      }
+      window.SF_RANGE_PREFETCH.ready.set(key, res);
+      return res;
+    }).catch(() => null));
+};
+window.SF_BOOT = __preview ? null : fetch('/api/data/live/boot.json', { priority: 'high' })
+  .then(r => (r.ok ? r.json() : null)).catch(() => null);
+window.SF_LATEST = __preview ? null : window.SF_BOOT.then(b => (b && b.latest) || fetch('/api/data/live/latest.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null));
+if (window.SF_BOOT) window.SF_BOOT.then(b => {
+  if (!b || b.schema !== 'sfwx.boot/v1' || !b.latest || !b.d01) return;
+  const runBase = `/api/data/live/runs/${b.latest.cycle}`;
+  const m1 = b.d01, hrs = m1.frame_hours || [], step = (hrs[1] - hrs[0]) || 1;
+  const fi = Math.max(0, Math.min(hrs.length - 1, Math.round((Date.now() - Date.parse(m1.init)) / 3600e3 / step)));
+  const sq = new URLSearchParams(location.search), f0 = sq.get('f'), fk = !f0 || f0 === 'freeze' ? 't2' : f0;
+  const preFrame = (m, prefix, k) => {
+    const F = m && m.frames;
+    if (!F || F.codec !== 'paeth-deflate-raw' || !F.file || !F.lens || !F.lens[k] || typeof DecompressionStream !== 'function') return;
+    let off = 0;
+    for (const fn of (F.fields || Object.keys(F.lens))) {
+      const ls = F.lens[fn];
+      if (!Array.isArray(ls)) continue;
+      if (fn === k) {
+        for (let i = 0; i < fi; i++) off += ls[i];
+        if (ls[fi] > 0) __preRange(`${prefix}/${F.file}`, off, off + ls[fi] - 1, true);
+        return;
+      }
+      for (let i = 0; i < ls.length; i++) off += ls[i];
+    }
+  };
+  preFrame(m1, runBase, fk);
+  let lat = NaN, lon = NaN;
+  const at = (sq.get('at') || '').split(',').map(Number);
+  if (at.length === 2 && at.every(Number.isFinite)) { lat = at[0]; lon = at[1]; }
+  else if (!sq.get('p') && !location.hash) {
+    try {
+      const last = JSON.parse(localStorage.getItem('sfwx.last') || 'null') || (JSON.parse(localStorage.getItem('sfwx.saved') || '[]')[0]);
+      if (last && !last.slug && !last.point && Number.isFinite(last.lat) && Number.isFinite(last.lon)) { lat = last.lat; lon = last.lon; }
+    } catch (e) {}
+  }
+  if (Number.isFinite(lat) && Number.isFinite(lon)) {
+    const inB = g => g && lat >= g.lat0 && lat <= g.lat1 && lon >= g.lon0 && lon <= g.lon1;
+    const m2 = b.d02, use2 = m2 && inB(m2.grid), dom = use2 ? m2 : (inB(m1.grid) ? m1 : null);
+    if (dom && dom.point && dom.point.file && dom.point.block_bytes > 0) {
+      const g = dom.grid, B = dom.point.block_bytes;
+      const fx = (lon - g.lon0) / g.dlon - 0.5, fy = (g.lat1 - lat) / g.dlat - 0.5;
+      const x0 = Math.max(0, Math.min(g.nx - 1, Math.floor(fx))), y0 = Math.max(0, Math.min(g.ny - 1, Math.floor(fy)));
+      const x1 = Math.min(g.nx - 1, x0 + 1), y1 = Math.min(g.ny - 1, y0 + 1);
+      const purl = `${use2 ? runBase + '/nest' : runBase}/${dom.point.file}`;
+      for (const y of (y0 === y1 ? [y0] : [y0, y1])) __preRange(purl, (y * g.nx + x0) * B, (y * g.nx + x1 + 1) * B - 1);
+    }
+    const dem = m1.dem;
+    if (dem) {
+      for (const kind of ['crest', 'region']) {
+        const info = dem[kind];
+        if (!info || !info.bin || !info.bbox) continue;
+        const [lon0, lat0, lon1, lat1] = info.bbox;
+        if (lat < lat0 || lat > lat1 || lon < lon0 || lon > lon1) continue;
+        const w = info.w, h = info.h;
+        const ix = Math.max(0, Math.min(w - 1, ((lon - lon0) / (lon1 - lon0)) * (w - 1)));
+        const iy = Math.max(0, Math.min(h - 1, ((lat1 - lat) / (lat1 - lat0)) * (h - 1)));
+        const x0 = Math.floor(ix), y0 = Math.floor(iy), x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1);
+        __preRange(`${runBase}/${info.bin}`, (y0 * w + x0) * 2, (y1 * w + x1) * 2 + 1);
+        break;
+      }
+    }
+  }
+});
+document.documentElement.classList.add('boot');
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
+<link rel="preload" as="script" href="palette.js">
+<link rel="modulepreload" href="live_client.js">
 <style>
 /* VOICE  work: a lab's working page, quiet and exact
    IDEA   dynamical.org: one typeface, black ink, blue links, hairlines, the map as the only picture
@@ -21,10 +115,11 @@
    COLOUR white ground, near-black ink, link blue; colour only inside the data
    TYPE   IBM Plex Mono throughout, four sizes (12, 14, 16, 26)
    LAYOUT desktop: sentence title, map (760) beside the readout (312); phone: map, one control line, readout */
+@font-face{font-family:"IBM Plex Mono Fallback";src:local("SFMono-Regular"),local("Menlo"),local("Consolas"),local("DejaVu Sans Mono"),local("Liberation Mono");ascent-override:102.5%;descent-override:27.5%;line-gap-override:0%;size-adjust:100%}
 :root{color-scheme:light;--ink:#111;--mid:#555;--soft:#8c8c8c;--rule:#e4e4e4;--rule2:#c9c9c9;--link:#1747c9;--bg:#fff;--snow:#6badd5}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
-body{font:14px/1.65 "IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;-webkit-font-smoothing:antialiased;overflow-x:clip;font-variant-numeric:tabular-nums}
+body{font:14px/1.65 "IBM Plex Mono","IBM Plex Mono Fallback",ui-monospace,SFMono-Regular,Menlo,monospace;-webkit-font-smoothing:antialiased;overflow-x:clip;font-variant-numeric:tabular-nums}
 [hidden]{display:none!important}
 a,.lk{color:var(--link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
 button.lk{font:inherit;background:none;border:0;padding:0;cursor:pointer}
@@ -106,6 +201,9 @@ h1 b{font-weight:600}
 .ks-l span.b0{transform:none}
 .ks-l span.bn{transform:translateX(-100%)}
 .key-n{margin-top:4px;color:var(--soft)}
+.alkey{margin-top:10px;font-size:11px;line-height:1.7;color:var(--mid)}
+.alkey .ak{white-space:nowrap;color:var(--ink);margin-right:10px}
+.ak-c{display:inline-block;width:13px;height:9px;margin:0 6px 0 1px;vertical-align:-1px;border:2px solid var(--c);box-shadow:0 0 0 1px rgba(25,25,25,.85);background:repeating-linear-gradient(var(--a,-45deg),var(--c) 0 1.5px,transparent 1.5px 5px)}
 aside{font-size:13px}
 .find{position:relative}
 .find input{width:100%;font:inherit;font-size:16px;padding:8px 0;border:0;border-bottom:1px solid var(--ink);border-radius:0;background:transparent;color:var(--ink);outline:none}
@@ -294,7 +392,7 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
 .band{display:none}
 @media (min-width:901px){ .band{display:block;margin:0 0 28px} .ro .hours{display:none} .band .hr{flex:1 0 56px} }
 .hero{display:flex;align-items:center;gap:18px;margin:10px 0 4px}
-.hero .big{font-size:54px;line-height:1;font-weight:500;letter-spacing:-.03em}
+.hero .big{font-size:54px;line-height:1;font-weight:500;letter-spacing:-.03em;min-width:2.55ch}
 .hero .big small{font-size:22px;font-weight:400;letter-spacing:0;vertical-align:top;margin-left:2px}
 .hero .hw{font-size:15px;line-height:1.55}
 .hero .hw span{color:var(--mid)}
@@ -403,6 +501,7 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
   .days{font-size:12px;margin-top:-8px;height:16px}
   .time #play{min-height:44px;min-width:72px;line-height:1;padding:0;text-align:right;font-size:15px;text-decoration:none}
   .key{font-size:12px;margin-top:18px}
+  .alkey{font-size:12px}
   section{margin-top:52px}
   section h3{font-size:15px}
   section .lede{font-size:14px;line-height:1.6}
@@ -457,6 +556,10 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
 @media (min-width:901px){
   header,.top{grid-template-columns:clamp(300px,32%,360px) minmax(0,1fr);column-gap:44px}
   header{display:grid;grid-template-columns:clamp(300px,32%,360px) minmax(0,1fr) auto;align-items:center}
+  header .hright{grid-column:3}
+  .top>div{grid-column:2;grid-row:1}
+  .top>aside{grid-column:1;grid-row:1}
+  .fields{min-height:23px}
   .brand{margin-right:0}
   header .srch{max-width:460px;font-size:14px}
   .top{margin-top:28px}
@@ -468,6 +571,28 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
   .band{display:none}
   .ro .hours{display:block}
 }
+/* NWS alerts at the top of the card: the hazard map's colour as a swatch, the event and when; opens to the NWS text */
+.alrts{margin:12px 0 2px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.alrt+.alrt{border-top:1px solid var(--rule)}
+.alrt summary{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 8px;padding:8px 0;cursor:pointer;list-style:none;font-size:13px;line-height:1.45}
+.alrt summary::-webkit-details-marker{display:none}
+.alrt summary::after{content:'details';margin-left:auto;padding-left:8px;font-size:12px;color:var(--link);text-decoration:underline;text-underline-offset:3px}
+.alrt[open] summary::after{content:'close'}
+.al-c{flex:none;align-self:center;width:12px;height:12px;border:1px solid rgba(0,0,0,.3)}
+.al-e{font-weight:600}
+.al-w{color:var(--mid);font-size:12px}
+.al-b{font-size:12px;line-height:1.55;padding:0 0 10px 20px}
+.al-b p{margin:0 0 8px}
+.al-b .al-hl{font-weight:500}
+.al-b .al-s{color:var(--mid);margin:0}
+/* while the forecast loads (html.boot): the status line, the map box and the card hold their places, so nothing
+   jumps when they fill; the map box says it is loading until its first field is drawn */
+.status{min-height:42px}
+#map{aspect-ratio:1.1835}
+.mapbox{position:relative}
+.mapbox.ld::after{content:'loading the map\2026';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:12px;color:var(--mid);background:rgba(255,255,255,.88);padding:4px 10px;pointer-events:none;z-index:3}
+.boot #ro:empty{min-height:640px}
+.boot #ro:empty::before{content:'Loading the forecast\2026';display:block;padding-top:18px;color:var(--mid);font-size:13px}
 </style>
 </head>
 <body>
@@ -480,22 +605,25 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
     </div>
     <div class="hright" id="hright"><button class="hagent" type="button" id="agent-copy" title="Copy instructions for an AI agent (ChatGPT, Claude…)" aria-label="Copy instructions for an AI agent"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="9" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h1" fill="none" stroke="currentColor" stroke-width="1.3"/></svg><span class="ha-l">agents</span></button><span class="utabs" id="units" role="group" aria-label="Temperature unit"></span></div>
   </header>
+  <script>{ let u = 'F'; try { u = localStorage.getItem('sfwx.units') || 'F'; } catch (e) { /* private mode */ }
+    document.getElementById('units').innerHTML = ['F', 'C'].map(x => `<button type="button" data-u="${x}" aria-pressed="${u === x}">°${x}</button>`).join(''); }</script>
 
   <h1>A 333-metre forecast for <b>Santa Fe</b> and the southern <b>Sangre de Cristo</b>, with 1&#8239;km around them.</h1>
-  <p class="meta" id="meta"></p>
+  <p class="meta" id="meta" hidden></p>
 
   <div class="hours band" id="band" aria-live="polite"></div>
   <div class="top">
     <div>
-      <div class="mapbox"><div class="mapscroll" id="mapscroll"><div id="map" role="img" aria-label="Forecast map; tap anywhere for a reading; pinch, double-tap or use the plus and minus buttons to zoom"></div></div></div>
+      <div class="mapbox ld" id="mapbox"><div class="mapscroll" id="mapscroll"><div id="map" role="img" aria-label="Forecast map; tap anywhere for a reading; pinch, double-tap or use the plus and minus buttons to zoom"></div></div></div>
       <div class="pick" id="pick" aria-live="polite"></div>
       <div class="ctl">
         <ul class="fields" id="fields" aria-label="Map field"></ul>
-        <div class="fl2 dsk">difference from HRRR: <ul class="fields" id="fields2" aria-label="Difference from HRRR"></ul></div>
+        <div class="fl2 dsk" hidden>difference from HRRR: <ul class="fields" id="fields2" aria-label="Difference from HRRR"></ul></div>
         <span class="mlab" aria-hidden="true">map:</span><select class="fsel" id="fsel" aria-label="Map field"></select>
         <div class="time"><span class="now" id="now"></span><div class="scrubw"><div id="scrub"></div><div class="days" id="days" aria-hidden="true"></div></div><button class="lk" id="play" type="button">▶ play</button></div>
       </div>
       <div class="key" id="key"></div>
+      <div class="alkey" id="alkey" hidden></div>
       <div class="trails" id="trails" hidden></div>
     </div>
     <aside>
@@ -511,6 +639,7 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
       <div class="ro" id="ro" aria-live="polite"></div>
     </aside>
   </div>
+  <script>if (window.matchMedia('(min-width: 901px)').matches) document.getElementById('hright').before(document.getElementById('srch'));</script>
 
   <section id="places-s">
     <h3>Places</h3>
@@ -582,27 +711,76 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
 /*@include core.js*/
 </script>
 <script type="module">
-import { loadLiveForecast, EDGE_DATA_ROOT, DEFAULT_ROOT, savedLocations } from './live_client.js';
-import { streetIndex, searchStreets, canonName } from './streets.js';
+import { loadLiveForecast, EDGE_DATA_ROOT, DEFAULT_ROOT, savedLocations, alertsAt } from './live_client.js';
 {
 const $ = id => document.getElementById(id);
 const { fmt, TS } = SF;
 // The live run: through the Cloudflare edge cache (/api/data) when deployed, else straight from Source Cooperative.
-// <meta name="sf-data-root" content="..."> overrides both (local previews). Only the small JSON files are awaited;
-// the map's sprites, the terrain and the 333 m nest load after the first paint (SF.fromLive, live.forecastAt).
+// <meta name="sf-data-root" content="..."> overrides both (local previews). Only the single boot bundle is awaited;
+// the current hour's map frame loads via Range (~6.7 kB) while full sprites and terrain follow after first paint.
 async function boot() {
   const meta = document.querySelector('meta[name="sf-data-root"]');
   const roots = meta ? [meta.content] : [EDGE_DATA_ROOT, DEFAULT_ROOT];
   let live = null, err = null;
   for (const rootUrl of roots) {
-    try { live = await loadLiveForecast({ rootUrl, progressive: true, prefetch: false, includeAlerts: false, includeObs: false, includeTrailsGeojson: false }); live._root = rootUrl.replace(/\/$/, ''); break; }
-    catch (e) { err = e; }
+    try {
+      const isEdge = rootUrl === EDGE_DATA_ROOT;
+      live = await loadLiveForecast({ rootUrl, progressive: true, prefetch: false, includeAlerts: false, includeObs: false, includeTrailsGeojson: false,
+        bootPromise: isEdge ? window.SF_BOOT : null,
+        latestPromise: isEdge ? window.SF_LATEST : null,
+        placesPromise: window.SF_PLACES || null,
+        prefetchedRanges: isEdge ? window.SF_RANGE_PREFETCH : null,
+        extraRunFiles: ['towns.json', 'verify.json', 'rivers.json'] });
+      live._root = rootUrl.replace(/\/$/, ''); break;
+    } catch (e) { err = e; }
   }
   if (!live) throw err;
-  const j = u => fetch(u).then(r => (r.ok ? r.json() : null)).catch(() => null);
-  const [twn, ver, riv] = await Promise.all([j(`${live.runBase}/towns.json`).then(t => t || j('data/towns.json')), j(`${live.runBase}/verify.json`),
-    j(`${live.runBase}/rivers.json`).then(r => r || j('data/rivers.json'))]);
-  return SF.fromLive(live, { towns: (twn && twn.towns) || [], ver: ver || { rows: [] }, rivers: (riv && riv.rivers) || [] });
+  const j = u => fetch(u).then(r => (r.ok ? r.json() : null)).catch(() => null), x = live.extra || {};
+  const [twn, riv] = await Promise.all([x['towns.json'] || j('data/towns.json'), x['rivers.json'] || j('data/rivers.json')]);
+  const f0 = new URLSearchParams(location.search).get('f');
+  const hrs0 = live.d01.frame_hours || [], step0 = (hrs0[1] - hrs0[0]) || 1;
+  const firstFrame = Math.max(0, Math.min(hrs0.length - 1, Math.round((Date.now() - Date.parse(live.d01.init)) / 3600e3 / step0)));
+  live.d01.default_frame = firstFrame;
+  const D = SF.fromLive(live, { towns: (twn && twn.towns) || [], ver: x['verify.json'] || { rows: [] }, rivers: (riv && riv.rivers) || [],
+    first: !f0 || f0 === 'freeze' ? 't2' : f0, firstFrame });
+  D.alertsP = withZones(window.SF_ALERTS || null);
+  // Resolve any saved non-named grid spot early so its <head>-prefetched point.bin + dem_*.bin resolve before first paint!
+  const sq0 = new URLSearchParams(location.search), at0 = (sq0.get('at') || '').split(',').map(Number), p0 = sq0.get('p') && SF.bySlug(D, sq0.get('p'));
+  let iSel = null, iSpot = false;
+  if (p0 || (at0.length === 2 && at0.every(Number.isFinite))) {
+    if (p0) iSel = p0;
+    else { iSel = { name: (sq0.get('n') || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60) || null, near: null, lat: at0[0], lon: at0[1] }; iSpot = true; }
+  } else if (!location.hash) {
+    const last0 = savedLocations.getLast() || SF.store.get()[0];
+    if (last0 && Number.isFinite(last0.lat)) {
+      const sl0 = last0.slug && SF.bySlug(D, last0.slug);
+      if (sl0) iSel = sl0;
+      else { iSel = { name: last0.name || null, near: null, lat: last0.lat, lon: last0.lon }; iSpot = true; }
+    }
+  }
+  if (iSpot) {
+    const np0 = live.nearestPlace(iSel.lat, iSel.lon);
+    if (!iSel.name && np0.place && np0.dist_mi < 0.35 && np0.place.point && D.byId[np0.place.point]) {
+      iSel = SF.bySlug(D, np0.place.slug); iSpot = false;
+    } else if (!iSel.name) {
+      iSel.name = np0.label;
+    }
+  }
+  D.initSel = iSel;
+  D.initSpotP = iSpot ? live.forecastAt(iSel.lat, iSel.lon, { fields: ['t2', 'wspd', 'gust', 'wdir', 'snow', 'precip', 'rh', 'snowd'].concat(live.d01.fields?.sky ? ['sky'] : []) }).catch(e => { console.warn(e); return null; }) : null;
+  D.alerts0 = await Promise.race([D.alertsP, new Promise(r => setTimeout(() => r(undefined), 1500))]);
+  // If point.bin + dem_*.bin already landed in <head>, consume forecastAt in ~1 ms before first paint (zero network wait!).
+  if (D.initSpotP && live.hasReadySpot && live.hasReadySpot(iSel.lat, iSel.lon)) {
+    D.initSpotFc = await D.initSpotP;
+  }
+  return D;
+}
+// an /api/alerts answer; it carries the outlines of the NWS zones its alerts name, all that placing a spot needs
+let ZONES = null;
+async function withZones(p) {
+  const j = await Promise.resolve(p).catch(() => null);
+  if (j && j.ok !== false && Array.isArray(j.zone_outlines)) ZONES = j.zone_outlines;
+  return j;
 }
 boot().then(D => {
   try { SF.setUnit(localStorage.getItem('sfwx.units') || 'F'); } catch (e) { /* private mode */ }
@@ -615,8 +793,9 @@ boot().then(D => {
   if (D.m.fields.t2) {
     SF_PALETTE.freeze = { bounds: [28, 32, 36], under: '#2c4fb8', colors: ['#7fb0ec', '#d6e5f7', '#ffffff'], emphasis: { value: 32, label: '32 °F' } };
     D.m.fields.freeze = { ...D.m.fields.t2, label: 'Freezing and frost', short: 'freezing', file: null };
-    const need0 = D.need;
-    D.need = k => (k === 'freeze' ? need0('t2').then(() => { D.fields.freeze = D.fields.t2; }) : need0(k));
+    const need0 = D.need, needFrame0 = D.needFrame;
+    D.need = k => (k === 'freeze' ? need0('t2').then(() => { D.fields.freeze = D.fields.t2; }) : need0(k).then(() => { if (k === 't2') D.fields.freeze = D.fields.t2; }));
+    if (needFrame0) D.needFrame = (k, f, pri) => (k === 'freeze' ? needFrame0('t2', f, pri).then(() => { D.fields.freeze = D.fields.t2; }) : needFrame0(k, f, pri).then(() => { if (k === 't2') D.fields.freeze = D.fields.t2; }));
     if (D.fields.t2) D.fields.freeze = D.fields.t2;
   }
   const HAS = k => SF.hasField(D, k), NAME = k => SF.fieldName(D, k);
@@ -634,7 +813,7 @@ boot().then(D => {
   // ---------------------------------------------------------------- map style: NWS colour fill over the shaded terrain
   // ---------------------------------------------------------------- the model's own pixels: each square is one model cell,
   // 1 km everywhere and 333 m inside the nest (dashed box), drawn from the nest's own sprites through the live client
-  const NEST = {};
+  const NEST_ASK = {};
   // snow level within this much of the model ground counts as at the ground: whatever falls there is snow (the model
   // reports the ground when its whole column is below 0 °C wet-bulb; both fields are stored in 40-50 ft steps)
   const SNOW_GROUND_FT = 150;
@@ -643,25 +822,31 @@ boot().then(D => {
     if (nestElev === null) { nestElev = 'loading'; D.live.loadField('elev', 'd02').then(sp => { nestElev = sp || false; if (sp && A) A.M.draw(); }).catch(() => { nestElev = false; }); }
     return nestElev && nestElev !== 'loading' ? nestElev : null;
   };
-  function nestField(f) {
+  function nestFrameFor(f, frame) {
     const k = f === 'freeze' ? 't2' : f, m2 = D.live.d02;
     if (!m2 || !m2.fields || !m2.fields[k] || k === 'wdir') return null;
-    if (NEST[k]) return NEST[k] === 'loading' ? null : NEST[k];
-    NEST[k] = 'loading';
-    D.live.loadField(k, 'd02').then(sp => { NEST[k] = sp || undefined; if (sp && A) A.M.draw(); }).catch(() => { delete NEST[k]; });
+    if (!D.fields[k] || !D.fields[k][frame]) return null;   // the 1 km field first: it covers the whole map; the nest's follows when it is in
+    const cached = D.live.getCachedFrame ? D.live.getCachedFrame(k, 'd02', frame) : null;
+    if (cached) return cached;
+    const fk = `${k}:${frame}`;
+    if (!NEST_ASK[fk]) {
+      NEST_ASK[fk] = true;
+      (D.live.loadFieldFrame ? D.live.loadFieldFrame(k, 'd02', frame, 'auto') : D.live.loadField(k, 'd02'))
+        .then(fr => { if (fr && A) A.M.draw(); }).catch(() => { delete NEST_ASK[fk]; });
+    }
     return null;
   }
   function drawNest(ctx, M) {
     if (!D.live.d02) return;
-    const sp = nestField(M.field), g2 = D.live.d02.grid;
-    if (!sp || !g2) return;
-    const { nx, ny } = g2, n = nx * ny, o = M.frame * n, c = document.createElement('canvas'); c.width = nx; c.height = ny;
+    const fr = nestFrameFor(M.field, M.frame), g2 = D.live.d02.grid;
+    if (!fr || !g2) return;
+    const { nx, ny } = g2, n = nx * ny, c = document.createElement('canvas'); c.width = nx; c.height = ny;
     const cc = c.getContext('2d'), img = cc.createImageData(nx, ny), d = img.data, el = M.field === 'snowlvl' ? nestElevFor() : null;
     for (let i = 0; i < n; i++) {
-      const b = sp.bytes[o + i];
-      if (b === sp.missing) continue;
-      if (el && el.bytes[i] !== el.missing && sp.offset + sp.scale * b <= el.offset + el.scale * el.bytes[i] + SNOW_GROUND_FT) continue;
-      const rgb = SF.colorOf(D, M.field, sp.offset + sp.scale * b);
+      const b = fr.bytes[i];
+      if (b === fr.missing) continue;
+      if (el && el.bytes[i] !== el.missing && fr.offset + fr.scale * b <= el.offset + el.scale * el.bytes[i] + SNOW_GROUND_FT) continue;
+      const rgb = SF.colorOf(D, M.field, fr.offset + fr.scale * b);
       if (!rgb) continue;
       d[i * 4] = rgb[0]; d[i * 4 + 1] = rgb[1]; d[i * 4 + 2] = rgb[2]; d[i * 4 + 3] = 255;
     }
@@ -755,7 +940,7 @@ boot().then(D => {
   // field list (desktop) and select (phone)
   const F1 = ORDER.filter(k => k !== 'dt2' && k !== 'dsnow');
   $('fields').innerHTML = F1.map(k => `<li><button type="button" data-f="${k}" aria-pressed="false">${NAME(k)}</button></li>`).join('');
-  if (!SHOW_HRRR) $('fields2').closest('.fl2').hidden = true;
+  $('fields2').closest('.fl2').hidden = !SHOW_HRRR;
   $('fields2').innerHTML = [['dt2', 'temperature'], ['dsnow', 'snow']].filter(([k]) => SHOW_HRRR && HAS(k)).map(([k, t]) => `<li><button type="button" data-f="${k}" aria-pressed="false">${t}</button></li>`).join('');
   $('fields2').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (b) A.setField(b.dataset.f); });
   $('fsel').innerHTML = ORDER.map(k => `<option value="${k}">${NAME(k)}</option>`).join('');
@@ -789,11 +974,13 @@ boot().then(D => {
       .map(([, r]) => ({ name: r.name, lat: r.lat, lon: r.lon, kind: 'run', point: null, near: `Ski Santa Fe run from the ${PARTN[r.part] || 'ski area'}, ${fmt.num(r.top_ft)} down to ${fmt.ft(r.bottom_ft)}; forecast for halfway down:`,
         sub: `${r.difficulty ? DSY[r.difficulty] + ' ' : ''}ski run · ${PARTN[r.part] || 'Ski Santa Fe'}` }));
   };
-  // streets and house numbers (data/streets.json, from the US Census address ranges): fetched the first time the
-  // search box is used, then "1200 can" completes to "1200 Canyon Rd" with no request to a server
-  let STREETS = null, streetsP = null;
-  const loadStreets = () => streetsP || (streetsP = fetch('data/streets.json').then(r => (r.ok ? r.json() : null))
-    .then(j => { STREETS = j ? streetIndex(j) : false; }).catch(() => { STREETS = false; })
+  // streets and house numbers (streets.js + data/streets.json): lazy-loaded on first search focus/input so initial load stays lean
+  let STREETS = null, streetsP = null, streetsMod = null;
+  const canon = t => (streetsMod ? streetsMod.canonName(t) : fold(t));
+  const loadStreets = () => streetsP || (streetsP = Promise.all([
+    import('./streets.js').catch(() => null),
+    fetch('data/streets.json').then(r => (r.ok ? r.json() : null)).catch(() => null),
+  ]).then(([mod, j]) => { streetsMod = mod; STREETS = mod && j ? mod.streetIndex(j) : false; })
     .then(() => { if ($('q').value.trim()) $('q').dispatchEvent(new Event('input')); }));
   $('q').addEventListener('focus', loadStreets);
   const ADDR = /^\d+[a-z]?\s+\S/i;
@@ -809,14 +996,14 @@ boot().then(D => {
   // the order: house addresses when the query starts with a number; else places whose name starts with what was
   // typed, ski runs, streets, the other places; then the geocoder's finds (shops, buildings). One entry per name.
   const mix = (v, runs, local, streets, remote) => {
-    const q = canonName(v), keys = new Set(), names = new Set(), out = [];
+    const q = canon(v), keys = new Set(), names = new Set(), out = [];
     // an address is the same as another only in the same place; anything else, by its name alone
     const add = h => {
-      const n = canonName(h.name), k = h.kind === 'address' ? n + '|' + h.sub : n;
+      const n = canon(h.name), k = h.kind === 'address' ? n + '|' + h.sub : n;
       if (keys.has(k) || (h.kind !== 'address' && names.has(n))) return;
       keys.add(k); names.add(n); out.push(h);
     };
-    const lead = local.filter(h => canonName(h.name || '').startsWith(q)), rem = remote.filter(h => relevant(h, v));
+    const lead = local.filter(h => canon(h.name || '').startsWith(q)), rem = remote.filter(h => relevant(h, v));
     if (ADDR.test(v.trim())) [...streets, ...rem.filter(h => h.kind === 'address')].forEach(add);
     lead.forEach(add); runs.forEach(add);
     if (!ADDR.test(v.trim())) streets.slice(0, 2).forEach(add);
@@ -834,7 +1021,7 @@ boot().then(D => {
   $('q').addEventListener('input', e => {
     const v = e.target.value, t = v.trim(), seq = ++qSeq, addr = ADDR.test(t);
     if (STREETS == null && t) loadStreets();
-    const rh = runHits(v), local = D.live.search(v, { limit: 8 }).map(adapt), st = STREETS ? searchStreets(STREETS, v, { limit: 6 }).map(adapt) : [];
+    const rh = runHits(v), local = D.live.search(v, { limit: 8 }).map(adapt), st = STREETS && streetsMod ? streetsMod.searchStreets(STREETS, v, { limit: 6 }).map(adapt) : [];
     hits = mix(v, rh, local, st, []); hi = hits.length ? 0 : -1;
     if (qCtl) qCtl.abort();
     // ask the geocoder (/api/geocode: Census addresses, OpenStreetMap shops and buildings) only when the local lists
@@ -888,29 +1075,31 @@ boot().then(D => {
     const sel = { name: name || np.label, near: near || null, lat, lon };
     A.select(sel);
     // cloud cover too, so the spot's weather icons come with the rest of its forecast
-    D.live.forecastAt(lat, lon, { fields: ['t2', 'wspd', 'gust', 'wdir', 'snow', 'precip', 'rh', 'dt2', 'dsnow'].concat(HAS('sky') ? ['sky'] : []) }).then(fc => {
+    D.live.forecastAt(lat, lon, { fields: ['t2', 'wspd', 'gust', 'wdir', 'snow', 'precip', 'rh', 'snowd'].concat(SHOW_HRRR ? ['dt2', 'dsnow'] : [], HAS('sky') ? ['sky'] : []) }).then(fc => {
       if (A.st.sel !== sel || !fc.inside) return;
       if (spotId) delete D.byId[spotId];
       spotId = '_spot' + (++spotN);
       const f = fc.series;
       D.byId[spotId] = { id: spotId, name: sel.name, lat, lon, elev_ft: fc.real_ground_ft, model_ground_ft: fc.model_ground_ft, grid: fc.grid,
         series: { t: f.t, wspd: f.wspd, gust: f.gust, wdir: f.wdir, snow_acc: f.snow_acc, snow_hr: f.snow_hr, precip_acc: f.precip_acc, rh: f.rh,
-          wchill: f.wchill, hrrr_t: f.hrrr_t, hrrr_snow_acc: f.hrrr_snow_acc, hrrr_gust: [], snowlvl: [], sky: f.sky || [], wx: [] } };
+          wchill: f.wchill, hrrr_t: f.hrrr_t, hrrr_snow_acc: f.hrrr_snow_acc, hrrr_gust: [], snowlvl: [], sky: f.sky || [], wx: [],
+          snow_depth: f.snow_depth && f.snow_depth.some(v => v != null) ? f.snow_depth : undefined } };
       sel.point = spotId;
       lastSel = null; A.render();
-      const myId = spotId, dom = String(fc.grid).startsWith('d02') ? 'd02' : 'd01', man = dom === 'd02' ? D.live.d02 : D.live.d01;
-      if (man && man.fields && man.fields.snowd) D.live.loadField('snowd', dom).then(sp => {
-        const pt = D.byId[myId];
-        if (!sp || !pt) return;
-        pt.series.snow_depth = f.hours.map((h, k) => { const v = sp.sample(k, lat, lon); return v == null ? null : Math.round(v * 10) / 10; });
-        A.render();
-      }).catch(() => {});
     }).catch(e => console.warn(e));
   }
   const openSaved = s => (s.slug && SF.bySlug(D, s.slug) ? A.select(SF.bySlug(D, s.slug)) : spot(s.lat, s.lon, s.name));
 
   // ---------------------------------------------------------------- render
-  let api = null, lastSel = null, lastFrame = null, lastSaved = null;
+  let api = null, lastSel = null, lastFrame = null, lastSaved = null, belowTimer = 0, firstRenderDone = false;
+  function renderBelow(st, ro) {
+    renderTrailsSection(st);
+    const sk = st.saved.map(SF.selKey).join('|');
+    if (lastFrame !== st.frame || lastSel !== st.sel || lastSaved !== sk) { renderPlaces(st); renderChart(st); lastFrame = st.frame; lastSel = st.sel; lastSaved = sk; }
+    watchSki();
+    renderSki(st);
+    renderAbout(st, ro);
+  }
   function render(st, ro, a) {
     api = a;
     document.querySelectorAll('#fields button, #fields2 button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === st.field)));
@@ -919,6 +1108,7 @@ boot().then(D => {
     $('now').textContent = SF.tShort(D, h);
     SC.set(st.frame);
     renderKey(st.field);
+    renderAlertKey(st);
     $('msg').hidden = !st.msg; $('msg').textContent = st.msg;
     $('saved').hidden = !st.saved.length;
     $('saved').innerHTML = st.saved.length ? 'your places: ' + st.saved.map((s, i) => `<button class="lk" type="button" data-s="${i}">${SF.esc(s.name || `${fmt.lat(s.lat)}, ${fmt.lon(s.lon)}`)}</button>`).join(', ') : '';
@@ -927,11 +1117,13 @@ boot().then(D => {
     renderReadout(st, ro, a);
     renderHours(st, a, keep);
     renderPick(st, ro);
-    renderTrailsSection(st);
-    renderSki(st);
-    renderAbout(st, ro);
-    const sk = st.saved.map(SF.selKey).join('|');
-    if (lastFrame !== st.frame || lastSel !== st.sel || lastSaved !== sk) { renderPlaces(st); renderChart(st); lastFrame = st.frame; lastSel = st.sel; lastSaved = sk; }
+    if (!firstRenderDone) {
+      firstRenderDone = true;
+      clearTimeout(belowTimer);
+      requestAnimationFrame(() => { belowTimer = setTimeout(() => renderBelow(A ? A.st : st, ro), 0); });
+    } else {
+      renderBelow(st, ro);
+    }
   }
   // ---------------------------------------------------------------- phone: next 24 hours as a sideways strip; tap an hour to show it
   // the hourly series of a spot, with water and snow per hour and cloud cover (NaN where the run has none)
@@ -1149,13 +1341,24 @@ boot().then(D => {
   }
   // ---------------------------------------------------------------- Ski Santa Fe: the 333 m forecast for each part of the mountain
   // (the summit and the lower mountain differ; single runs hardly do at 333 m), with the runs in each part
-  let SKI = null, skiReady = false;
-  fetch('data/ski_runs.json').then(r => (r.ok ? r.json() : null)).then(j => { SKI = j; if (A) renderSki(A.st); }).catch(() => {});
+  let SKI = null, skiReady = false, skiAsked = false, skiObserved = false, skiNear = !('IntersectionObserver' in window);
+  const loadSkiRuns = () => {
+    if (skiAsked) return; skiAsked = true;
+    fetch('data/ski_runs.json', { priority: 'low' }).then(r => (r.ok ? r.json() : null)).then(j => { SKI = j; if (A) renderSki(A.st); }).catch(() => {});
+  };
+  const watchSki = () => {
+    if (skiNear || skiObserved) return;
+    skiObserved = true;
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); skiNear = true; loadSkiRuns(); if (A && SKI) renderSki(A.st); } }, { rootMargin: '600px 0px' });
+    io.observe($('trails-s'));
+  };
+  $('q').addEventListener('focus', loadSkiRuns, { once: true });
+  (D.firstReady || Promise.resolve()).then(loadSkiRuns);
   function renderSki(st) {
     const el = $('ski');
     if (!SKI || !SKI.parts || !SKI.parts.length) { $('ski-h').hidden = true; el.innerHTML = ''; return; }
     $('ski-h').hidden = false;
-    if (!skiReady) {
+    if (!skiReady && skiNear) {
       skiReady = 'loading';
       Promise.all([...['t2', 'wspd', 'wdir', 'snowd', 'snow', 'elev'].map(k => D.live.loadField(k, 'd02').catch(() => null)), D.live.loadDem('crest')])
         .then(() => { skiReady = true; renderSki(A.st); });
@@ -1239,7 +1442,7 @@ boot().then(D => {
     renderStatus();
   }
   renderStatus();
-  checkRun().then(renderStatus);
+  (D.firstReady || Promise.resolve()).then(() => checkRun().then(renderStatus));
   // look again every 10 minutes while the page is in front, every 2 once a run in progress is nearly done
   setInterval(() => {
     const soon = ST.run && Date.now() > ST.run.eta - 15 * 6e4;
@@ -1295,6 +1498,62 @@ boot().then(D => {
     $('key').innerHTML = `<div class="key-h"><b>${SF.esc(name)}, ${SF.esc(u === '°F' ? SF.tu() : u)}</b><span>${src}</span></div>` + SF.keyStrip(D, f, $('key').clientWidth || 360) +
       `<div class="key-n">${[note, terr].filter(Boolean).join(' ')}</div>`;
   }
+  // ---------------------------------------------------------------- NWS alerts: the watches, warnings and advisories in effect
+  // at the spot, at the top of its card. /api/alerts lists those anywhere in the forecast area; which cover the spot is
+  // worked out here from the NWS zone outlines (live_client.js alertsAt), so the spot is never sent anywhere.
+  const AL = { ok: null, list: [], t: 0, open: new Set() };
+  function takeAlerts(j) {
+    // (with zone alerts listed but no zone outlines to place them, nothing can be said about a spot: treated as not loaded)
+    if (j && j.ok !== false && Array.isArray(j.alerts) && (j.alerts.every(a => a.polygons && a.polygons.length) || ZONES)) { AL.ok = true; AL.list = j.alerts; AL.t = Date.now(); }
+    else if (!(AL.ok && Date.now() - AL.t < 30 * 60e3)) { AL.ok = false; AL.list = []; }   // keep a recent list through a failed check
+  }
+  takeAlerts(D.alerts0);
+  async function refreshAlerts() {
+    const j = await withZones(fetch(window.SF_ALERTS_URL, { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null));
+    const before = JSON.stringify(AL.list.map(a => a.id)) + AL.ok;
+    takeAlerts(j);
+    if (JSON.stringify(AL.list.map(a => a.id)) + AL.ok !== before) { lastSel = null; A.render(); A.M.draw(); }
+  }
+  const alertsHere = s => (AL.ok && AL.list.length && Number.isFinite(s.lat) ? alertsAt(AL.list, ZONES, s.lat, s.lon) : []);
+  const AL_FMT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+  const alTime = iso => {
+    const d = new Date(iso);
+    if (!Number.isFinite(d.getTime())) return '';
+    const p = Object.fromEntries(AL_FMT.formatToParts(d).map(x => [x.type, x.value]));
+    return `${p.weekday} ${p.hour}${p.minute !== '00' ? ':' + p.minute : ''}${TS}${String(p.dayPeriod || '').toLowerCase()}`;
+  };
+  const alWhen = a => {
+    const on = Date.parse(a.onset), end = a.ends ? `until ${alTime(a.ends)}` : a.expires ? `expires ${alTime(a.expires)}` : '';
+    return [Number.isFinite(on) && on > Date.now() + 5 * 60e3 ? `from ${alTime(a.onset)}` : '', end].filter(Boolean).join(' ');
+  };
+  // NWS text comes hard-wrapped: lines join into paragraphs, blank lines part them
+  const alParas = t => String(t || '').replace(/\r/g, '').split(/\n\s*\n/).map(x => x.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
+  function alertsHtml(list, s) {
+    if (!list.length) return '';
+    return '<div class="alrts">' + list.map(a => {
+      const c = alColor(a), id = SF.esc(a.id || a.event);
+      const body = [a.headline && a.headline !== a.event ? `<p class="al-hl">${SF.esc(a.headline)}</p>` : '', ...alParas(a.description).map(x => `<p>${SF.esc(x)}</p>`),
+        ...alParas(a.instruction).map(x => `<p>${SF.esc(x)}</p>`),
+        `<p class="al-s">${SF.esc(a.sender || 'National Weather Service')} · <a href="${SF.nwsLink(s.lat, s.lon)}">weather.gov<span class="ar"> ↗</span></a></p>`].join('');
+      return `<details class="alrt" data-al="${id}"${AL.open.has(a.id || a.event) ? ' open' : ''}><summary><i class="al-c" style="background:${c}"></i><span class="al-e">${SF.esc(a.event)}</span> <span class="al-w">${SF.esc(alWhen(a))}</span></summary><div class="al-b">${body}</div></details>`;
+    }).join('') + '</div>';
+  }
+  // the alerts at a map hour: in effect at any time in the hour around it (a frame is the top of an hour)
+  const alertsAtHour = h => {
+    const t = INIT + h * 3600e3;
+    return AL.ok ? AL.list.filter(a => { const on = Date.parse(a.onset || a.sent), end = Date.parse(a.ends || a.expires); return !(on > t + 30 * 60e3) && !(end <= t - 30 * 60e3); }) : [];
+  };
+  const alColor = a => (/^#[0-9a-f]{6}$/i.test(a.color || '') ? a.color : '#111111');
+  // under the map key: the alerts drawn on the map at this hour, and those that start later
+  function renderAlertKey(st) {
+    const el = $('alkey'), t = INIT + hrs[st.frame] * 3600e3, uniq = l => [...new Map(l.map(a => [a.event + a.color, a])).values()];
+    const all = alertsAtHour(hrs[st.frame]), lean = a => (all.indexOf(a) % 2 ? '45deg' : '-45deg'), on = uniq(all), later = uniq(AL.ok ? AL.list.filter(a => Date.parse(a.onset || a.sent) > t + 30 * 60e3) : []);
+    el.hidden = !on.length && !later.length;
+    el.innerHTML = el.hidden ? '' : (on.length ? 'NWS alerts at this hour, outlined on the map: ' + on.map(a => `<span class="ak"><i class="ak-c" style="--c:${alColor(a)};--a:${lean(a)}"></i>${SF.esc(a.event)}</span>`).join(' ') : 'NWS alerts: none at this hour.') +
+      (later.length ? ` Later: ${later.map(a => `${SF.esc(a.event)} from ${SF.esc(alTime(a.onset))}`).join('; ')}.` : '');
+  }
+  // an opened alert stays open while the card redraws (the hour changes, the map is tapped)
+  $('ro').addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('details[data-al]')) { if (d.open) AL.open.add(d.dataset.al); else AL.open.delete(d.dataset.al); } }, true);
   function renderReadout(st, ro, a) {
     if (!ro) { $('ro').innerHTML = ''; return; }
     const s = ro.sel, name = s.name || `${fmt.lat(s.lat)}, ${fmt.lon(s.lon)}`;
@@ -1309,6 +1568,7 @@ boot().then(D => {
     const ground = Math.abs(ro.real - ro.model) >= 50 ?
       `Model ground ${fmt.ft(ro.model)}, real ground ${fmt.ft(ro.real)}; temperatures adjusted ${fmt.signed(SF.dconv(ro.adjust), 1, SF.tu())}.` :
       `Model ground ${fmt.ft(ro.model)}, close to the real ground.`;
+    const here = alertsHere(s);
     const sd = snowDepthAt(s, ro), R = hourly(s), W = wx(R, R.H.indexOf(ro.h), s.lat, s.lon), cond = icon(W) ? `<br><span class="cond">${icon(W)} ${SF.esc(word(W))}</span>` : '';
     // snow still to fall: from the hour shown to the end of the run
     const acc = (SF.series(D, s).snow_acc || []).map(v => (v == null ? NaN : v)), hEnd = hrs[hrs.length - 1], iH = R.H.indexOf(ro.h);
@@ -1318,10 +1578,11 @@ boot().then(D => {
       ['temperature', fmt.temp(ro.t2)], ['wind', `${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}`], ['wind chill', fmt.temp(ro.wchill)],
       [`snow expected by ${SF.esc(byEnd)}`, fmt.inch(ahead)], ['new snow so far', ro.snow >= 0.05 ? fmt.inch(ro.snow) : null], ['snow on the ground', sd === null || !Number.isFinite(sd) ? null : fmt.inch(sd)],
       ['snow level', HAS('snowlvl') && WET && Number.isFinite(ro.snowlvl) ? (Number.isFinite(ro.model) && ro.snowlvl <= ro.model + SNOW_GROUND_FT ? 'below this spot' : fmt.ft(Math.round(ro.snowlvl / 50) * 50)) : null], ['humidity', fmt.pct(ro.rh)],
+      ['NWS alerts', AL.ok && !here.length ? 'none in effect' : null],
       ['official forecast', `<a href="${SF.nwsLink(s.lat, s.lon)}">weather.gov<span class="ar"> ↗</span></a>`],
     ].filter(r => r[1] !== null);
     const gp = s.point && D.byId[s.point], grid = gp && gp.grid ? (String(gp.grid).startsWith('d02') ? '333 m grid' : '1 km grid') : '1 km grid';
-    $('ro').innerHTML = `<h2>${SF.esc(name)}</h2><div class="sub">${s.near ? SF.esc(s.near) + '<br>' : ''}${Number.isFinite(ro.real) ? fmt.ft(ro.real) + ' · ' : ''}${SF.esc(SF.tShort(D, ro.h))} ${SF.esc(D.m.tz.name)} · ${grid}</div>
+    $('ro').innerHTML = `<h2>${SF.esc(name)}</h2><div class="sub">${s.near ? SF.esc(s.near) + '<br>' : ''}${Number.isFinite(ro.real) ? fmt.ft(ro.real) + ' · ' : ''}${SF.esc(SF.tShort(D, ro.h))} ${SF.esc(D.m.tz.name)} · ${grid}</div>${alertsHtml(here, s)}
       <div class="hero"><span class="big">${opt(ro.t2) ? SF.neg(Math.round(SF.tconv(ro.t2))) : '–'}<small>${SF.tu()}</small></span><span class="hw">${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}<br><span>feels like</span> ${fmt.temp(ro.wchill)}${cond}${snowLine}</span></div>
       <div class="hours" id="hours"></div>
       <dl>${rows.map(([k, v]) => { const hx = k === 'temperature' || k === 'wind' || k === 'wind chill' ? ' class="hx"' : ''; return `<dt${hx}>${k}</dt><dd${hx}>${v}</dd>`; }).join('')}</dl>
@@ -1364,7 +1625,7 @@ boot().then(D => {
       '- add &hours=24 to limit the hours, &units=metric for °C, km/h and mm',
       ...(here ? [`- the spot I'm looking at, ${here}`] : []),
       '',
-      'Each answer has hourly rows in local Mountain Time starting with the hour nearest to now, a summary, and links.page to show me the spot on the site. If ok is false, read its error sentence; if the answer has "substituted", say it is a nearby place\'s forecast.',
+      'Each answer has hourly rows in local Mountain Time starting with the hour nearest to now, a summary, and links.page to show me the spot on the site. If ok is false, read its error sentence; if the answer has "substituted", say it is a nearby place\'s forecast. If "alerts" lists any National Weather Service watches, warnings or advisories, tell me about them first.',
       `Full guide for agents: ${SITE_URL}/llms.txt (names of places and trails: ${SITE_URL}/data/places.json)`,
       '',
       "It is a research forecast (the WOOF-ArWen weather model at 1 km, and 333 m around Santa Fe, from NOAA's HRRR), new about 8:30 am and 8:30 pm MST, not an official one: for watches and warnings use https://www.weather.gov/abq/. Credit it as \"Santa Fe 333 m forecast\" (CC BY 4.0).",
@@ -1397,7 +1658,7 @@ boot().then(D => {
   // switched on; in the preview (no server) the form opens but sends nothing.
   const REP = { on: false, demo: !!document.querySelector('meta[name="sf-data-root"]'), key: null, ts: null, wid: null, ctx: null };
   if (REP.demo) REP.on = true;
-  else fetch('/api/report').then(r => (r.ok ? r.json() : null)).then(j => { if (j && j.enabled && j.sitekey) { REP.on = true; REP.key = j.sitekey; $('rep-f').hidden = false; if (A) A.render(); } }).catch(() => {});
+  else (D.firstReady || Promise.resolve()).then(() => fetch('/api/report', { priority: 'low' }).then(r => (r.ok ? r.json() : null)).then(j => { if (j && j.enabled && j.sitekey) { REP.on = true; REP.key = j.sitekey; $('rep-f').hidden = false; if (A) A.render(); } }).catch(() => {}));
   if (REP.demo) $('rep-f').hidden = false;
   function reportContext() {
     const s = A.st.sel;
@@ -1496,8 +1757,37 @@ boot().then(D => {
     $('chart-h').textContent = `48 hours at ${nm}`;
     SF.chart($('chart'), D, SF.series(D, st.sel), hrs[st.frame], { label: `48 hour forecast at ${nm}`, modelName: 'this model', wLabel: D.m.sample ? undefined : HAS('gust') ? 'Wind and max wind in the past hour, mph' : 'Wind, mph' });
   }
-  A = SF.app(D, { mapEl: $('map'), mapStyle: style, render, defaultSlug: 'santa-fe-plaza',
+  // Initial selection & saved grid spot were already started inside boot() to reuse <head> prefetches cleanly.
+  const SQ = new URLSearchParams(location.search), sAt = (SQ.get('at') || '').split(',').map(Number), sP = SQ.get('p') && SF.bySlug(D, SQ.get('p'));
+  const hasShare = Boolean(sP || (sAt.length === 2 && sAt.every(Number.isFinite)));
+  const initSel = D.initSel;
+  const applySpotFc = (sel0, fc) => {
+    if (!fc || !fc.inside) return false;
+    if (spotId) delete D.byId[spotId];
+    spotId = '_spot' + (++spotN);
+    const f = fc.series;
+    D.byId[spotId] = { id: spotId, name: sel0.name, lat: sel0.lat, lon: sel0.lon, elev_ft: fc.real_ground_ft, model_ground_ft: fc.model_ground_ft, grid: fc.grid,
+      series: { t: f.t, wspd: f.wspd, gust: f.gust, wdir: f.wdir, snow_acc: f.snow_acc, snow_hr: f.snow_hr, precip_acc: f.precip_acc, rh: f.rh,
+        wchill: f.wchill, hrrr_t: f.hrrr_t, hrrr_snow_acc: f.hrrr_snow_acc, hrrr_gust: [], snowlvl: [], sky: f.sky || [], wx: [],
+        snow_depth: f.snow_depth && f.snow_depth.some(v => v != null) ? f.snow_depth : undefined } };
+    sel0.point = spotId;
+    return true;
+  };
+  if (initSel && D.initSpotFc) applySpotFc(initSel, D.initSpotFc);
+
+  A = SF.app(D, { mapEl: $('map'), mapStyle: style, render, defaultSlug: 'santa-fe-plaza', initialSel: initSel,
     onSelect: sel => savedLocations.setLast({ ...sel, point: sel.point && !String(sel.point).startsWith('_') ? sel.point : null }) });
+  if (initSel && D.initSpotP && D.initSpotFc === undefined) {
+    D.initSpotP.then(fc => {
+      if (A.st.sel !== initSel) return;
+      if (applySpotFc(initSel, fc)) { lastSel = null; A.render(); }
+    });
+  }
+  document.documentElement.classList.remove('boot');
+  (D.firstReady || Promise.resolve()).then(() => requestAnimationFrame(() => $('mapbox').classList.remove('ld')));
+  if (D.alerts0 === undefined) D.alertsP.then(j => { takeAlerts(j); lastSel = null; A.render(); A.M.draw(); });
+  setInterval(refreshAlerts, 10 * 60e3);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - AL.t > 5 * 60e3) refreshAlerts(); });
   // a tap on the map opens that spot in the card. On phones and tablets the card is above the map, so always scroll
   // back up to it; no position check, because inside a frame as tall as the page (the Claude app) the card always
   // looks "in view" from here. On desktop the card sits beside the map and nothing moves.
@@ -1572,6 +1862,67 @@ boot().then(D => {
         stroke(ctx, L.ski.lifts, null, 1, '#111', [1, 3]);
       }
     };
+    // NWS alert areas at the hour shown (alertsAtHour), over everything else and under the labels: a dark line on the
+    // area's edge, a line in the alert's hazard-map colour just inside it, then a hatched band a few px wide, so even an
+    // area as big as the map leaves the forecast clear. Storm-based warnings by their own outline; the others by the
+    // zones they name, whose shared borders drop out (neighbouring zones share their border points exactly:
+    // scripts/build_nws_zones.py), leaving the edge of the whole area. The most important is drawn last, on top; a
+    // second alert's hatching leans the other way.
+    const AREAS = { k: '', list: [] };
+    let OFF = null;
+    const ringsPath = (c, rings) => { c.beginPath(); for (const r of rings) { const P = r.P; c.moveTo(P[0], P[1]); for (let i = 2; i < P.length; i += 2) c.lineTo(P[i], P[i + 1]); c.closePath(); } };
+    const segPath = (c, S) => { c.beginPath(); for (let i = 0; i < S.length; i += 4) { c.moveTo(S[i], S[i + 1]); c.lineTo(S[i + 2], S[i + 3]); } };
+    // [lon, lat] rings -> the edge of their union: the segments no two rings share, in cell coordinates
+    const edgeOf = rings => {
+      const n = new Map(), out = [];
+      for (const r of rings) for (let i = 1; i < r.length; i++) {
+        const u = r[i - 1], v = r[i];
+        if (u[0] === v[0] && u[1] === v[1]) continue;
+        const k = u[0] < v[0] || (u[0] === v[0] && u[1] < v[1]) ? `${u[0]},${u[1]},${v[0]},${v[1]}` : `${v[0]},${v[1]},${u[0]},${u[1]}`;
+        const e = n.get(k);
+        if (e) e.c++; else n.set(k, { u, v, c: 1 });
+      }
+      for (const e of n.values()) if (e.c === 1) out.push(toX(e.u[0]), toY(e.u[1]), toX(e.v[0]), toY(e.v[1]));
+      return new Float32Array(out);
+    };
+    const roadsAfter = style.after;
+    style.after = (ctx, m) => {
+      roadsAfter(ctx, m);
+      const on = alertsAtHour(hrs[m.frame]), k = on.map(a => a.id).join('|') + '#' + (ZONES ? ZONES.length : 0);
+      if (k !== AREAS.k) {
+        AREAS.k = k;
+        AREAS.list = on.slice().reverse().map(a => {
+          const rr = a.polygons && a.polygons.length ? a.polygons : (ZONES || []).filter(z => (a.zones || []).includes(z.id)).flatMap(z => z.rings);
+          return { a, rings: rr.map(r => line(r)), edge: edgeOf(rr) };
+        }).filter(x => x.rings.length);
+      }
+      if (!AREAS.list.length) return;
+      const s = M.s, d = M.dpr, T = [d * s, 0, 0, d * s, -M.X0 * s * d, -M.Y0 * s * d], W = M.W, H = M.H, BAND = 11;
+      if (!OFF) OFF = document.createElement('canvas');
+      if (OFF.width !== M.cv.width || OFF.height !== M.cv.height) { OFF.width = M.cv.width; OFF.height = M.cv.height; }
+      const o = OFF.getContext('2d');
+      AREAS.list.forEach(({ a, rings, edge }, n) => {
+        const back = (AREAS.list.length - 1 - n) % 2;
+        o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, OFF.width, OFF.height);
+        o.setTransform(...T); o.lineCap = o.lineJoin = 'round'; o.lineWidth = 2 * BAND / s; o.strokeStyle = '#000';
+        segPath(o, edge); o.stroke();                                                  // a band on both sides of the edge,
+        o.globalCompositeOperation = 'destination-in'; ringsPath(o, rings); o.fill();   // its inside half,
+        o.globalCompositeOperation = 'source-in'; o.setTransform(d, 0, 0, d, 0, 0);    // hatched
+        o.strokeStyle = alColor(a); o.lineWidth = 1.4; o.beginPath();
+        for (let x = -H; x < W + H; x += 6) { o.moveTo(x, back ? 0 : H); o.lineTo(x + H, back ? H : 0); }
+        o.stroke();
+        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.85; ctx.drawImage(OFF, 0, 0); ctx.restore();
+      });
+      ctx.save(); ctx.setTransform(...T); ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#222'; ctx.lineWidth = 2.2 / s;
+      for (const { edge } of AREAS.list) { segPath(ctx, edge); ctx.stroke(); }
+      for (const { a, rings, edge } of AREAS.list) {
+        ctx.save(); ringsPath(ctx, rings); ctx.clip();
+        segPath(ctx, edge); ctx.lineWidth = 2 * 3 / s; ctx.strokeStyle = alColor(a); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    };
     const baseLabels = style.labels;
     style.labels = m => {
       const out = baseLabels(m), z = Z(), have = new Set(out.map(o => o.text));
@@ -1592,23 +1943,23 @@ boot().then(D => {
       if (z >= LOD.hoods) for (const p of D.places) if (p.kind === 'neighbourhood') add({ text: p.name, lat: p.lat, lon: p.lon, cls: 'hood', pri: 34, center: true, pad: 12 });
       return out;
     };
-    M.draw(); M.placeLabels();
+    M.draw();
   }
-  // roads after the first paint (static site data, ~80 KB)
-  fetch('data/roads.json').then(r => (r.ok ? r.json() : null)).then(j => { if (j && j.roads) { ROADS = j.roads; A.M.draw(); A.M.placeLabels(); } }).catch(() => {});
-  // a shared link (see shareLink): its spot, hour and map; then the address goes back to the page's own (#place)
-  const SQ = new URLSearchParams(location.search), sAt = (SQ.get('at') || '').split(',').map(Number), sP = SQ.get('p') && SF.bySlug(D, SQ.get('p'));
-  if (sP || (sAt.length === 2 && sAt.every(Number.isFinite))) {
-    if (sP) A.select(sP); else spot(sAt[0], sAt[1], cleanName(SQ.get('n')));
+  // roads after the first map frame paints (static site data, ~16 kB gz)
+  (D.firstReady || Promise.resolve()).then(() => fetch('data/roads.json', { priority: 'low' }).then(r => (r.ok ? r.json() : null)).then(j => { if (j && j.roads) { ROADS = j.roads; A.M.draw(); A.M.placeLabels(); } }).catch(() => {}));
+  // a shared link's optional field & hour (the spot itself was already selected above); then clean the URL
+  if (hasShare) {
     const f = SQ.get('f'), t = Date.parse((SQ.get('t') || '').replace(/Z$/, ':00Z')), i = hrs.findIndex(h => INIT + h * 3600e3 === t);
     if (f && F1.includes(f)) A.setField(f);
     if (i >= nowFrame()) A.setFrame(i);
     try { history.replaceState(null, '', location.pathname + (A.st.sel && A.st.sel.slug ? '#' + A.st.sel.slug : '')); } catch (e) { /* sandbox */ }
-  } else if (!location.hash) { const last = savedLocations.getLast() || A.st.saved[0]; if (last && Number.isFinite(last.lat)) openSaved(last); }
-  // the cloud cover first and at once (the weather icons need it), then redraw: the page may already be showing a spot
-  // without it; then the other map fields once the terrain is in, then the nest's basics for spot forecasts
-  if (HAS('sky')) D.need('sky').then(() => { lastSel = null; A.render(); });
-  D.demReady.then(() => D.loadRest(['sky', ...ORDER])).then(() => D.live.startPrefetch(['t2', 'wspd', 'wdir']));
+  }
+  // After terrain hillshade finishes, quietly warm the active field's full 49-hour sprite for instant scrubbing, then other fields
+  D.demReady.then(() => {
+    const warm = () => D.loadRest([A.st.field === 'freeze' ? 't2' : A.st.field, 'sky', ...ORDER]).then(() => D.live.startPrefetch(['t2', 'wspd', 'wdir']));
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 2500 });
+    else setTimeout(warm, 800);
+  });
   let cw = 0;
   new ResizeObserver(() => { const w = $('chart').clientWidth; if (w !== cw && A.st.sel) { cw = w; renderChart(A.st); } }).observe($('chart'));
 
@@ -1670,7 +2021,7 @@ boot().then(D => {
     V.rows.map(r => `<tr><td>${SF.esc(r.name)}</td><td class="hide-s">${fmt.num(r.elev_ft)}</td><td>${SF.dconv(r.woof).toFixed(1)}</td><td style="color:var(--mid)">${SF.dconv(r.hrrr).toFixed(1)}</td><td style="padding-left:24px;width:40%"><div class="dots"><span class="h"><i style="left:${pos(r.hrrr_ci[0])};width:calc(${pos(r.hrrr_ci[1])} - ${pos(r.hrrr_ci[0])})"></i><b style="left:${pos(r.hrrr)}"></b></span><span class="w"><i style="left:${pos(r.woof_ci[0])};width:calc(${pos(r.woof_ci[1])} - ${pos(r.woof_ci[0])})"></i><b style="left:${pos(r.woof)}"></b></span></div></td></tr>`).join('') + '</tbody>';
   }
   }
-  renderStatic();
+  requestAnimationFrame(() => setTimeout(renderStatic, 0));
   // the run's points.json can come empty (the 7 Dec 12Z live run's did): rebuild the named places' hourly series from
   // the live client, the same height-adjusted 333 m / 1 km forecast a tapped spot gets, so the card and Places still work
   {
@@ -1695,7 +2046,12 @@ boot().then(D => {
     });
   };
   renderUnits();
-}).catch(e => { console.error(e); document.body.insertAdjacentHTML('beforeend', '<p style="padding:16px">The forecast data could not be loaded.</p>'); });
+}).catch(e => {
+  console.error(e);
+  document.documentElement.classList.remove('boot'); $('mapbox').classList.remove('ld');
+  const ro = $('ro'), msg = 'The forecast data could not be loaded. Please try again in a few minutes.';
+  if (ro && !ro.textContent.trim()) ro.innerHTML = `<p class="sub">${msg}</p>`; else document.body.insertAdjacentHTML('beforeend', `<p style="padding:16px">${msg}</p>`);
+});
 }
 </script>
 </body>

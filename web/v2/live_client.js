@@ -530,8 +530,8 @@ async function fetchJson(url, opts = {}) {
  * Decode a value-encoded 8-bit greyscale PNG sprite sheet (`f_<field>.png` or `elev.png`)
  * with zero color-space mutation and optional `frame0_sum` integrity verification.
  */
-async function loadSpriteField(url, meta, grid) {
-  const blob = await fetch(url, { mode: "cors" }).then((r) => {
+async function loadSpriteField(url, meta, grid, priority = "auto") {
+  const blob = await fetch(url, { mode: "cors", priority }).then((r) => {
     if (!r.ok) throw new Error(`HTTP ${r.status} for ${url}`);
     return r.blob();
   });
@@ -559,6 +559,53 @@ async function loadSpriteField(url, meta, grid) {
     }
   }
   return buildSpriteSampler(bytes, canvas.width, grid ? grid.ny : canvas.height, meta, grid);
+}
+
+/**
+ * Inflate a raw-DEFLATE Paeth-filtered single-frame slice from `frames.bin` into exact 8-bit grid bytes.
+ * Bit-for-bit identical to the corresponding frame of `f_<field>.png` (~1.3 ms at 4x CPU, zero canvas).
+ */
+async function decodePaethDeflateRaw(u8, nx, ny) {
+  const ds = new DecompressionStream("deflate-raw");
+  const w = ds.writable.getWriter();
+  w.write(u8);
+  w.close();
+  const r = ds.readable.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await r.read();
+    if (done) break;
+    chunks.push(value);
+    total += value.length;
+  }
+  const expected = nx * ny;
+  if (total !== expected) throw new Error(`frame size mismatch: got ${total}, expected ${expected}`);
+  const raw = chunks.length === 1 ? chunks[0] : new Uint8Array(total);
+  if (chunks.length !== 1) {
+    let off = 0;
+    for (const ch of chunks) {
+      raw.set(ch, off);
+      off += ch.length;
+    }
+  }
+  const out = new Uint8Array(expected);
+  for (let y = 0; y < ny; y++) {
+    const row = y * nx;
+    const prev = row - nx;
+    for (let x = 0; x < nx; x++) {
+      const a = x ? out[row + x - 1] : 0;
+      const b = y ? out[prev + x] : 0;
+      const c = x && y ? out[prev + x - 1] : 0;
+      const p = a + b - c;
+      const pa = Math.abs(p - a);
+      const pb = Math.abs(p - b);
+      const pc = Math.abs(p - c);
+      const pr = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      out[row + x] = (raw[row + x] + pr) & 255;
+    }
+  }
+  return out;
 }
 
 /**
@@ -620,8 +667,8 @@ function buildSpriteSampler(bytes, nx, ny, meta, grid) {
 /**
  * Decode a real-ground DEM PNG (`dem_crest.png` / `dem_region.png`, encoding: `feet = R*256 + G`).
  */
-async function loadDemLayer(url, info) {
-  const blob = await fetch(url, { mode: "cors" }).then((r) => {
+async function loadDemLayer(url, info, priority = "auto") {
+  const blob = await fetch(url, { mode: "cors", priority }).then((r) => {
     if (!r.ok) throw new Error(`HTTP ${r.status} for ${url}`);
     return r.blob();
   });
@@ -693,17 +740,14 @@ async function loadLiveForecast({
   prefetch = true,
   prefetchFields = ["t2", "wspd", "gust", "snow", "precip"],
   apiTimeoutMs = 2500,
+  extraRunFiles = [],
+  latestPromise = null,
+  bootPromise = null,
+  placesPromise = null,
+  prefetchedRanges = null,
 } = {}) {
   const root = rootUrl.replace(/\/$/, "");
   const isEdgeProxy = root.startsWith("/") || root.endsWith("/api/data");
-  const latest = await fetchJson(`${root}/live/latest.json`, { cache: "no-cache" });
-  const runBase = isEdgeProxy
-    ? `${root}/live/runs/${latest.cycle}`
-    : (latest.base_url || `${root}/live/runs/${latest.cycle}`).replace(/\/$/, "");
-  const freshness = resolveFreshness(latest.init_utc);
-  const resolvedPlacesUrl =
-    placesUrl !== undefined ? placesUrl : typeof window !== "undefined" ? "./data/places.json" : null;
-
   const opt = async (url, opts) => {
     try {
       return await fetchJson(url, opts);
@@ -711,6 +755,23 @@ async function loadLiveForecast({
       return null;
     }
   };
+  // Combined boot.json (live/boot.json): eliminates the serial latest -> manifest/points/places/towns/rivers/verify/trails
+  // round-trip and collapses 8+ /api/data invocations into 1. Falls back transparently to latest.json when absent.
+  let boot = bootPromise ? await bootPromise.catch(() => null) : null;
+  if (!boot && !latestPromise) {
+    boot = await opt(`${root}/live/boot.json`, { cache: "no-cache" });
+  }
+  if (!boot || boot.schema !== "sfwx.boot/v1" || !boot.latest || !boot.d01) boot = null;
+
+  const latest = boot
+    ? boot.latest
+    : (latestPromise && (await latestPromise.catch(() => null))) || (await fetchJson(`${root}/live/latest.json`, { cache: "no-cache" }));
+  const runBase = isEdgeProxy
+    ? `${root}/live/runs/${latest.cycle}`
+    : (latest.base_url || `${root}/live/runs/${latest.cycle}`).replace(/\/$/, "");
+  const freshness = resolveFreshness(latest.init_utc);
+  const resolvedPlacesUrl =
+    placesUrl !== undefined ? placesUrl : typeof window !== "undefined" ? "./data/places.json" : null;
 
   // Start aux calls in parallel right away (never block Wave 2 when progressive=true)
   const trailsGeoPromise =
@@ -722,19 +783,55 @@ async function loadLiveForecast({
     ? opt(`${apiBase}/api/obs`, { timeoutMs: apiTimeoutMs })
     : Promise.resolve(null);
 
-  // Stage 1 / Wave 2: ALL critical JSON metadata in ONE parallel round-trip (eliminates 3rd RTT)
-  const [d01, d02, pointsData, trailsData, localPlacesData, runPlacesData] = await Promise.all([
-    fetchJson(`${runBase}/manifest.json`),
-    latest.d02_manifest ? opt(`${runBase}/nest/manifest.json`) : Promise.resolve(null),
-    opt(`${runBase}/points.json`),
-    includeTrails ? opt(`${runBase}/trails.json`) : Promise.resolve(null),
-    resolvedPlacesUrl ? opt(resolvedPlacesUrl) : Promise.resolve(null),
-    opt(`${runBase}/places.json`),
-  ]);
-
-  const places = (localPlacesData?.places?.length >= (runPlacesData?.places?.length || 0)
-    ? localPlacesData?.places
-    : runPlacesData?.places) || [];
+  let d01, d02, pointsData, trailsData, places, extra;
+  if (boot) {
+    d01 = boot.d01;
+    d02 = boot.d02 || null;
+    pointsData = boot.points || null;
+    trailsData = includeTrails ? (boot.trails || null) : null;
+    places = boot.places?.places || [];
+    const bootMap = {
+      "towns.json": boot.towns,
+      "verify.json": boot.verify,
+      "rivers.json": boot.rivers,
+      "places.json": boot.places,
+    };
+    const missingExtra = extraRunFiles.filter((f) => bootMap[f] == null);
+    const fetchedMissing = missingExtra.length
+      ? await Promise.all(missingExtra.map((f) => opt(`${runBase}/${f}`)))
+      : [];
+    const fetchedByFile = Object.fromEntries(missingExtra.map((f, i) => [f, fetchedMissing[i]]));
+    extra = Object.fromEntries(extraRunFiles.map((f) => [f, bootMap[f] ?? fetchedByFile[f] ?? null]));
+    if (!places.length) {
+      const lp = (placesPromise && (await placesPromise.catch(() => null))) || (resolvedPlacesUrl ? await opt(resolvedPlacesUrl) : null);
+      places = lp?.places || [];
+      if (!places.length) {
+        const rp = await opt(`${runBase}/places.json`);
+        places = rp?.places || [];
+      }
+    }
+  } else {
+    // Stage 1 / Wave 2 fallback: ALL critical JSON metadata in ONE parallel round-trip
+    const [d01_, d02_, pointsData_, trailsData_, localPlacesData, ...extraData] = await Promise.all([
+      fetchJson(`${runBase}/manifest.json`),
+      latest.d02_manifest ? opt(`${runBase}/nest/manifest.json`) : Promise.resolve(null),
+      opt(`${runBase}/points.json`),
+      includeTrails ? opt(`${runBase}/trails.json`) : Promise.resolve(null),
+      resolvedPlacesUrl ? opt(resolvedPlacesUrl) : Promise.resolve(null),
+      ...extraRunFiles.map((f) => opt(`${runBase}/${f}`)),
+    ]);
+    d01 = d01_;
+    d02 = d02_;
+    pointsData = pointsData_;
+    trailsData = trailsData_;
+    extra = Object.fromEntries(extraRunFiles.map((f, i) => [f, extraData[i]]));
+    if (localPlacesData?.places?.length) {
+      places = localPlacesData.places;
+    } else {
+      const runPlacesData = await opt(`${runBase}/places.json`);
+      places = runPlacesData?.places || [];
+    }
+  }
   const points = pointsData?.points || [];
   const trails = trailsData?.trails || [];
 
@@ -746,13 +843,86 @@ async function loadLiveForecast({
   const d02Box = d02?.grid || D02_BOUNDS;
   const lapseRate = d01?.dem?.lapse_f_per_1000ft || LAPSE_F_PER_1000FT;
 
-  // Deduplicated in-memory sprite & DEM caches (promises + resolved values for sync hover)
+  // Deduplicated in-memory sprite, single-frame & DEM caches (promises + resolved values for sync hover)
   const spritePromises = new Map();
   const spriteResolved = new Map();
+  const framePromises = new Map();
+  const frameResolved = new Map();
+  const noFrameRanges = new Set();
   const demPromises = new Map();
   const demResolved = new Map();
 
-  function loadField(fieldKey, domain = "d01") {
+  // Shared Range reader that transparently reuses any range request already kicked off in <head>.
+  async function fetchRangeBytes(url, a, b, priority = "high") {
+    const pkey = `${url}#${a}-${b}`;
+    if (prefetchedRanges && prefetchedRanges.has(pkey)) {
+      const pre = await prefetchedRanges.get(pkey).catch(() => null);
+      if (pre && pre.status === 206 && pre.buf && pre.buf.length === b - a + 1) return pre.buf;
+      if (pre && pre.status && pre.status !== 206) {
+        const err = new Error(`no range read (HTTP ${pre.status}) for ${url}`);
+        err.noRange = true;
+        throw err;
+      }
+    }
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const r = await fetch(url, { mode: "cors", headers: { Range: `bytes=${a}-${b}` }, priority, signal: ctrl?.signal });
+    if (r.status !== 206) {
+      ctrl?.abort();
+      const err = new Error(`no range read (HTTP ${r.status}) for ${url}`);
+      err.noRange = true;
+      throw err;
+    }
+    const buf = new Uint8Array(await r.arrayBuffer());
+    if (buf.length !== b - a + 1) throw new Error(`short range read for ${url}`);
+    return buf;
+  }
+
+  function paethUnfilter(raw, nx, ny) {
+    const expected = nx * ny;
+    if (raw.length !== expected) throw new Error(`frame size mismatch: got ${raw.length}, expected ${expected}`);
+    const out = new Uint8Array(expected);
+    for (let y = 0; y < ny; y++) {
+      const row = y * nx, prev = row - nx;
+      for (let x = 0; x < nx; x++) {
+        const a = x ? out[row + x - 1] : 0;
+        const b = y ? out[prev + x] : 0;
+        const c = x && y ? out[prev + x - 1] : 0;
+        const p = a + b - c;
+        const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+        const pr = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+        out[row + x] = (raw[row + x] + pr) & 255;
+      }
+    }
+    return out;
+  }
+
+  // Precomputed cumulative byte offsets for each domain's frames.bin
+  const frameOffsets = new Map();
+  function getFrameRange(dom, fieldKey, frameIdx) {
+    const m = dom === "d02" ? d02 : d01;
+    const F = m?.frames;
+    if (!F || F.codec !== "paeth-deflate-raw" || !F.file || !F.lens?.[fieldKey]) return null;
+    let tbl = frameOffsets.get(dom);
+    if (!tbl) {
+      tbl = {};
+      let off = 0;
+      for (const k of F.fields || Object.keys(F.lens)) {
+        const ls = F.lens[k];
+        if (!Array.isArray(ls)) continue;
+        const arr = new Array(ls.length);
+        for (let i = 0; i < ls.length; i++) {
+          arr[i] = [off, off + ls[i] - 1];
+          off += ls[i];
+        }
+        tbl[k] = arr;
+      }
+      frameOffsets.set(dom, tbl);
+    }
+    const pair = tbl[fieldKey]?.[frameIdx];
+    return pair ? { file: F.file, a: pair[0], b: pair[1] } : null;
+  }
+
+  function loadField(fieldKey, domain = "d01", priority = "auto") {
     const dom = domain === "d02" && d02 ? "d02" : "d01";
     const key = `${dom}:${fieldKey}`;
     if (spritePromises.has(key)) return spritePromises.get(key);
@@ -760,7 +930,7 @@ async function loadLiveForecast({
     const meta = fieldKey === "elev" ? m.elev : m.fields?.[fieldKey];
     if (!meta || !meta.file) return Promise.resolve(null);
     const prefix = dom === "d02" ? `${runBase}/nest` : runBase;
-    const p = loadSpriteField(`${prefix}/${meta.file}`, meta, m.grid)
+    const p = loadSpriteField(`${prefix}/${meta.file}`, meta, m.grid, priority)
       .then((s) => {
         spriteResolved.set(key, s);
         return s;
@@ -773,9 +943,151 @@ async function loadLiveForecast({
     return p;
   }
 
+  /**
+   * Fetch & decode a single forecast hour of a map field from `frames.bin` (~6-9 KB via Range + deflate-raw).
+   * Falls back to `loadField` (full PNG sprite) if `frames.bin`, `DecompressionStream`, or HTTP ranges are unavailable.
+   */
+  function loadFieldFrame(fieldKey, domain = "d01", frameIdx = 0, priority = "high") {
+    const dom = domain === "d02" && d02 ? "d02" : "d01";
+    const m = dom === "d02" ? d02 : d01;
+    const meta = m?.fields?.[fieldKey];
+    const g = m?.grid;
+    if (!meta || !g) return Promise.resolve(null);
+    const full = spriteResolved.get(`${dom}:${fieldKey}`);
+    if (full) {
+      const n = g.nx * g.ny;
+      return Promise.resolve({
+        bytes: full.bytes.subarray(frameIdx * n, (frameIdx + 1) * n),
+        nx: g.nx,
+        ny: g.ny,
+        offset: full.offset,
+        scale: full.scale,
+        missing: full.missing,
+        frameIdx,
+      });
+    }
+    const fkey = `${dom}:${fieldKey}:${frameIdx}`;
+    if (framePromises.has(fkey)) return framePromises.get(fkey);
+    const rng = !noFrameRanges.has(dom) && typeof DecompressionStream === "function" ? getFrameRange(dom, fieldKey, frameIdx) : null;
+    if (!rng) {
+      return loadField(fieldKey, dom, priority).then((sp) => {
+        if (!sp) return null;
+        const n = g.nx * g.ny;
+        return { bytes: sp.bytes.subarray(frameIdx * n, (frameIdx + 1) * n), nx: g.nx, ny: g.ny, offset: sp.offset, scale: sp.scale, missing: sp.missing, frameIdx };
+      });
+    }
+    const prefix = dom === "d02" ? `${runBase}/nest` : runBase;
+    const url = `${prefix}/${rng.file}`;
+    const pkey = `${url}#${rng.a}-${rng.b}`;
+    const p = (async () => {
+      if (prefetchedRanges && prefetchedRanges.has(pkey)) {
+        const pre = await prefetchedRanges.get(pkey).catch(() => null);
+        if (pre && pre.status === 206 && pre.inflated) return paethUnfilter(pre.inflated, g.nx, g.ny);
+      }
+      const buf = await fetchRangeBytes(url, rng.a, rng.b, priority);
+      return decodePaethDeflateRaw(buf, g.nx, g.ny);
+    })()
+      .then((bytes) => {
+        if (frameIdx === 0 && typeof meta.frame0_sum === "number") {
+          let s = 0;
+          for (let i = 0; i < bytes.length; i++) s += bytes[i];
+          if (s !== meta.frame0_sum) {
+            console.warn(`[SFWoofLive] frame0_sum mismatch for ${url} (${fieldKey}): got ${s}, expected ${meta.frame0_sum}`);
+          }
+        }
+        const out = { bytes, nx: g.nx, ny: g.ny, offset: meta.offset ?? 0, scale: meta.scale ?? 1, missing: meta.missing ?? 255, frameIdx };
+        frameResolved.set(fkey, out);
+        return out;
+      })
+      .catch((err) => {
+        framePromises.delete(fkey);
+        if (err && err.noRange) noFrameRanges.add(dom);
+        return loadField(fieldKey, dom, priority).then((sp) => {
+          if (!sp) return null;
+          const n = g.nx * g.ny;
+          return { bytes: sp.bytes.subarray(frameIdx * n, (frameIdx + 1) * n), nx: g.nx, ny: g.ny, offset: sp.offset, scale: sp.scale, missing: sp.missing, frameIdx };
+        });
+      });
+    framePromises.set(fkey, p);
+    return p;
+  }
+
+  function getCachedFrame(fieldKey, domain = "d01", frameIdx = 0) {
+    const dom = domain === "d02" && d02 ? "d02" : "d01";
+    const full = spriteResolved.get(`${dom}:${fieldKey}`);
+    if (full) {
+      const m = dom === "d02" ? d02 : d01, n = m.grid.nx * m.grid.ny;
+      return { bytes: full.bytes.subarray(frameIdx * n, (frameIdx + 1) * n), nx: m.grid.nx, ny: m.grid.ny, offset: full.offset, scale: full.scale, missing: full.missing, frameIdx };
+    }
+    return frameResolved.get(`${dom}:${fieldKey}:${frameIdx}`) || null;
+  }
+
+  function trySyncFrame(fieldKey, domain = "d01", frameIdx = 0) {
+    const dom = domain === "d02" && d02 ? "d02" : "d01";
+    const cached = getCachedFrame(fieldKey, dom, frameIdx);
+    if (cached) return cached;
+    const m = dom === "d02" ? d02 : d01;
+    const meta = m?.fields?.[fieldKey], g = m?.grid;
+    if (!meta || !g || !prefetchedRanges?.ready) return null;
+    const rng = getFrameRange(dom, fieldKey, frameIdx);
+    if (!rng) return null;
+    const prefix = dom === "d02" ? `${runBase}/nest` : runBase;
+    const url = `${prefix}/${rng.file}`;
+    const pre = prefetchedRanges.ready.get(`${url}#${rng.a}-${rng.b}`);
+    if (!pre || pre.status !== 206 || !pre.inflated) return null;
+    try {
+      const bytes = paethUnfilter(pre.inflated, g.nx, g.ny);
+      if (frameIdx === 0 && typeof meta.frame0_sum === "number") {
+        let s = 0;
+        for (let i = 0; i < bytes.length; i++) s += bytes[i];
+        if (s !== meta.frame0_sum) console.warn(`[SFWoofLive] frame0_sum mismatch for ${url} (${fieldKey}): got ${s}, expected ${meta.frame0_sum}`);
+      }
+      const out = { bytes, nx: g.nx, ny: g.ny, offset: meta.offset ?? 0, scale: meta.scale ?? 1, missing: meta.missing ?? 255, frameIdx };
+      const fkey = `${dom}:${fieldKey}:${frameIdx}`;
+      frameResolved.set(fkey, out);
+      framePromises.set(fkey, Promise.resolve(out));
+      return out;
+    } catch {
+      return null;
+    }
+  }
+
+  function hasReadySpot(lat, lon) {
+    if (!prefetchedRanges?.ready) return false;
+    const dom = pickDomain(lat, lon, "auto");
+    if (dom === "outside") return false;
+    const m = dom === "d02" ? d02 : d01, P = m?.point, g = m?.grid;
+    if (!P || !P.file || !g || !(P.block_bytes > 0)) return false;
+    const fx = (lon - g.lon0) / g.dlon - 0.5, fy = (g.lat1 - lat) / g.dlat - 0.5;
+    const x0 = Math.max(0, Math.min(g.nx - 1, Math.floor(fx))), y0 = Math.max(0, Math.min(g.ny - 1, Math.floor(fy)));
+    const x1 = Math.min(g.nx - 1, x0 + 1), y1 = Math.min(g.ny - 1, y0 + 1), B = P.block_bytes;
+    const purl = `${dom === "d02" ? `${runBase}/nest` : runBase}/${P.file}`;
+    for (const y of y0 === y1 ? [y0] : [y0, y1]) {
+      const pre = prefetchedRanges.ready.get(`${purl}#${(y * g.nx + x0) * B}-${(y * g.nx + x1 + 1) * B - 1}`);
+      if (!pre || pre.status !== 206 || !pre.buf) return false;
+    }
+    const dem = d01?.dem;
+    if (dem) {
+      for (const kind of ["crest", "region"]) {
+        const info = dem[kind];
+        if (!info?.bin || !info.bbox) continue;
+        const [lon0, lat0, lon1, lat1] = info.bbox;
+        if (lat < lat0 || lat > lat1 || lon < lon0 || lon > lon1) continue;
+        if (demResolved.has(kind)) return true;
+        const w = info.w, h = info.h;
+        const ix = Math.max(0, Math.min(w - 1, ((lon - lon0) / (lon1 - lon0)) * (w - 1)));
+        const iy = Math.max(0, Math.min(h - 1, ((lat1 - lat) / (lat1 - lat0)) * (h - 1)));
+        const dx0 = Math.floor(ix), dy0 = Math.floor(iy), dx1 = Math.min(w - 1, dx0 + 1), dy1 = Math.min(h - 1, dy0 + 1);
+        const dpre = prefetchedRanges.ready.get(`${runBase}/${info.bin}#${(dy0 * w + dx0) * 2}-${(dy1 * w + dx1) * 2 + 1}`);
+        return Boolean(dpre && dpre.status === 206 && dpre.buf);
+      }
+    }
+    return true;
+  }
+
   const staticBase = typeof window !== "undefined" ? "./data" : null;
 
-  function loadDem(kind = "region") {
+  function loadDem(kind = "region", priority = "auto") {
     if (demPromises.has(kind)) return demPromises.get(kind);
     const info = d01?.dem?.[kind] || {
       region: { file: "dem_region.png", bbox: [-107.0, 35.31, -105.07, 36.39], w: 696, h: 480 },
@@ -788,7 +1100,7 @@ async function loadLiveForecast({
     const p = (async () => {
       for (const u of urls) {
         try {
-          const layer = await loadDemLayer(u, info);
+          const layer = await loadDemLayer(u, info, priority);
           demResolved.set(kind, layer);
           return layer;
         } catch {
@@ -810,17 +1122,129 @@ async function loadLiveForecast({
     return null;
   }
 
-  async function realGroundFt(lat, lon) {
+  // Single-range real-ground lookup from dem_crest.bin / dem_region.bin (~844 B or ~1,396 B instead of 240-447 KB PNG).
+  // Exact same bilinear interpolation as loadDemLayer.sampleFt; falls back to loadDem PNG if ranges are unsupported.
+  const demRangeCache = new Map();
+  let noDemRanges = false;
+  async function demRangeSampleFt(kind, info, lat, lon, priority = "high") {
+    if (noDemRanges || !info?.bin || !(info.w > 0) || !(info.h > 0) || !Array.isArray(info.bbox)) return null;
+    const [lon0, lat0, lon1, lat1] = info.bbox;
+    if (lat < lat0 || lat > lat1 || lon < lon0 || lon > lon1) return null;
+    const w = info.w, h = info.h;
+    const ix = Math.max(0, Math.min(w - 1, ((lon - lon0) / (lon1 - lon0)) * (w - 1)));
+    const iy = Math.max(0, Math.min(h - 1, ((lat1 - lat) / (lat1 - lat0)) * (h - 1)));
+    const x0 = Math.floor(ix), y0 = Math.floor(iy);
+    const x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1);
+    const dx = ix - x0, dy = iy - y0;
+    const a = (y0 * w + x0) * 2, b = (y1 * w + x1) * 2 + 1;
+    const url = `${runBase}/${info.bin}`, key = `${url}#${a}-${b}`;
+    if (!demRangeCache.has(key)) {
+      const p = fetchRangeBytes(url, a, b, priority);
+      p.catch(() => demRangeCache.delete(key));
+      demRangeCache.set(key, p);
+    }
+    let buf;
+    try {
+      buf = await demRangeCache.get(key);
+    } catch (e) {
+      if (e && e.noRange) noDemRanges = true;
+      return null;
+    }
+    const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+    const at = (x, y) => dv.getUint16((y * w + x) * 2 - a, true);
+    return (
+      at(x0, y0) * (1 - dx) * (1 - dy) +
+      at(x1, y0) * dx * (1 - dy) +
+      at(x0, y1) * (1 - dx) * dy +
+      at(x1, y1) * dx * dy
+    );
+  }
+
+  async function realGroundFt(lat, lon, priority = "auto") {
     const crestInfo = d01?.dem?.crest;
     if (crestInfo) {
       const [lon0, lat0, lon1, lat1] = crestInfo.bbox;
       if (lat >= lat0 && lat <= lat1 && lon >= lon0 && lon <= lon1) {
-        const crest = await loadDem("crest");
+        const cached = demResolved.get("crest");
+        if (cached) return cached.sampleFt(lat, lon);
+        const fast = await demRangeSampleFt("crest", crestInfo, lat, lon, priority);
+        if (fast != null) return fast;
+        const crest = await loadDem("crest", priority);
         if (crest) return crest.sampleFt(lat, lon);
       }
     }
-    const region = await loadDem("region");
+    const cachedReg = demResolved.get("region");
+    if (cachedReg) return cachedReg.sampleFt(lat, lon);
+    const regInfo = d01?.dem?.region;
+    if (regInfo) {
+      const fast = await demRangeSampleFt("region", regInfo, lat, lon, priority);
+      if (fast != null) return fast;
+    }
+    const region = await loadDem("region", priority);
     return region ? region.sampleFt(lat, lon) : null;
+  }
+
+  // A spot's forecast from the run's point.bin (docs/HANDOFF_AGY_POINT_FILE.md) when the run has one: two small range
+  // reads (rows y0 and y1, cells x0..x1, about 1 KB each) instead of every field's 49-hour sprite. The bytes are the
+  // sprites' own and the sampling is buildSpriteSampler's, so the numbers are the same. The reads go through the same
+  // address as the sprites (the site's own /api/data when deployed), so the spot is not sent to anyone else. null when
+  // the run has no point file or the server does not answer ranges; the caller then loads the sprites.
+  const pointRows = new Map(), noRanges = new Set();
+  function pointRow(dom, y, x0, x1) {
+    const m = dom === "d02" ? d02 : d01, P = m.point, B = P.block_bytes;
+    const a = (y * m.grid.nx + x0) * B, b = (y * m.grid.nx + x1 + 1) * B - 1;
+    const url = `${dom === "d02" ? `${runBase}/nest` : runBase}/${P.file}`, key = `${url}#${a}`;
+    if (!pointRows.has(key)) {
+      const p = fetchRangeBytes(url, a, b, "high").catch((e) => {
+        if (e && e.noRange) noRanges.add(dom);   // this server does not answer ranges (or the file is missing): sprites from now on
+        pointRows.delete(key);
+        throw e;
+      });
+      pointRows.set(key, p);
+    }
+    return pointRows.get(key);
+  }
+  async function pointSamplers(dom, lat, lon) {
+    const m = dom === "d02" ? d02 : d01, P = m?.point, g = m?.grid;
+    if (!P || !P.file || !g || noRanges.has(dom) || !Array.isArray(P.fields) || !(P.block_bytes > 0) || P.frames !== (m.frame_hours || []).length) return null;
+    const fx0 = (lon - g.lon0) / g.dlon - 0.5, fy0 = (g.lat1 - lat) / g.dlat - 0.5;
+    const x0 = Math.max(0, Math.min(g.nx - 1, Math.floor(fx0))), y0 = Math.max(0, Math.min(g.ny - 1, Math.floor(fy0)));
+    const x1 = Math.min(g.nx - 1, x0 + 1), y1 = Math.min(g.ny - 1, y0 + 1);
+    const ys = [...new Set([y0, y1])];
+    let got;
+    try {
+      got = await Promise.all(ys.map((y) => pointRow(dom, y, x0, x1)));
+    } catch (e) {
+      console.warn(`[SFWoofLive] ${e.message}; loading the sprites instead`);
+      return null;
+    }
+    const rows = Object.fromEntries(ys.map((y, i) => [y, got[i]])), B = P.block_bytes, T = P.frames;
+    // buildSpriteSampler's sample(), over these four cells (off: the byte of frame 0 in each cell's block)
+    const sampler = (meta, off, frames) => {
+      const missing = meta.missing ?? 255, offset = meta.offset ?? 0, scale = meta.scale ?? 1, interp = meta.interp || "linear";
+      const at = (ix, iy, f) => {
+        const b = rows[iy][(ix - x0) * B + off + f];
+        return b === missing ? null : offset + scale * b;
+      };
+      return {
+        frames,
+        sample(f, la, lo) {
+          if (f < 0 || f >= frames) return null;
+          const fx = (lo - g.lon0) / g.dlon - 0.5, fy = (g.lat1 - la) / g.dlat - 0.5;
+          if (fx < -0.5 || fy < -0.5 || fx > g.nx - 0.5 || fy > g.ny - 0.5) return null;
+          if (interp === "nearest") return at(Math.max(x0, Math.min(x1, Math.round(fx))), Math.max(y0, Math.min(y1, Math.round(fy))), f);
+          const dx = Math.max(0, Math.min(1, fx - x0)), dy = Math.max(0, Math.min(1, fy - y0));
+          const v00 = at(x0, y0, f), v10 = at(x1, y0, f), v01 = at(x0, y1, f), v11 = at(x1, y1, f);
+          if (v00 == null || v10 == null || v01 == null || v11 == null) return v00 ?? v10 ?? v01 ?? v11;
+          return v00 * (1 - dx) * (1 - dy) + v10 * dx * (1 - dy) + v01 * (1 - dx) * dy + v11 * dx * dy;
+        },
+      };
+    };
+    const out = new Map([["elev", sampler(m.elev || { offset: 4000, scale: 40, missing: 255 }, 0, 1)]]);
+    P.fields.forEach((k, i) => {
+      if (m.fields?.[k]) out.set(k, sampler(m.fields[k], 1 + i * T, T));
+    });
+    return out;
   }
 
   function pickDomain(lat, lon, domain = "auto") {
@@ -884,11 +1308,15 @@ async function loadLiveForecast({
     const m = dom === "d02" ? d02 : d01;
     const availFields = fields.filter((k) => Boolean(m.fields?.[k]));
 
-    // Load required sprites + model elevation + real DEM in parallel (instant if prefetched)
+    // The sprites when they are all in memory already; otherwise the run's point file (two small reads) for the fields
+    // it has, and the sprites for any it lacks. The real ground (the terrain file) loads alongside, first in line.
+    const realP = realGroundFt(lat, lon, "high");
+    const inMem = ["elev", ...availFields].every((k) => spriteResolved.has(`${dom}:${k}`));
+    const pts = inMem ? null : await pointSamplers(dom, lat, lon);
     const [realFt, elevSp, ...loaded] = await Promise.all([
-      realGroundFt(lat, lon),
-      loadField("elev", dom).catch(() => null),
-      ...availFields.map((k) => loadField(k, dom).catch(() => null)),
+      realP,
+      pts ? pts.get("elev") : loadField("elev", dom, "high").catch(() => null),
+      ...availFields.map((k) => (pts && pts.has(k) ? pts.get(k) : loadField(k, dom, "high").catch(() => null))),
     ]);
     const byKey = {};
     availFields.forEach((k, i) => {
@@ -1019,6 +1447,7 @@ async function loadLiveForecast({
     latest,
     freshness,
     runBase,
+    extra,
     d01,
     d02,
     points,
@@ -1031,6 +1460,10 @@ async function loadLiveForecast({
     alerts: [],
     obs: [],
     loadField,
+    loadFieldFrame,
+    getCachedFrame,
+    trySyncFrame,
+    hasReadySpot,
     loadDem,
     realGroundFt,
     realGroundFtSync,
@@ -1070,6 +1503,29 @@ async function loadLiveForecast({
   }
 
   return client;
+}
+
+/**
+ * NWS alerts covering a spot. `alerts` as /api/alerts lists them (each with `zones`, the NWS zone ids it names, and
+ * `polygons`, its own outline for storm-based warnings); `zones` from web/v2/data/nws_zones.json (each with `id` and
+ * `rings`, [lon, lat] outlines). An alert with an outline covers the spots inside it; one without covers the spots in
+ * any zone it names. Everything is worked out here, so the spot is never sent anywhere.
+ */
+function inRings(rings, lat, lon) {
+  for (const r of rings || []) {
+    let inside = false;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const [xi, yi] = r[i], [xj, yj] = r[j];
+      if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    if (inside) return true;
+  }
+  return false;
+}
+function alertsAt(alerts, zones, lat, lon) {
+  if (!Array.isArray(alerts) || !alerts.length) return [];
+  const here = new Set((zones || []).filter((z) => inRings(z.rings, lat, lon)).map((z) => z.id));
+  return alerts.filter((a) => (a.polygons && a.polygons.length ? inRings(a.polygons, lat, lon) : (a.zones || []).some((z) => here.has(z))));
 }
 
 const api = {
@@ -1125,5 +1581,7 @@ export {
   nwsFallbackUrl,
   inBox,
   gridForCoord,
+  inRings,
+  alertsAt,
 };
 export default api;

@@ -31,6 +31,7 @@ What comes back (`schema: sfwx.forecast/v1`):
 - `summary`: low and high temperature, strongest wind and gust, total precipitation and new snow over the hours returned, and whether the run has any rain or snow at all.
 - `hours`: one row per hour, starting with the hour nearest to now. Each row has `time` (local, with its UTC offset), then the values at that moment: `temp`, `feels_like` (wind chill), `wind`, `gust`, `wind_from` (16-point compass), `cloud_cover_pct`, `humidity_pct`, `snow_depth`, and, when the run has rain or snow, `snow_level`; and `precip` and `new_snow`, the amounts in the hour ending at `time` (precip is liquid, rain plus melted snow). Every name carries its unit, e.g. `temp_f`, `wind_mph`, `precip_in`.
 - For a trail, `trail` replaces `place` (length, climb, the way it faces, trailhead and top), each hour has `trailhead_temp` and `top_*` values, and `summary` adds `conditions_up_top` (e.g. snow-packed, freeze-thaw mud) and `best_hours_up_top`: for each day, the 3 hours between 8 am and 5 pm with the mildest feels-like temperature at the high point.
+- `alerts`: the National Weather Service watches, warnings and advisories in effect at the spot (for a trail, at its trailhead or top): `event`, `severity`, `urgency`, `headline`, `from_local`, `until_local`, `area`, `description`, `instruction`, `issued_by`. An empty list means none; `null` means they could not be checked just now (see `links.official_forecast`). They are official, this forecast is not: mention them first.
 - `links.page`: the same spot on the site, to give to a person. `links.official_forecast`: the National Weather Service forecast for the spot.
 - `license`, `credit`, `disclaimer`.
 
@@ -43,6 +44,10 @@ How to read it:
 - A column with no values at all in a run (gusts, in some runs) is left out, with a note saying so; `gust` can also be `null` for a run's first hour.
 - Twelve places have hourly series of their own: santa-fe-plaza, ski-santa-fe, deception-peak, lake-peak, santa-fe-baldy, tesuque-peak, santa-fe-snotel, truchas-peak, los-alamos, valle-grande, pecos, espanola. Every other spot is read from the model grid at that point. If a run lacks the file for that, the answer gives the nearest of the twelve within 10 miles instead and says so in `substituted` (which place, how far, how much higher or lower, and roughly how much warmer or colder the spot will be); tell the person it is a nearby place's forecast.
 - People's saved places ("Your places") stay in their own browser; the site never sees them. A person can share one with you as a link (the site's share button), which you can query as above.
+
+## NWS alerts
+
+- https://santa-fe-woof.pages.dev/api/alerts — every National Weather Service alert in effect in the forecast area, refreshed every few minutes: each with the NWS zones it names (`zones`), its own outline for storm-based warnings (`polygons`, [lon, lat]), and its colour and rank on the NWS hazard map. An alert with `polygons` covers the spots inside them; one without covers the spots in any of its zones, whose outlines come with the answer (`zone_outlines`; every zone in the area: https://santa-fe-woof.pages.dev/data/nws_zones.json). `/api/forecast` does this matching for you.
 
 ## Places
 

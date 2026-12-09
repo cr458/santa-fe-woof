@@ -79,6 +79,7 @@ const SF = (() => {
     if (field === 'elev') return D.elev ? bil(D.elev, nx, ny, gx, gy) : NaN;
     if (!D.fields[field]) return NaN;   // field not in this run (manifest.not_available)
     const a = D.fields[field][frame];
+    if (!a) return NaN;   // frame not loaded yet (single-frame progressive load)
     if (D.m.fields[field].interp === 'nearest') {
       const x = Math.round(gx), y = Math.round(gy);
       return x < 0 || y < 0 || x >= nx || y >= ny ? NaN : a[y * nx + x];
@@ -478,6 +479,7 @@ const SF = (() => {
       this.moveLabels(); this.showSel();
     }
     // ---- labels: placed without overlaps when the map comes to rest, carried along (same size) while it moves
+    // Batched DOM write -> single layout read -> single write pass (avoids 25+ forced synchronous reflows per call).
     placeLabels() {
       if (!this.W) return;
       const items = this.S.labels(this);
@@ -486,27 +488,35 @@ const SF = (() => {
       // keep clear of the zoom buttons
       const hr = this.host.getBoundingClientRect(), ur = this.ui.getBoundingClientRect();
       if (ur.width) boxes.push({ x: ur.left - hr.left - 4, y: ur.top - hr.top - 4, w: ur.width + 8, h: ur.height + 8 });
-      // a label may ask for more room around it (it.pad): minor ones keep their distance, so detail stays readable
-      let gap = pad;
-      const fits = b => b.x >= m && b.y >= m && b.x + b.w <= W - m && b.y + b.h <= H - m &&
-        !boxes.some(o => b.x < o.x + o.w + gap && o.x < b.x + b.w + gap && b.y < o.y + o.h + gap && o.y < b.y + b.h + gap);
-      const groups = new Set();
-      for (const it of items.sort((a, b) => a.pri - b.pri)) {
-        if (it.minW && Weff < it.minW) continue;
-        if (it.group && groups.has(it.group)) continue;
-        gap = Math.max(pad, it.pad || 0);
-        // a detail marker (zoomed-in town dot, peak triangle) must not land on a label already placed; the main
-        // places (priority under 20) keep their place, as on the page's map
-        if (it.mark && it.pri >= 20) {
-          const [mx, my] = it.x !== undefined ? [it.x, it.y] : this.project(it.lat, it.lon);
-          if (boxes.some(o => mx - 4 < o.x + o.w && o.x < mx + 4 && my - 5 < o.y + o.h && o.y < my + 4)) continue;
-        }
+      const sorted = items.sort((a, b) => a.pri - b.pri).filter(it => !(it.minW && Weff < it.minW));
+      const frag = document.createDocumentFragment();
+      const els = sorted.map(it => {
         const el = document.createElement('span');
         el.className = 'sfl ' + (it.cls || ''); el.textContent = it.text;
         if (it.sub) { const sm = document.createElement('small'); sm.textContent = it.sub; el.appendChild(sm); }
         if (it.rot) el.style.transform = `rotate(${it.rot}deg)`;
-        this.lab.appendChild(el);
-        const w = el.offsetWidth, h = el.offsetHeight, [px, py] = it.x !== undefined ? [it.x, it.y] : this.project(it.lat, it.lon), g = it.gap ?? 5;
+        frag.appendChild(el);
+        return el;
+      });
+      this.lab.appendChild(frag);
+      // Single layout read pass across all candidate labels
+      const dims = els.map(el => [el.offsetWidth, el.offsetHeight]);
+      // a label may ask for more room around it (it.pad): minor ones keep their distance, so detail stays readable
+      let gap = pad;
+      const fits = b => b.x >= m && b.y >= m && b.x + b.w <= W - m && b.y + b.h <= H - m &&
+        !boxes.some(o => b.x < o.x + o.w + gap && o.x < b.x + b.w + gap && b.y < o.y + o.h + gap && o.y < b.y + b.h + gap);
+      const groups = new Set(), marks = document.createDocumentFragment();
+      for (let idx = 0; idx < sorted.length; idx++) {
+        const it = sorted[idx], el = els[idx];
+        if (it.group && groups.has(it.group)) { el.remove(); continue; }
+        gap = Math.max(pad, it.pad || 0);
+        // a detail marker (zoomed-in town dot, peak triangle) must not land on a label already placed; the main
+        // places (priority under 20) keep their place, as on the page's map
+        const [px, py] = it.x !== undefined ? [it.x, it.y] : this.project(it.lat, it.lon);
+        if (it.mark && it.pri >= 20 && boxes.some(o => px - 4 < o.x + o.w && o.x < px + 4 && py - 5 < o.y + o.h && o.y < py + 4)) {
+          el.remove(); continue;
+        }
+        const [w, h] = dims[idx], g = it.gap ?? 5;
         const cands = it.center ? [[px - w / 2, py - h / 2]] :
           [[px + g, py - h / 2], [px - g - w, py - h / 2], [px - w / 2, py - h - g + 1], [px - w / 2, py + g - 1]];
         let ok = null;
@@ -523,11 +533,12 @@ const SF = (() => {
         if (it.group) groups.add(it.group);
         if (it.mark) {
           const mk = document.createElement('span'); mk.className = 'sfm ' + it.mark;
-          mk.style.left = px + 'px'; mk.style.top = py + 'px'; this.lab.appendChild(mk);
+          mk.style.left = px + 'px'; mk.style.top = py + 'px'; marks.appendChild(mk);
           this.placed.push({ el: mk, ax, ay, dx: 0, dy: 0 });
           boxes.push({ x: px - 3, y: py - 3, w: 6, h: 6 });
         }
       }
+      if (marks.childNodes.length) this.lab.appendChild(marks);
     }
     moveLabels() {
       for (const p of this.placed) { p.el.style.left = ((p.ax - this.X0) * this.s + p.dx) + 'px'; p.el.style.top = ((p.ay - this.Y0) * this.s + p.dy) + 'px'; }
@@ -864,9 +875,21 @@ const SF = (() => {
     }
     function setField(f) {
       st.field = f; M.set(st.field, st.frame); render();
-      if (!D.fields[f] && D.need) D.need(f).then(() => { if (st.field === f) { M.set(st.field, st.frame); render(); } });
+      const hasF = D.fields[f] && D.fields[f][st.frame];
+      if (!hasF && D.needFrame) {
+        D.needFrame(f, st.frame, 'high').then(() => { if (st.field === f) { M.set(st.field, st.frame); render(); } });
+        if (D.need) D.need(f, 'low');
+      } else if (!D.fields[f] && D.need) {
+        D.need(f).then(() => { if (st.field === f) { M.set(st.field, st.frame); render(); } });
+      }
     }
-    function setFrame(i) { st.frame = clamp(i, 0, D.m.frame_hours.length - 1); M.set(st.field, st.frame); render(); }
+    function setFrame(i) {
+      st.frame = clamp(i, 0, D.m.frame_hours.length - 1); M.set(st.field, st.frame); render();
+      if (D.needFrame && D.m.fields[st.field] && !(D.fields[st.field] && D.fields[st.field][st.frame])) {
+        const want = st.frame, fld = st.field;
+        D.needFrame(fld, want, 'high').then(() => { if (st.field === fld && st.frame === want) { M.set(st.field, st.frame); render(); } });
+      }
+    }
     function toggleSave() {
       if (!st.sel) return;
       const k = selKey(st.sel), i = st.saved.findIndex(s => selKey(s) === k);
@@ -893,12 +916,18 @@ const SF = (() => {
     }
     window.addEventListener('hashchange', fromHash);
     M.set(st.field, st.frame);
-    const initial = (location.hash && bySlug(D, decodeURIComponent(location.hash.slice(1)))) || bySlug(D, P.defaultSlug || 'deception-peak');
+    const initial = P.initialSel || (location.hash && bySlug(D, decodeURIComponent(location.hash.slice(1)))) || bySlug(D, P.defaultSlug || 'deception-peak');
     st.sel = initial; M.select(initial);
     render();
-    // background loading (load(..., {lazy: true}) or fromLive): the shown field, the terrain, then the rest
-    if (D.need && !D.fields[st.field]) D.need(st.field).then(() => { M.set(st.field, st.frame); render(); });
-    if (D.demReady) D.demReady.then(() => { M.terrain = null; if (M.cells) M.cells.clear(); M.draw(); render(); });
+    // background loading (load(..., {lazy: true}) or fromLive): the shown field's current frame, the terrain, then the rest
+    const needInit = !(D.fields[st.field] && D.fields[st.field][st.frame]);
+    const onFirst = () => {
+      M.set(st.field, st.frame);
+      if (!st.sel || !st.sel.point || !D.byId[st.sel.point]) render();
+    };
+    if (needInit && D.needFrame) D.needFrame(st.field, st.frame, 'high').then(onFirst);
+    else if (needInit && D.need) D.need(st.field).then(onFirst);
+    if (D.demReady) D.demReady.then(() => { M.terrain = null; if (M.cells) M.cells.clear(); M.draw(); if (!st.sel || !st.sel.point || !D.byId[st.sel.point]) render(); });
     if (D.ready) D.ready.then(() => render());
     return { st, M, select, setField, setFrame, render };
   }
@@ -907,33 +936,68 @@ const SF = (() => {
   // The live client (web/v2/live_client.js) fetches and caches the run; this wraps its 1 km grid so MapView, readout
   // and the tables read the same bytes, downloaded once. Sprites decode to float frames on first use. Nothing is
   // awaited here: D.need(k) loads a field, D.demReady the terrain, D.loadRest() the remaining fields in order.
+  // extra.first: the field the map opens on; it starts downloading at once, and the terrain waits for it, so the map's
+  // colours are not sharing the line with the shading.
   function fromLive(live, extra = {}) {
-    const m = live.d01, g = m.grid, n = g.nx * g.ny, fields = {}, dems = {}, pending = new Map();
+    const m = live.d01, g = m.grid, n = g.nx * g.ny, nf = (m.frame_hours || []).length;
+    const fields = {}, dems = {}, pending = new Map(), framePending = new Map(), fullLoaded = new Set();
+    const decodeBytes = (b, o, sp) => {
+      const a = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const v = b[o + i]; a[i] = v === sp.missing ? NaN : sp.offset + sp.scale * v; }
+      return a;
+    };
     const frames = sp => new Proxy(new Array(sp.frames), {
       get(t, k) {
         if (typeof k !== 'string' || !/^\d+$/.test(k)) return Reflect.get(t, k);
         const f = +k;
         if (f >= sp.frames) return undefined;
-        if (!t[f]) {
-          const a = new Float32Array(n), b = sp.bytes, o = f * n;
-          for (let i = 0; i < n; i++) { const v = b[o + i]; a[i] = v === sp.missing ? NaN : sp.offset + sp.scale * v; }
-          t[f] = a;
-        }
+        if (!t[f]) t[f] = decodeBytes(sp.bytes, f * n, sp);
         return t[f];
       },
     });
-    const need = k => {
-      if (fields[k] || !m.fields[k]) return Promise.resolve();
-      if (!pending.has(k)) pending.set(k, live.loadField(k, 'd01').then(sp => { if (sp) fields[k] = frames(sp); }).catch(e => { pending.delete(k); console.warn(e); }));
+    const need = (k, priority) => {
+      if (fullLoaded.has(k) || !m.fields[k]) return Promise.resolve();
+      if (!pending.has(k)) pending.set(k, live.loadField(k, 'd01', priority).then(sp => {
+        if (sp) { fields[k] = frames(sp); fullLoaded.add(k); }
+      }).catch(e => { pending.delete(k); console.warn(e); }));
       return pending.get(k);
     };
+    const needFrame = (k, f, priority = 'high') => {
+      if (!m.fields[k]) return Promise.resolve();
+      if (fields[k] && fields[k][f]) return Promise.resolve();
+      if (fullLoaded.has(k)) return Promise.resolve();
+      if (typeof live.loadFieldFrame !== 'function') return need(k, priority);
+      const fk = `${k}:${f}`;
+      if (!framePending.has(fk)) {
+        framePending.set(fk, live.loadFieldFrame(k, 'd01', f, priority).then(fr => {
+          if (fr && !fullLoaded.has(k)) {
+            if (!fields[k]) fields[k] = new Array(nf);
+            fields[k][f] = decodeBytes(fr.bytes, 0, fr);
+          }
+        }).catch(e => { framePending.delete(fk); console.warn(e); }));
+      }
+      return framePending.get(fk);
+    };
     const D = { m, g, pts: live.points, byId: { ...live.pointsById }, places: live.places, ver: extra.ver || { rows: [] },
-      rivers: extra.rivers || [], towns: extra.towns || [], fields, elev: null, dems, need, live };
-    D.elevReady = live.loadField('elev', 'd01').then(sp => { if (sp) D.elev = frames(sp)[0]; }).catch(() => {});
-    D.demReady = D.elevReady.then(() => Promise.all(['region', 'crest'].map(k => live.loadDem(k).then(L => {
-      if (L) dems[k] = { bbox: L.bbox, w: L.w, h: L.h, arr: L.feet };
-    }).catch(() => {}))));
-    D.loadRest = async (order = []) => { for (const k of [...order, ...Object.keys(m.fields)]) await need(k); };
+      rivers: extra.rivers || [], towns: extra.towns || [], fields, elev: null, dems, need, needFrame, live };
+    const firstFrame = Number.isInteger(extra.firstFrame) ? extra.firstFrame : (m.default_frame || 0);
+    const loadElev = (pri) => live.loadField('elev', 'd01', pri).then(sp => { if (sp) D.elev = frames(sp)[0]; }).catch(() => {});
+    const syncFr = extra.first && m.fields[extra.first] && typeof live.trySyncFrame === 'function' ? live.trySyncFrame(extra.first, 'd01', firstFrame) : null;
+    if (syncFr) {
+      fields[extra.first] = new Array(nf);
+      fields[extra.first][firstFrame] = decodeBytes(syncFr.bytes, 0, syncFr);
+      D.firstReady = Promise.resolve();
+    } else {
+      D.firstReady = extra.first && m.fields[extra.first] ? needFrame(extra.first, firstFrame, 'high') : Promise.resolve();
+    }
+    const afterPaint = () => D.firstReady.then(() => new Promise(r => setTimeout(r, 0)));
+    // Only snowlvl needs d01 elev.png for first map paint; defer it for t2/other fields so it never blocks first frame
+    D.elevReady = extra.first === 'snowlvl' ? loadElev('high') : afterPaint().then(() => loadElev('low'));
+    // Hillshade only needs dem_region.png; realGroundFt uses range-readable dem_crest.bin / dem_region.bin on demand
+    D.demReady = afterPaint().then(() => live.loadDem('region', 'low').then(L => {
+      if (L) dems.region = { bbox: L.bbox, w: L.w, h: L.h, arr: L.feet };
+    }).catch(() => {}));
+    D.loadRest = async (order = []) => { for (const k of [...order, ...Object.keys(m.fields)]) await need(k, 'low'); };
     return D;
   }
 
