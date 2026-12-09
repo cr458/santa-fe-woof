@@ -1,0 +1,237 @@
+{
+  "schema": "sfwx.stations_madis_d02/v1",
+  "elev_fix": {
+    "NM018": 1756.0
+  },
+  "pro_ids": [
+    "09NMC",
+    "NM012",
+    "NM015",
+    "NM017",
+    "NM018",
+    "NMC84"
+  ],
+  "cwop_ids": [
+    "AU317",
+    "D2584",
+    "D8450",
+    "D9425",
+    "E1047",
+    "E4281",
+    "E5726",
+    "E7930",
+    "F6530",
+    "F6596",
+    "F8143",
+    "F8496",
+    "F9102",
+    "G1362",
+    "G2624",
+    "G3613",
+    "G4301",
+    "G6473",
+    "G7633"
+  ],
+  "stations": {
+    "09NMC": {
+      "provider": "MesoWest",
+      "name": "Nambe Falls                      NM US NMCC",
+      "lat": 35.84339904785156,
+      "lon": -105.9050064086914,
+      "elev_m": 2080.89990234375,
+      "tier": "tier1b_pro"
+    },
+    "AU317": {
+      "provider": "APRSWXNET",
+      "name": "NR5ON-13 Santa Fe                 NM US",
+      "lat": 35.693328857421875,
+      "lon": -105.95867156982422,
+      "elev_m": 2102.93994140625,
+      "tier": "tier2_cwop"
+    },
+    "D2584": {
+      "provider": "APRSWXNET",
+      "name": "DW2584 Santa Fe                   NM US",
+      "lat": 35.68233108520508,
+      "lon": -105.9489974975586,
+      "elev_m": 2120.43994140625,
+      "tier": "tier2_cwop"
+    },
+    "D8450": {
+      "provider": "APRSWXNET",
+      "name": "DW8450 Lamy                       NM US",
+      "lat": 35.500999450683594,
+      "lon": -105.875,
+      "elev_m": 2095.699951171875,
+      "tier": "tier2_cwop"
+    },
+    "D9425": {
+      "provider": "APRSWXNET",
+      "name": "DW9425 Santa Fe                   NM US",
+      "lat": 35.62482833862305,
+      "lon": -106.04367065429688,
+      "elev_m": 1955.1800537109375,
+      "tier": "tier2_cwop"
+    },
+    "E1047": {
+      "provider": "APRSWXNET",
+      "name": "EW1047 White Rock                 NM US",
+      "lat": 35.71083068847656,
+      "lon": -106.00132751464844,
+      "elev_m": 2095.429931640625,
+      "tier": "tier2_cwop"
+    },
+    "E4281": {
+      "provider": "APRSWXNET",
+      "name": "EW4281 Santa Fe                   NM US",
+      "lat": 35.763671875,
+      "lon": -105.95683288574219,
+      "elev_m": 2093.719970703125,
+      "tier": "tier2_cwop"
+    },
+    "E5726": {
+      "provider": "APRSWXNET",
+      "name": "EW5726 Santa Fe                   NM US",
+      "lat": 35.689998626708984,
+      "lon": -105.88800048828125,
+      "elev_m": 2256.52001953125,
+      "tier": "tier2_cwop"
+    },
+    "E7930": {
+      "provider": "APRSWXNET",
+      "name": "EW7930 Santa Fe                   NM US",
+      "lat": 35.52682876586914,
+      "lon": -105.94132995605469,
+      "elev_m": 2036.1600341796875,
+      "tier": "tier2_cwop"
+    },
+    "F6530": {
+      "provider": "APRSWXNET",
+      "name": "FW6530 Santa Fe                   NM US",
+      "lat": 35.64883041381836,
+      "lon": -105.94066619873047,
+      "elev_m": 2121.10009765625,
+      "tier": "tier2_cwop"
+    },
+    "F6596": {
+      "provider": "APRSWXNET",
+      "name": "FW6596 Santa Fe                   NM US",
+      "lat": 35.70016860961914,
+      "lon": -106.00433349609375,
+      "elev_m": 2103.0,
+      "tier": "tier2_cwop"
+    },
+    "F8143": {
+      "provider": "APRSWXNET",
+      "name": "FW8143 Santa Fe                   NM US",
+      "lat": 35.69783020019531,
+      "lon": -105.8978271484375,
+      "elev_m": 2329.820068359375,
+      "tier": "tier2_cwop"
+    },
+    "F8496": {
+      "provider": "APRSWXNET",
+      "name": "FW8496 Santa Fe                   NM US",
+      "lat": 35.724830627441406,
+      "lon": -106.00833129882812,
+      "elev_m": 2103.10009765625,
+      "tier": "tier2_cwop"
+    },
+    "F9102": {
+      "provider": "APRSWXNET",
+      "name": "FW9102 Glorieta                   NM US",
+      "lat": 35.52859878540039,
+      "lon": -105.72373962402344,
+      "elev_m": 2346.0,
+      "tier": "tier2_cwop"
+    },
+    "G1362": {
+      "provider": "APRSWXNET",
+      "name": "GW1362 ESPANOLA                   NM US",
+      "lat": 35.9388313293457,
+      "lon": -106.08216857910156,
+      "elev_m": 1710.22998046875,
+      "tier": "tier2_cwop"
+    },
+    "G2624": {
+      "provider": "APRSWXNET",
+      "name": "GW2624 Tesuque                    NM US",
+      "lat": 35.77117156982422,
+      "lon": -105.93633270263672,
+      "elev_m": 2048.260009765625,
+      "tier": "tier2_cwop"
+    },
+    "G3613": {
+      "provider": "APRSWXNET",
+      "name": "GW3613 PECOS                      NM US",
+      "lat": 35.57767105102539,
+      "lon": -105.69850158691406,
+      "elev_m": 2197.610107421875,
+      "tier": "tier2_cwop"
+    },
+    "G4301": {
+      "provider": "APRSWXNET",
+      "name": "GW4301 SANTA FE                   NM US",
+      "lat": 35.70650100708008,
+      "lon": -105.90933227539062,
+      "elev_m": 2274.419921875,
+      "tier": "tier2_cwop"
+    },
+    "G6473": {
+      "provider": "APRSWXNET",
+      "name": "GW6473 SANTA FE                   NM US",
+      "lat": 35.715171813964844,
+      "lon": -105.9876708984375,
+      "elev_m": 2134.510009765625,
+      "tier": "tier2_cwop"
+    },
+    "G7633": {
+      "provider": "APRSWXNET",
+      "name": "GW7633 SANTA FE                   NM US",
+      "lat": 35.64099884033203,
+      "lon": -105.98899841308594,
+      "elev_m": 2038.0,
+      "tier": "tier2_cwop"
+    },
+    "NM012": {
+      "provider": "MesoWest",
+      "name": "I-25 at Rowe                     NM US NMDOT",
+      "lat": 35.49314880371094,
+      "lon": -105.67253875732422,
+      "elev_m": 2068.10009765625,
+      "tier": "tier1b_pro"
+    },
+    "NM015": {
+      "provider": "MesoWest",
+      "name": "NM 599 at I-25                   NM US NMDOT",
+      "lat": 35.59746170043945,
+      "lon": -106.06929016113281,
+      "elev_m": 1887.9000244140625,
+      "tier": "tier1b_pro"
+    },
+    "NM017": {
+      "provider": "MesoWest",
+      "name": "US 285 at Tesuque                NM US NMDOT",
+      "lat": 35.76544952392578,
+      "lon": -105.94418334960938,
+      "elev_m": 2055.0,
+      "tier": "tier1b_pro"
+    },
+    "NM018": {
+      "provider": "MesoWest",
+      "name": "NM 502 at Pojoaque               NM US NMDOT",
+      "lat": 35.881752014160156,
+      "lon": -106.06829071044922,
+      "elev_m": 1756.0,
+      "tier": "tier1b_pro"
+    },
+    "NMC84": {
+      "provider": "MesoWest",
+      "name": "Santa Fe Skys                    NM US NMCC",
+      "lat": 35.58924102783203,
+      "lon": -106.03919219970703,
+      "elev_m": 1944.5999755859375,
+      "tier": "tier1b_pro"
+    }
+  }
+}

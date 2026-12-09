@@ -1,0 +1,76 @@
+name: Rolling 30-Day Verification Scorecard
+
+on:
+  # Daily 18:00Z = 11:00 AM MST (after 7:00 AM MST CoCoRaHS reports settle; clear of 6:20 AM/PM MST GPU windows)
+  schedule:
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build scorecard locally without writing S3 (verify/ or live/scores.json)"
+        type: boolean
+        default: false
+      window_days:
+        description: "Rolling verification window length in days"
+        type: string
+        default: "30"
+      force_cycles:
+        description: "Optional comma-separated cycles (YYYY-MM-DDTHHZ) to re-score"
+        type: string
+        default: ""
+
+permissions:
+  id-token: write   # Native GitHub OIDC -> Source Cooperative STS
+  contents: read
+
+concurrency:
+  group: sf-woof-verify
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SF_WOOF_S3_BUCKET: geovibes
+      SF_WOOF_S3_PREFIX: aeromancy/forecasts/santa-fe-woof
+      SF_WOOF_PUBLIC_BASE: https://data.source.coop/geovibes/aeromancy/forecasts/santa-fe-woof
+      SOURCE_COOP_ROLE_ARN: ${{ vars.SOURCE_COOP_ROLE_ARN || 'arn:aws:iam::geovibes--sf-woof:role/FullAccess' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system ecCodes, uv, and verification Python env
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libeccodes0
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          "$HOME/.local/bin/uv" venv /tmp/woof-verify-env --python 3.13
+          "$HOME/.local/bin/uv" pip install --python /tmp/woof-verify-env/bin/python \
+            numpy netCDF4 eccodes boto3 "icechunk>=2.0" "zarr>=3.0"
+
+      - name: Score newly matured live cycles and update rolling live/scores.json
+        env:
+          SOURCE_COOP_SA_TOKEN: ${{ secrets.SOURCE_COOP_SA_TOKEN }}
+        run: |
+          ARGS=(
+            "--window-days" "${{ inputs.window_days || '30' }}"
+            "--init-hours" "12"
+            "--leads" "6,12,24"
+            "--out-local" "/tmp/scores.json"
+          )
+          if [ -n "${{ inputs.force_cycles }}" ]; then
+            ARGS+=("--force-cycles" "${{ inputs.force_cycles }}")
+          fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS+=("--dry-run")
+          else
+            ARGS+=("--upload")
+          fi
+          /tmp/woof-verify-env/bin/python -u ops/verify_rolling.py update "${ARGS[@]}"
+
+      - name: Ping healthcheck URL on success (optional)
+        if: ${{ success() && !inputs.dry_run && secrets.SF_WOOF_VERIFY_HEALTHCHECK_URL != '' }}
+        env:
+          HEALTHCHECK_URL: ${{ secrets.SF_WOOF_VERIFY_HEALTHCHECK_URL }}
+        run: curl -fsS --max-time 15 "$HEALTHCHECK_URL" >/dev/null || true
