@@ -90,3 +90,4 @@ scripts/sfplot/_cache/
 !web/templates/*.md
 !config/*.geojson
 !docs/*.json
+node_modules/

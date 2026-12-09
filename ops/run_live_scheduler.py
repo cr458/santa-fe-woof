@@ -533,8 +533,9 @@ def flip_latest_manifest(
     bundle_bytes: int,
     prov: dict | None = None,
     boot_path: Path | None = None,
+    boot_min_path: Path | None = None,
 ) -> None:
-    """Atomically flip live/boot.json (if present) and live/latest.json to `cycle` (with S3 retry)."""
+    """Atomically flip live/boot*.json (if present) and live/latest.json to `cycle` (with S3 retry)."""
     cyc_z = cycle if cycle.endswith("Z") else f"{cycle}Z"
     if prov is None:
         prov = json.loads(urllib.request.urlopen(f"{PUBLIC_BASE}/live/runs/{cyc_z}/provenance.json", timeout=30).read())
@@ -575,6 +576,21 @@ def flip_latest_manifest(
             log(f"Flipped live/boot.json -> {cyc_z} ({len(boot_body)/1e3:.1f} kB)")
         except Exception as e:
             log(f"WARNING: live/boot.json flip failed (continuing with live/latest.json): {e}")
+    if boot_min_path is not None and boot_min_path.exists():
+        try:
+            boot_min_doc = json.loads(boot_min_path.read_text())
+            boot_min_doc["latest"] = latest
+            boot_min_body = json.dumps(boot_min_doc, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+            _s3_call_with_retry(
+                f"put live/boot-min.json -> {cyc_z}",
+                lambda: s3.put_object(
+                    Bucket=S3_BUCKET, Key=f"{S3_PREFIX}/live/boot-min.json",
+                    Body=boot_min_body, ContentType="application/json", CacheControl="public, max-age=60",
+                ),
+            )
+            log(f"Flipped live/boot-min.json -> {cyc_z} ({len(boot_min_body)/1e3:.1f} kB)")
+        except Exception as e:
+            log(f"WARNING: live/boot-min.json flip failed (continuing): {e}")
     _s3_call_with_retry(
         f"put live/latest.json -> {cyc_z}",
         lambda: s3.put_object(
@@ -656,6 +672,7 @@ def postprocess_site_and_icechunk(
             flip_latest_manifest(
                 cycle, sts, hours=hours, profile=profile, bundle_bytes=bundle_bytes, prov=prov,
                 boot_path=site_dir / "boot.json",
+                boot_min_path=site_dir / "boot-min.json",
             )
 
         # 3. Append to Icechunk + stitch monthly analysis (icechunk_store.py has 4x exponential retries)

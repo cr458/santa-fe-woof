@@ -17,7 +17,7 @@
  * also lists the National Weather Service alerts in effect at the spot (`alerts`, functions/_lib/nws_alerts.js).
  * Data: CC BY 4.0. Nothing is logged or stored.
  */
-import { nearestPlace, searchLocations, windChillF, nwsFallbackUrl, haversineMi, D01_BOUNDS, D02_BOUNDS, LAPSE_F_PER_1000FT, alertsAt } from "../../web/v2/live_client.js";
+import { nearestPlace, searchLocations, windChillF, nwsFallbackUrl, haversineMi, D01_BOUNDS, D02_BOUNDS, LAPSE_F_PER_1000FT, alertsAt } from "../../web/v2/src/live_client.js";
 import { areaAlerts } from "../_lib/nws_alerts.js";
 
 const UPSTREAM = "https://data.source.coop/geovibes/aeromancy/forecasts/santa-fe-woof";

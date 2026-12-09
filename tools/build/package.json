@@ -1,0 +1,8 @@
+{
+  "name": "santa-fe-woof-site-build",
+  "private": true,
+  "description": "Pinned minifier for scripts/build_v2.py (npm ci --prefix tools/build). Kept out of the repo root so Cloudflare Pages does not install it.",
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

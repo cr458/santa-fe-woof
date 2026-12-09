@@ -4,7 +4,7 @@
  * Strictly allow-listed read-only edge cache in front of Source Cooperative's public
  * Santa Fe WOOF forecast prefix. Source Coop sends `Cache-Control: private, no-cache`
  * (`cf-cache-status: DYNAMIC`); proxying through Cloudflare Pages adds:
- *   - `live/latest.json` and `live/boot.json`: 60 s edge cache + 5 min stale-while-revalidate (~20 ms TTFB)
+ *   - `live/latest.json`, `live/boot.json` and `live/boot-min.json`: 60 s edge cache + 5 min stale-while-revalidate (~20 ms TTFB)
  *   - `live/runs/<cycle>/*`: 1 year immutable edge + browser cache (0 ms repeat loads!)
  *   - a run's `point.bin` and `dem_*.bin` are read in byte ranges (one spot's rows, about 1 KB): those pass straight
  *     through to Source Cooperative and back (206), not cached here and not logged, so a spot's forecast never needs
@@ -17,9 +17,9 @@
 const UPSTREAM_ROOT =
   "https://data.source.coop/geovibes/aeromancy/forecasts/santa-fe-woof";
 
-// Strict allow-list: only live/latest.json, live/boot.json, and immutable live/runs/<cycle>/... files
+// Strict allow-list: only live/latest.json, live/boot*.json, and immutable live/runs/<cycle>/... files
 const ALLOWED_PATH_RE =
-  /^live\/(?:latest\.json|boot\.json|runs\/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}Z\/[A-Za-z0-9_./-]+\.(?:json|geojson|png|bin))$/;
+  /^live\/(?:latest\.json|boot(?:-(?:min|extra))?\.json|runs\/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}Z\/[A-Za-z0-9_./-]+\.(?:json|geojson|png|bin))$/;
 // point.bin is only served in ranges: one simple range of at most this many bytes
 const RANGE_RE = /^bytes=(\d{1,9})-(\d{1,9})$/;
 const MAX_RANGE = 65536;
@@ -93,7 +93,8 @@ export async function onRequest(context) {
     return out;
   }
 
-  const isLatest = relPath === "live/latest.json" || relPath === "live/boot.json";
+  const isBoot = /^live\/boot(?:-(?:min|extra))?\.json$/.test(relPath);
+  const isLatest = relPath === "live/latest.json" || isBoot;
   const cacheTtl = isLatest ? 60 : 31536000;
   const cacheControl = isLatest
     ? "public, max-age=60, s-maxage=60, stale-while-revalidate=300"
@@ -113,19 +114,19 @@ export async function onRequest(context) {
     method: "GET",
     cf: { cacheTtl, cacheEverything: true },
   });
-  // live/boot.json is only good while it names the same run as live/latest.json (the pipeline writes it just before
-  // flipping latest.json; a run published without it would leave it behind). If they differ, answer 404 so the page
-  // takes the latest.json path instead of showing an older run.
-  if (resp.ok && relPath === "live/boot.json") {
+  // live/boot.json and live/boot-min.json are only good while they name the same run as live/latest.json (the
+  // pipeline writes them just before flipping latest.json; a run published without them would leave them behind). If
+  // they differ, answer 404 so the page takes the next path (boot-min -> boot -> latest) instead of an older run.
+  if (resp.ok && isBoot) {
     const [text, latest] = await Promise.all([
       resp.text(),
       fetch(`${UPSTREAM_ROOT}/live/latest.json`, { cf: { cacheTtl: 60, cacheEverything: true } })
         .then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ]);
     let cycle = null;
-    try { cycle = JSON.parse(text)?.latest?.cycle ?? null; } catch { /* unreadable: treated as behind */ }
+    try { const b = JSON.parse(text); cycle = b?.latest?.cycle ?? b?.cycle ?? null; } catch { /* unreadable: treated as behind */ }
     if (!latest || !cycle || cycle !== latest.cycle) {
-      return new Response(JSON.stringify({ error: "boot.json is not for the latest run; use live/latest.json" }), {
+      return new Response(JSON.stringify({ error: `${relPath.slice(5)} is not for the latest run; use live/latest.json` }), {
         status: 404, headers: { ...CORS_HEADERS, "Content-Type": "application/json", "Cache-Control": "public, max-age=30" },
       });
     }

@@ -7,7 +7,7 @@
   Cache-Control: public, max-age=300
 
 /*.js
-  Cache-Control: public, max-age=300
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
 
 /*.json
   Cache-Control: public, max-age=300

@@ -371,6 +371,71 @@ def build_boot_doc(run_dir: Path, d01: dict, d02: dict | None, latest: dict | No
     }
 
 
+def _slim_frames_meta(frames_meta: dict | None, keep_field: str = "t2") -> dict | None:
+    """Keep only `keep_field` frame lengths plus precomputed byte offsets for all fields."""
+    if not isinstance(frames_meta, dict):
+        return None
+    lens = frames_meta.get("lens") or {}
+    flds = frames_meta.get("fields") or list(lens.keys())
+    offsets: dict[str, int] = {}
+    off = 0
+    for fn in flds:
+        ls = lens.get(fn)
+        if not isinstance(ls, list):
+            continue
+        offsets[fn] = off
+        off += sum(ls)
+    out_lens = {keep_field: lens[keep_field]} if keep_field in lens else {}
+    return {
+        "file": frames_meta.get("file", "frames.bin"),
+        "codec": frames_meta.get("codec", "paeth-deflate-raw"),
+        "fields": [keep_field] if keep_field in out_lens else [],
+        "offsets": offsets,
+        "lens": out_lens,
+    }
+
+
+def build_boot_min_and_extra(boot: dict) -> tuple[dict, dict]:
+    """Split combined `boot.json` into slim critical `boot-min.json` and deferred `boot-extra.json`."""
+    d01 = boot["d01"]
+    d02 = boot.get("d02")
+    points_doc = boot.get("points") or {"schema": "sfwx.points/v2", "sample": False, "points": []}
+    plaza = [p for p in (points_doc.get("points") or []) if p.get("id") == "plaza"]
+
+    d01_min = dict(d01)
+    if "frames" in d01:
+        d01_min["frames"] = _slim_frames_meta(d01["frames"], "t2")
+    d02_min = None
+    if isinstance(d02, dict):
+        d02_min = dict(d02)
+        if "frames" in d02:
+            d02_min["frames"] = _slim_frames_meta(d02["frames"], "t2")
+
+    boot_min = {
+        "schema": "sfwx.boot-min/v1",
+        "latest": boot["latest"],
+        "d01": d01_min,
+        **({"d02": d02_min} if d02_min is not None else {}),
+        "points": {
+            "schema": points_doc.get("schema", "sfwx.points/v2"),
+            "sample": points_doc.get("sample", False),
+            "points": plaza,
+        },
+    }
+    boot_extra = {
+        "schema": "sfwx.boot-extra/v1",
+        "cycle": boot["latest"]["cycle"],
+        **({"d01_frames": d01["frames"]} if "frames" in d01 else {}),
+        **({"d02_frames": d02["frames"]} if isinstance(d02, dict) and "frames" in d02 else {}),
+        "points": points_doc,
+        "towns": boot.get("towns"),
+        "rivers": boot.get("rivers"),
+        "verify": boot.get("verify"),
+        **({"trails": boot["trails"]} if "trails" in boot else {}),
+    }
+    return boot_min, boot_extra
+
+
 def augment_run_dir(
     run_dir: Path,
     static_dir: Path,
@@ -378,7 +443,7 @@ def augment_run_dir(
     latest_path: Path | None = None,
     live_boot_out: Path | None = None,
 ) -> dict:
-    """Add frame-indexed sprites, range-readable DEM bins, optional manifest keys, and `boot.json`."""
+    """Add frame-indexed sprites, range-readable DEM bins, optional manifest keys, and `boot*.json`."""
     t0 = time.perf_counter()
     d01_path = run_dir / "manifest.json"
     d01 = json.loads(d01_path.read_text())
@@ -399,10 +464,17 @@ def augment_run_dir(
 
     latest = json.loads(latest_path.read_text()) if (latest_path and latest_path.exists()) else None
     boot = build_boot_doc(run_dir, d01, d02, latest=latest)
+    boot_min, boot_extra = build_boot_min_and_extra(boot)
     boot_bytes = json.dumps(boot, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    boot_min_bytes = json.dumps(boot_min, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    boot_extra_bytes = json.dumps(boot_extra, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     (run_dir / "boot.json").write_bytes(boot_bytes)
+    (run_dir / "boot-min.json").write_bytes(boot_min_bytes)
+    (run_dir / "boot-extra.json").write_bytes(boot_extra_bytes)
     if live_boot_out is not None:
         live_boot_out.write_bytes(boot_bytes)
+        live_boot_out.with_name("boot-min.json").write_bytes(boot_min_bytes)
+        live_boot_out.with_name("boot-extra.json").write_bytes(boot_extra_bytes)
     dt_s = time.perf_counter() - t0
     stats = {
         "seconds": round(dt_s, 3),
@@ -411,6 +483,8 @@ def augment_run_dir(
         "dem_crest_bin_bytes": (run_dir / "dem_crest.bin").stat().st_size if (run_dir / "dem_crest.bin").exists() else 0,
         "dem_region_bin_bytes": (run_dir / "dem_region.bin").stat().st_size if (run_dir / "dem_region.bin").exists() else 0,
         "boot_json_bytes": len(boot_bytes),
+        "boot_min_json_bytes": len(boot_min_bytes),
+        "boot_extra_json_bytes": len(boot_extra_bytes),
     }
     print(f"Augmented run {run_dir} in {dt_s:.2f}s: {stats}")
     return stats
