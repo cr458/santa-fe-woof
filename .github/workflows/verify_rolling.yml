@@ -70,7 +70,10 @@ jobs:
           /tmp/woof-verify-env/bin/python -u ops/verify_rolling.py update "${ARGS[@]}"
 
       - name: Ping healthcheck URL on success (optional)
-        if: ${{ success() && !inputs.dry_run && secrets.SF_WOOF_VERIFY_HEALTHCHECK_URL != '' }}
+        if: ${{ success() && !inputs.dry_run }}
         env:
           HEALTHCHECK_URL: ${{ secrets.SF_WOOF_VERIFY_HEALTHCHECK_URL }}
-        run: curl -fsS --max-time 15 "$HEALTHCHECK_URL" >/dev/null || true
+        run: |
+          if [ -n "$HEALTHCHECK_URL" ]; then
+            curl -fsS --max-time 15 "$HEALTHCHECK_URL" >/dev/null || true
+          fi

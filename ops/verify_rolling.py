@@ -1483,12 +1483,38 @@ def cmd_seed_hindcast(args: argparse.Namespace) -> None:
         log(f"Seeded benchmark {args.season_key}: {sdoc['runs']} cycles ({sdoc['first_run']}..{sdoc['last_run']}), {len(raw_s)} bytes")
 
 
-def _load_existing_cycles(store: VerifyStore) -> dict[str, dict[str, Any]]:
+def _load_existing_cycles(
+    store: VerifyStore, probe_cycles: list[str] | None = None
+) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for cyc_z in store.list_cycle_keys():
         raw = store.read_bytes(f"verify/cycles/{cyc_z}.json.gz", allow_public=False)
         if raw:
             out[cyc_z] = json.loads(gzip.decompress(raw))
+
+    if not store.upload and not out:
+        to_probe: set[str] = set(probe_cycles or [])
+        raw_scores = store.read_bytes("live/scores.json", allow_public=True)
+        if raw_scores:
+            try:
+                sdoc = json.loads(raw_scores)
+                for s in sdoc.get("seasons", []):
+                    if s.get("rolling") or s.get("key") == "rolling_30d":
+                        to_probe.update(s.get("days", []))
+            except Exception:
+                pass
+        missing = sorted(c for c in to_probe if c not in out)
+        if missing:
+            def _fetch(c: str) -> tuple[str, bytes | None]:
+                try:
+                    return c, http_get_retry(f"{PUBLIC_BASE}/verify/cycles/{c}.json.gz", timeout=15, retries=1)
+                except Exception:
+                    return c, None
+
+            with cf.ThreadPoolExecutor(max_workers=8) as ex:
+                for c, gz in ex.map(_fetch, missing):
+                    if gz:
+                        out[c] = json.loads(gzip.decompress(gz))
     return out
 
 
@@ -1603,18 +1629,18 @@ def cmd_update(args: argparse.Namespace) -> None:
     store = VerifyStore(local_root=local_root, upload=upload)
 
     now_utc = dt.datetime.now(dt.timezone.utc)
+    cand_list: list[str] = []
+    base_day = now_utc.replace(hour=0, minute=0, second=0, microsecond=0)
+    for d_off in range(args.window_days + 2):
+        day = base_day - dt.timedelta(days=d_off)
+        for hh in init_hours:
+            cand_list.append((day + dt.timedelta(hours=hh)).strftime("%Y-%m-%dT%HZ"))
     if args.cycles:
         candidates = [parse_cycle(x.strip())[1] for x in args.cycles.split(",") if x.strip()]
     else:
-        cand_list = []
-        base_day = now_utc.replace(hour=0, minute=0, second=0, microsecond=0)
-        for d_off in range(args.window_days + 2):
-            day = base_day - dt.timedelta(days=d_off)
-            for hh in init_hours:
-                cand_list.append((day + dt.timedelta(hours=hh)).strftime("%Y-%m-%dT%HZ"))
         candidates = store.discover_live_runs(sorted(cand_list))
 
-    existing = _load_existing_cycles(store)
+    existing = _load_existing_cycles(store, probe_cycles=sorted(set(cand_list) | set(candidates)))
     max_lead = max(leads)
     to_score: list[tuple[str, bool, bool]] = []
     for cyc_z in candidates:
