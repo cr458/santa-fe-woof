@@ -542,7 +542,7 @@ export async function initBelow(ctx) {
       const s = p.series, smm = summary(p, h, h24), sall = summary(p, 0, 48);
       return `<td class="hide-s">${fmt.num(p.elev_ft)}</td><td>${SF.tdeg(s.t[h])}</td><td>${SF.tdeg(smm.tmin)} to ${SF.tdeg(smm.tmax)}</td><td>${fmt.inch(sall.snow)}</td>${gust ? `<td class="hide-s">${opt(sall.gust) ? Math.round(sall.gust) : '<span class="na">–</span>'}</td>` : ''}`;
     };
-    const nameOf = sv => shortName(sv.name || `${fmt.lat(sv.lat)}, ${fmt.lon(sv.lon)}`), here = sv => st.sel && SF.selKey(st.sel) === SF.selKey(sv);
+    const nameOf = sv => sv.label || shortName(sv.name || `${fmt.lat(sv.lat)}, ${fmt.lon(sv.lon)}`), here = sv => st.sel && SF.selKey(st.sel) === SF.selKey(sv);
     // rows look like the others; "edit" swaps each row's numbers for a remove link, "done" swaps them back
     if (!st.saved.length) YEDIT = false;
     const yours = st.saved.length

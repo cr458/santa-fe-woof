@@ -283,7 +283,17 @@ aside{font-size:13px}
 .hits small{color:var(--soft);font-size:11px}
 .fline{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:13px}
 .msg{color:var(--mid);margin-top:8px}
-.saved{margin-top:8px;color:var(--mid)}
+/* your places: a heading with "edit", then one place a row between hairlines; a long name ends in … on its line.
+   Editing, each row is its name in a field (16 px, so phones do not zoom) and "remove" */
+.saved{margin-top:12px}
+.sv-hd{display:flex;justify-content:space-between;align-items:baseline;color:var(--mid)}
+.svl{list-style:none;margin:4px 0 0;padding:0;border-bottom:1px solid var(--rule)}
+.svl li{display:flex;align-items:center;gap:16px;border-top:1px solid var(--rule);min-height:38px}
+.svl li>.lk{display:block;flex:1;min-width:0;padding:8px 0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.svl li>.lk[aria-current]{font-weight:600}
+.svl .ed>.lk{flex:none}
+.sv-in{flex:1;min-width:0;font:inherit;font-size:16px;padding:5px 0;border:0;border-bottom:1px solid var(--ink);border-radius:0;background:transparent;color:var(--ink);outline:none}
+.sv-in:focus{border-bottom-width:2px;padding-bottom:4px}
 .ro{margin-top:32px}
 .ro h2{font-size:16px;font-weight:600;margin:0}
 .ro .sub{color:var(--mid);font-size:12px;margin-top:2px}
@@ -440,7 +450,8 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
   .hits button{padding:13px 12px;font-size:15px}
   .hits small{font-size:12px}
   .msg,.saved{font-size:14px}
-  .saved .lk{display:inline-block;padding:10px 0}
+  .svl li{min-height:44px}
+  .sv-hd .lk{padding:10px 0 10px 16px}
   .ro{margin-top:18px}
   .ro h2{font-size:18px;line-height:1.35}
   .ro .sub,.ro .when{font-size:13px}

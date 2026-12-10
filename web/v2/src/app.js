@@ -322,15 +322,54 @@ boot().then(D => {
     const sp = (W - 2 * padX) / Math.max(1, n - 1), step = [1, 2, 3, 6].find(k => sp * k >= 40) || 6, sel = items.findIndex(o => o.fi === st.frame), f1 = v => v.toFixed(1);
     GX = items.map((o, k) => x(k));
     const line = (vals, y) => { let d = '', pen = false; vals.forEach((v, k) => { if (Number.isFinite(v)) { d += `${pen ? 'L' : 'M'}${f1(x(k))},${f1(y(v))}`; pen = true; } else pen = false; }); return d; };
-    // rows
-    const yI = 8, yT0 = 58, yT1 = 116, yP = 140, yW0 = 158, yW1 = 196, yA = 212, yS = 232, yD = 246, yH = 264, yDay = 286, Hh = 294;
-    // labelled hours fall on the clock (midnight, 6 am, noon, 6 pm with a 6-hour step), plus "now" at the start
-    const tickAt = items.map((o, k) => k === 0 || (o.c.hr % step === 0 && x(k) - x(0) >= 34));
-    const ts = items.map(o => R.t[o.i]).filter(Number.isFinite), lo = Math.min(...ts), hi = Math.max(...ts);
+    // rows (a dry stretch has no rain or snow bars: the temperature line takes their room)
+    const wet = items.some(o => R.snow_hr[o.i] >= 0.05 || R.precip_hr[o.i] >= 0.01);
+    const yI = 8, yT0 = 58, yT1 = wet ? 116 : 126, yP = 140, yW0 = 158, yW1 = 196, yA = 212, yS = 232, yD = 246, yH = 264, yDay = 286, Hh = 294;
+    const tv = items.map(o => R.t[o.i]), ts = tv.filter(Number.isFinite), lo = Math.min(...ts), hi = Math.max(...ts);
     const yT = v => yT1 - (v - lo) / Math.max(4, hi - lo) * (yT1 - yT0);
+    // the temperature's highs and lows: a high once the line has fallen a step below it, a low once it has risen a step
+    // above it (the middle hour of a flat top or bottom). The step is a fifth of the range shown, 3 to 5 °F, so an
+    // evening's 2-degree wobbles are not turns. One still open at the end is where the run stops, not a turn, and a first
+    // turn within 2 °F of "now" says nothing "now" doesn't
+    const turns = [], tStep = Math.min(5, Math.max(3, 0.2 * (hi - lo)));
+    {
+      let dir = 0, hS = -1, hE = -1, lS = -1, lE = -1;
+      tv.forEach((t, k) => {
+        if (!Number.isFinite(t)) return;
+        if (hS < 0) { hS = hE = lS = lE = k; return; }
+        if (dir >= 0) { if (t > tv[hS]) hS = hE = k; else if (t === tv[hS] && hE === k - 1) hE = k; }
+        if (dir <= 0) { if (t < tv[lS]) lS = lE = k; else if (t === tv[lS] && lE === k - 1) lE = k; }
+        if (dir >= 0 && t <= tv[hS] - tStep) { turns.push({ k: Math.round((hS + hE) / 2), hi: true }); dir = -1; lS = lE = k; }
+        else if (dir <= 0 && t >= tv[lS] + tStep) { turns.push({ k: Math.round((lS + lE) / 2), hi: false }); dir = 1; hS = hE = k; }
+      });
+      if (turns.length && Math.abs(tv[turns[0].k] - tv[0]) < 2) turns.shift();
+      // the bigger swings first, where two would crowd each other
+      const ends = [0, ...turns.map(u => u.k), n - 1];
+      turns.forEach((u, j) => { u.swing = Math.max(Math.abs(tv[u.k] - tv[ends[j]]) || 0, Math.abs(tv[u.k] - tv[ends[j + 2]]) || 0); });
+    }
+    const turnAt = new Map(turns.filter(u => u.k > 0 && u.k < n - 1).map(u => [u.k, u]));
+    // labelled hours, each a column (icon, temperature, wind, direction, hour): "now" at the start, then every high and
+    // low, then the clock (midnight, 6 am, noon, 6 pm with a 6-hour step, then 3 am, 9 am… where they still fit). A
+    // column goes in only where its widest label clears its neighbours' (mono: 7.2 px a character at 12 px, 6.6 at 11)
+    const showG = k => { const w = R.wspd[items[k].i], gu = R.gust[items[k].i]; return Number.isFinite(gu) && gu >= (Number.isFinite(w) ? w : 0) + 10; };
+    const half = k => {
+      const o = items[k], w = R.wspd[o.i], gu = R.gust[o.i];
+      const wl = (Number.isFinite(w) ? String(Math.round(w)).length : 1) + (showG(k) ? 2 + String(Math.round(gu)).length : 0);
+      return Math.max(15, o.lab.length * 3.6, wl * 3.3, SF.tdeg(tv[k]).length * 3.6);
+    };
+    const tickAt = new Array(n).fill(false), cols = [];
+    const clash = (j, k) => Math.abs(x(j) - x(k)) < half(j) + half(k) + 2;
+    const tryCol = k => { if (tickAt[k] || cols.some(j => clash(j, k))) return; tickAt[k] = true; cols.push(k); };
+    tryCol(0);
+    [...turnAt.values()].sort((a, b) => b.swing - a.swing).forEach(u => tryCol(u.k));
+    // (no clock hour right beside a high or low that found no room, within a value label's width: it would read as
+    // the high or low)
+    const crowded = [...turnAt.keys()].filter(k => !tickAt[k]), tryTick = k => { if (!crowded.some(j => Math.abs(x(j) - x(k)) < 22)) tryCol(k); };
+    items.forEach((o, k) => { if (o.c.hr % step === 0) tryTick(k); });
+    if (step === 6) items.forEach((o, k) => { if (o.c.hr % 3 === 0) tryTick(k); });
     const ws = items.map(o => R.wspd[o.i]), gs = items.map(o => R.gust[o.i]), hasG = gs.some(Number.isFinite);
     const wMax = Math.max(20, Math.ceil(Math.max(...ws.filter(Number.isFinite), ...gs.filter(Number.isFinite), 0) / 10) * 10), yWv = v => yW1 - v / wMax * (yW1 - yW0);
-    let g = `<svg class="gr" viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="Next 24 hours: weather, temperature, precipitation and wind">`;
+    let g = `<svg class="gr" viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="Next ${n - 1} hours: weather, temperature, precipitation and wind">`;
     // the weather icons are ordinary images laid over the graph (placed in % so they scale with it): an SVG <image>
     // of an SVG file is not drawn by every phone browser
     const GI = [];
@@ -343,18 +382,26 @@ boot().then(D => {
       const t = wd >= 80 ? `${c.dShort} ${c.date}` : wd >= 36 ? c.dShort : '';
       if (t) g += `<text class="g-day" x="${f1((a + b) / 2)}" y="${yDay}" text-anchor="middle">${SF.esc(t)}</text>`;
     }
+    // the wind band's label (11 px mono: 6.6 px a character); it, the rain and snow bars and each temperature placed
+    // are boxes the temperatures keep clear of
+    const wl = `wind${hasG ? ', gusts dashed' : ''} · mph`;
+    const boxes = [[padX - 6, yW0 - 17, padX - 2 + wl.length * 6.6, yW0 - 3]];
     // water / snow per hour, labelled
     items.forEach((o, k) => {
-      const sn = R.snow_hr[o.i], pr = R.precip_hr[o.i], snowy = sn >= 0.05, wet = pr >= 0.01;
-      if (!snowy && !wet) return;
+      const sn = R.snow_hr[o.i], pr = R.precip_hr[o.i], snowy = sn >= 0.05, wetH = pr >= 0.01;
+      if (!snowy && !wetH) return;
       const hh = Math.max(3, Math.min(1, snowy ? sn / 1 : pr / 0.1) * 20);
       g += `<rect class="g-p" x="${f1(x(k) - 3)}" y="${f1(yP - hh)}" width="6" height="${f1(hh)}"/>`;
-      if (tickAt[k]) g += `<text class="g-pl" x="${f1(x(k))}" y="${f1(yP - hh - 3)}" text-anchor="middle">${snowy ? sn.toFixed(1) : pr.toFixed(2)}″</text>`;
+      boxes.push([x(k) - 3, yP - hh, x(k) + 3, yP]);
+      if (tickAt[k]) {
+        const s = `${snowy ? sn.toFixed(1) : pr.toFixed(2)}″`;
+        g += `<text class="g-pl" x="${f1(x(k))}" y="${f1(yP - hh - 3)}" text-anchor="middle">${s}</text>`;
+        boxes.push([x(k) - s.length * 3.3, yP - hh - 12, x(k) + s.length * 3.3, yP - hh - 2]);
+      }
     });
     // the wind band: gridline, sustained speed as a shaded area, gusts dashed
     g += `<line class="g-base" x1="${padX}" x2="${W - padX}" y1="${yW1}" y2="${yW1}"/>`;
-    // the band's label, on a patch of background so the selected-hour and day lines don't run through it (11 px mono: 6.6 px a character)
-    const wl = `wind${hasG ? ', gusts dashed' : ''} · mph`;
+    // the band's label, on a patch of background so the selected-hour and day lines don't run through it
     const windLab = `<rect class="g-rbg" x="${padX - 6}" y="${yW0 - 17}" width="${f1(wl.length * 6.6 + 4)}" height="14"/><text class="g-r" x="${padX - 4}" y="${yW0 - 6}">${wl}</text>`;
     const area = line(ws, yWv);
     if (area) g += `<path class="g-wa" d="${area}L${f1(x(n - 1))},${yW1}L${f1(x(0))},${yW1}Z"/><path class="g-wl" d="${area}"/>`;
@@ -363,22 +410,39 @@ boot().then(D => {
     // selected hour
     if (sel >= 0) g += `<line class="g-sel" x1="${f1(x(sel))}" x2="${f1(x(sel))}" y1="38" y2="${yW1}"/>`;
     g += windLab;
-    g += `<path class="g-t" d="${line(items.map(o => R.t[o.i]), yT)}"/>`;
-    const near = k => sel >= 0 && k !== sel && Math.abs(x(k) - x(sel)) < 30;
+    g += `<path class="g-t" d="${line(tv, yT)}"/>`;
+    // temperatures, in this order: the selected hour, "now", the highs and lows (bigger swings first), the other
+    // columns. A high's value sits over the line and a low's under it (over it where rain or snow bars are drawn); a
+    // value moves to the other side if the line or something already placed is in the way, and one with no clear side
+    // is left out (the selected hour's never is)
+    const pxH = n === 1 ? 1 : (W - 2 * padX) / (n - 1);
+    const lineY = px => { const f = Math.max(0, Math.min(n - 1, (px - padX) / pxH)), k = Math.min(n - 2, Math.floor(f)), a = tv[k], b = tv[k + 1]; return n > 1 && Number.isFinite(a) && Number.isFinite(b) ? yT(a + (b - a) * (f - k)) : NaN; };
+    const hitsLine = b => { for (let px = b[0] - 2; px <= b[2] + 2; px += 1) { const y = lineY(px); if (y >= b[1] - 2 && y <= b[3] + 2) return true; } return false; };
+    const clearOf = b => !boxes.some(c => b[0] < c[2] + 2 && c[0] < b[2] + 2 && b[1] < c[3] + 2 && c[1] < b[3] + 2);
+    const fits = b => b[1] >= 36 && b[3] <= yW0 - 3 && !hitsLine(b) && clearOf(b);
+    const byTurn = [...turnAt.values()].sort((a, b) => b.swing - a.swing).map(u => u.k);
+    [...new Set([sel, 0, ...byTurn, ...cols])].forEach(k => {
+      const v = tv[k], isSel = k === sel;
+      if (k < 0 || !Number.isFinite(v) || !(isSel || tickAt[k] || turnAt.has(k))) return;
+      const s = SF.tdeg(v), w2 = s.length * 3.6, X = x(k), Y = yT(v), u = turnAt.get(k);
+      const over = [X - w2, Y - 19, X + w2, Y - 7], under = [X - w2, Y + 9, X + w2, Y + 21];
+      const pref = u && !u.hi && !wet ? under : over, other = pref === over ? under : over;
+      const b = fits(pref) ? pref : fits(other) ? other : isSel || clearOf(pref) ? pref : null;
+      if (!b && !tickAt[k]) return;
+      g += `<circle class="g-d${isSel ? ' on' : ''}" cx="${f1(X)}" cy="${f1(Y)}" r="${isSel ? 4.5 : 2.6}"/>`;
+      if (!b) return;
+      boxes.push(b);
+      g += `<text class="g-v${isSel ? ' on' : ''}" x="${f1(X)}" y="${f1(b === over ? Y - 10 : Y + 19)}" text-anchor="middle">${s}</text>`;
+    });
     items.forEach((o, k) => {
-      const v = R.t[o.i], tick = tickAt[k], isSel = k === sel;
-      if (!tick && !isSel) return;
-      const src = tick ? iconSrc(o.W) : null;
+      if (!tickAt[k]) return;
+      const src = iconSrc(o.W);
       if (src) GI.push({ src, x: x(k) - 15, y: yI - 4 });
-      if (Number.isFinite(v)) g += `<circle class="g-d${isSel ? ' on' : ''}" cx="${f1(x(k))}" cy="${f1(yT(v))}" r="${isSel ? 4.5 : 2.6}"/>` +
-        (near(k) ? '' : `<text class="g-v${isSel ? ' on' : ''}" x="${f1(x(k))}" y="${f1(yT(v) - 10)}" text-anchor="middle">${SF.tdeg(v)}</text>`);
-      if (tick) {
-        const w = R.wspd[o.i], gu = R.gust[o.i], d = R.wdir[o.i], showG = Number.isFinite(gu) && gu >= (Number.isFinite(w) ? w : 0) + 10;
-        g += arrow(x(k), yA, d);
-        g += `<text class="g-w${o.W.windy ? ' windy' : ''}" x="${f1(x(k))}" y="${yS}" text-anchor="middle">${Number.isFinite(w) ? Math.round(w) : '–'}${showG ? `<tspan class="g-g"> G${Math.round(gu)}</tspan>` : ''}</text>`;
-        g += `<text class="g-dir" x="${f1(x(k))}" y="${yD}" text-anchor="middle">${SF.dir16(d)}</text>`;
-        g += `<text class="g-h${o.isNow ? ' now' : ''}" x="${f1(x(k))}" y="${yH}" text-anchor="middle">${o.lab}</text>`;
-      }
+      const w = R.wspd[o.i], gu = R.gust[o.i], d = R.wdir[o.i];
+      g += arrow(x(k), yA, d);
+      g += `<text class="g-w${o.W.windy ? ' windy' : ''}" x="${f1(x(k))}" y="${yS}" text-anchor="middle">${Number.isFinite(w) ? Math.round(w) : '–'}${showG(k) ? `<tspan class="g-g"> G${Math.round(gu)}</tspan>` : ''}</text>`;
+      g += `<text class="g-dir" x="${f1(x(k))}" y="${yD}" text-anchor="middle">${SF.dir16(d)}</text>`;
+      g += `<text class="g-h${o.isNow ? ' now' : ''}" x="${f1(x(k))}" y="${yH}" text-anchor="middle">${o.lab}</text>`;
     });
     const pc = (v, of) => (v / of * 100).toFixed(3) + '%';
     return g + '</svg>' + GI.map(i => `<img class="gri" src="${i.src}" alt="" style="left:${pc(i.x, W)};top:${pc(i.y, Hh)};width:${pc(30, W)}">`).join('');
@@ -621,7 +685,7 @@ boot().then(D => {
   const REP = { on: false, demo: !!document.querySelector('meta[name="sf-data-root"]'), key: null, ts: null, wid: null, ctx: null };
   function renderReadout(st, ro, a, R) {
     if (!ro) { $('ro').innerHTML = ''; return; }
-    const s = ro.sel, name = s.name || `${fmt.lat(s.lat)}, ${fmt.lon(s.lon)}`;
+    const s = ro.sel, own = s.name || `${fmt.lat(s.lat)}, ${fmt.lon(s.lon)}`, sv = st.saved.find(x => SF.selKey(x) === SF.selKey(s)), name = (sv && sv.label) || own;
     if (!ro.inside) {
       const u = SF.nwsLink(s.lat, s.lon);
       $('ro').innerHTML = `<h2>${SF.esc(name)}</h2><div class="sub">${fmt.lat(s.lat)}, ${fmt.lon(s.lon)}</div>
@@ -646,14 +710,57 @@ boot().then(D => {
       ['official forecast', `<a href="${SF.nwsLink(s.lat, s.lon)}">weather.gov<span class="ar"> ↗</span></a>`],
     ].filter(r => r[1] !== null);
     const gp = s.point && D.byId[s.point], grid = gp && gp.grid ? (String(gp.grid).startsWith('d02') ? '333 m grid' : '1 km grid') : '1 km grid';
-    $('ro').innerHTML = `<h2>${SF.esc(name)}</h2><div class="sub">${s.near ? SF.esc(s.near) + '<br>' : ''}${Number.isFinite(ro.real) ? fmt.ft(ro.real) + ' · ' : ''}${SF.esc(SF.tShort(D, ro.h))} ${SF.esc(D.m.tz.name)} · ${grid}</div>${alertsHtml(here, s)}
+    $('ro').innerHTML = `<h2>${SF.esc(name)}</h2><div class="sub">${name !== own ? SF.esc(own) + '<br>' : ''}${s.near ? SF.esc(s.near) + '<br>' : ''}${Number.isFinite(ro.real) ? fmt.ft(ro.real) + ' · ' : ''}${SF.esc(SF.tShort(D, ro.h))} ${SF.esc(D.m.tz.name)} · ${grid}</div>${alertsHtml(here, s)}
       <div class="hero"><span class="big">${opt(ro.t2) ? SF.neg(Math.round(SF.tconv(ro.t2))) : '–'}<small>${SF.tu()}</small></span><span class="hw">${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}<br><span>feels like</span> ${fmt.temp(ro.wchill)}${cond}${snowLine}</span></div>
       <div class="hours" id="hours"></div>
       <dl>${rows.map(([k, v]) => { const hx = k === 'temperature' || k === 'wind' || k === 'wind chill' ? ' class="hx"' : ''; return `<dt${hx}>${k}</dt><dd${hx}>${v}</dd>`; }).join('')}</dl>
       <div class="acts"><button class="lk" type="button" id="save" aria-label="${saved ? 'remove from your places' : 'save to your places'}">${saved ? 'remove<span class="lg"> from your places</span>' : 'save<span class="lg"> to your places</span>'}</button><button class="lk" type="button" id="share">share</button>${REP.on ? '<button class="lk" type="button" data-rep>report a problem</button>' : ''}</div>`;
     $('save').onclick = () => a.toggleSave();
     const say = [opt(ro.t2) ? fmt.temp(ro.t2) : null, word(W) ? word(W).toLowerCase() : null, opt(ro.wspd) ? `wind ${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}` : null].filter(Boolean).join(', ');
-    $('share').onclick = () => ensureBelow().then(b => b.shareSpot(s, `${s.name === 'Your location' ? 'Here' : name}, ${ro.frame === D.m.default_frame ? 'now' : SF.tShort(D, ro.h)}: ${say}`));
+    $('share').onclick = () => ensureBelow().then(b => b.shareSpot(s, `${s.name === 'Your location' ? 'Here' : own}, ${ro.frame === D.m.default_frame ? 'now' : SF.tShort(D, ro.h)}: ${say}`));
+  }
+
+  // your places, in the panel: one place a row, the one shown in bold. "edit" turns each row into its name, to rename
+  // (kept on this device with the place; an empty name goes back to the place's own) or remove. Drawn again only when
+  // the list, the place shown or the mode changes, so a name being typed is never redrawn under the cursor
+  let SVED = false, svSig = '';
+  const ownName = sv => sv.name || `${fmt.lat(sv.lat)}, ${fmt.lon(sv.lon)}`, svName = sv => sv.label || ownName(sv);
+  const svSigOf = st => JSON.stringify([SVED, st.sel ? SF.selKey(st.sel) : '', st.saved.map(x => [SF.selKey(x), x.label || '', x.name || ''])]);
+  function renameSaved(st, i, v) {
+    const sv = st.saved[i];
+    if (!sv) return;
+    v = String(v || '').replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (v && v !== ownName(sv)) sv.label = v; else delete sv.label;
+    if (!SF.store.put(st.saved)) st.msg = 'Saved for this visit only; this browser is not keeping data.';
+    svSig = svSigOf(st);   // the rows already show what was typed
+    A.render();
+  }
+  function renderSaved(st) {
+    const el = $('saved');
+    if (!st.saved.length) SVED = false;
+    el.hidden = !st.saved.length;
+    const sig = svSigOf(st);
+    if (sig === svSig) return;
+    svSig = sig;
+    if (!st.saved.length) { el.innerHTML = ''; return; }   // nothing saved yet: no heading, no edit button
+    const cur = st.sel ? SF.selKey(st.sel) : '';
+    el.innerHTML = `<div class="sv-hd"><span>your places</span><button class="lk" type="button" id="sv-ed" aria-pressed="${SVED}">${SVED ? 'done' : 'edit'}</button></div><ul class="svl">` +
+      st.saved.map((sv, i) => {
+        const nm = SF.esc(svName(sv));
+        return SVED
+          ? `<li class="ed"><input class="sv-in" data-i="${i}" value="${nm}" maxlength="40" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Name for ${SF.esc(ownName(sv))}"><button class="lk" type="button" data-rm="${i}" aria-label="Remove ${nm} from your places">remove</button></li>`
+          : `<li><button class="lk" type="button" data-s="${i}" title="${nm}"${SF.selKey(sv) === cur ? ' aria-current="true"' : ''}>${nm}</button></li>`;
+      }).join('') + '</ul>';
+    el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => openSaved(st.saved[+b.dataset.s]));
+    el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { st.saved.splice(+b.dataset.rm, 1); SF.store.put(st.saved); A.render(); });
+    el.querySelectorAll('.sv-in').forEach(inp => {
+      inp.onchange = () => renameSaved(st, +inp.dataset.i, inp.value);
+      inp.onkeydown = e => {
+        if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
+        else if (e.key === 'Escape') { inp.value = svName(st.saved[+inp.dataset.i]); inp.blur(); }
+      };
+    });
+    $('sv-ed').onclick = () => { SVED = !SVED; A.render(); };
   }
 
   let lastFitF = null;
@@ -669,9 +776,7 @@ boot().then(D => {
     renderKey(st.field, keyW);
     renderAlertKey(st);
     $('msg').hidden = !st.msg; $('msg').textContent = st.msg;
-    $('saved').hidden = !st.saved.length;
-    $('saved').innerHTML = st.saved.length ? 'your places: ' + st.saved.map((s, i) => `<button class="lk" type="button" data-s="${i}">${SF.esc(s.name || `${fmt.lat(s.lat)}, ${fmt.lon(s.lon)}`)}</button>`).join(', ') : '';
-    $('saved').querySelectorAll('[data-s]').forEach(b => b.onclick = () => openSaved(st.saved[+b.dataset.s]));
+    renderSaved(st);
     const R = ro && ro.inside ? hourly(ro.sel) : null;
     renderReadout(st, ro, a, R);
     renderHours(st, a, R, hrsW);
