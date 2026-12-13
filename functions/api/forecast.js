@@ -40,8 +40,9 @@ const r2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : null);
 const ri = (v) => (Number.isFinite(v) ? Math.round(v) : null);
 
 // ------------------------------------------------------------------ data (the Cache API keeps run files at the edge)
-async function cached(ctx, url, ttl) {
-  const cache = typeof caches !== "undefined" ? caches.default : null, key = new Request(url);
+async function cached(ctx, url, ttl, rev = "") {
+  const keyUrl = rev ? `${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(rev)}` : url;
+  const cache = typeof caches !== "undefined" ? caches.default : null, key = new Request(keyUrl);
   const hit = cache && (await cache.match(key));
   if (hit) return hit;
   const r = await fetch(url);
@@ -50,7 +51,7 @@ async function cached(ctx, url, ttl) {
   if (cache) ctx.waitUntil(cache.put(key, out.clone()));
   return out;
 }
-const cachedJSON = async (ctx, url, ttl) => (await cached(ctx, url, ttl)).json();
+const cachedJSON = async (ctx, url, ttl, rev = "") => (await cached(ctx, url, ttl, rev)).json();
 async function asset(ctx, path) {
   const r = await ctx.env.ASSETS.fetch(new URL(path, ctx.request.url));
   if (!r.ok) throw new Answer(502, { error: `Site data ${path} did not load.` });
@@ -139,9 +140,13 @@ export async function onRequestGet(context) {
     const alertsP = Promise.race([areaAlerts(context), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 2500))]).catch(() => null);
     // the run
     const latest = await cachedJSON(context, `${UPSTREAM}/live/latest.json`, 60);
+    const runRev = (() => {
+      const t = Date.parse(latest?.updated_utc || "");
+      return Number.isFinite(t) && t > 0 ? String(Math.floor(t / 1000)) : (latest?.bundle_bytes ? String(latest.bundle_bytes) : "");
+    })();
     const runBase = latest.base_url || `${UPSTREAM}/live/runs/${latest.cycle}`;
     const [d01, pts, placesDoc] = await Promise.all([
-      cachedJSON(context, `${runBase}/manifest.json`, 86400), cachedJSON(context, `${runBase}/points.json`, 86400), (await asset(context, "/data/places.json")).json(),
+      cachedJSON(context, `${runBase}/manifest.json`, 86400, runRev), cachedJSON(context, `${runBase}/points.json`, 86400, runRev), (await asset(context, "/data/places.json")).json(),
     ]);
     const places = placesDoc.places || [], points = pts.points || pts;
     const slugOf = Object.fromEntries(places.filter((p) => p.point).map((p) => [p.point, p.slug]));
@@ -211,7 +216,7 @@ export async function onRequestGet(context) {
 
     // a trail: the pipeline's own trail forecast (trails.json): its trailhead and its high point, hour by hour
     if (trailId) {
-      const tj = await cachedJSON(context, `${runBase}/trails.json`, 86400), trails = tj.trails || [];
+      const tj = await cachedJSON(context, `${runBase}/trails.json`, 86400, runRev), trails = tj.trails || [];
       const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
       const tr = trails.find((x) => x.id === trailId) || trails.find((x) => norm(x.name).includes(norm(trailId)));
       if (!tr) throw new Answer(200, { error: `No trail called "${trailId}".`, trails: trails.map((x) => ({ trail: x.id, name: x.name })), ...help });
@@ -289,7 +294,7 @@ export async function onRequestGet(context) {
       S = { s: pt.series, hours: d01.series_hours || d01.frame_hours, real: pt.elev_ft, model: pt.model_ground_ft, grid: String(pt.grid).startsWith("d02") ? "333 m" : "1 km" };
     } else {
       const inNest = d01.nest && inside(D02_BOUNDS);
-      const m = inNest ? await cachedJSON(context, `${runBase}/${d01.nest.manifest || "nest/manifest.json"}`, 86400) : d01;
+      const m = inNest ? await cachedJSON(context, `${runBase}/${d01.nest.manifest || "nest/manifest.json"}`, 86400, runRev) : d01;
       S = await spotSeries(context, run, m, inNest ? "d02" : "d01", spot.lat, spot.lon);
       if (!S) {
         const near = points.map((p) => ({ p, mi: haversineMi(spot.lat, spot.lon, p.lat, p.lon) })).sort((a, b) => a.mi - b.mi)[0];

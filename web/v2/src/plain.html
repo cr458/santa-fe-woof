@@ -33,16 +33,21 @@ window.SF_CACHE = typeof caches !== 'undefined' ? caches.open('sfwx-r2-v1').catc
 window.SF_RANGE_PREFETCH = new Map();
 window.SF_RANGE_PREFETCH.ready = new Map();
 window.SF_ALERTS_URL = __preview ? 'sc/alerts.json' : '/api/alerts';
+const __isReload = (() => {
+  try { return performance.getEntriesByType('navigation')[0]?.type === 'reload'; } catch (e) { return false; }
+})();
 let __lsBoot = null, __lsAl = undefined, __lsFrameK = '', __lsSpotK = '';
 if (!__preview) {
-  try {
-    const rb = JSON.parse(localStorage.getItem('sfwx.r2.boot') || 'null');
-    if (rb && rb.ts && Date.now() - rb.ts < 55000 && rb.d && (rb.d.schema === 'sfwx.boot-min/v1' || rb.d.schema === 'sfwx.boot/v1')) __lsBoot = rb.d;
-  } catch (e) {}
-  try {
-    const ra = JSON.parse(localStorage.getItem('sfwx.r2.al') || 'null');
-    if (ra && ra.ts && Date.now() - ra.ts < 55000 && ra.d && ra.d.ok !== false) __lsAl = ra.d;
-  } catch (e) {}
+  if (!__isReload) {
+    try {
+      const rb = JSON.parse(localStorage.getItem('sfwx.r2.boot') || 'null');
+      if (rb && rb.ts && Date.now() - rb.ts < 55000 && rb.d && (rb.d.schema === 'sfwx.boot-min/v1' || rb.d.schema === 'sfwx.boot/v1')) __lsBoot = rb.d;
+    } catch (e) {}
+    try {
+      const ra = JSON.parse(localStorage.getItem('sfwx.r2.al') || 'null');
+      if (ra && ra.ts && Date.now() - ra.ts < 55000 && ra.d && ra.d.ok !== false) __lsAl = ra.d;
+    } catch (e) {}
+  }
   try { __lsFrameK = localStorage.getItem('sfwx.r2.fk') || ''; } catch (e) {}
   try { __lsSpotK = localStorage.getItem('sfwx.r2.sk') || ''; } catch (e) {}
 }
@@ -51,7 +56,7 @@ window.SF_LATEST_SYNC = __lsBoot ? __lsBoot.latest : null;
 window.SF_ALERTS_SYNC = __lsAl;
 window.SF_ALERTS = __lsAl !== undefined
   ? Promise.resolve(__lsAl)
-  : fetch(window.SF_ALERTS_URL).then(r => (r.ok ? r.json() : null)).then(j => {
+  : fetch(window.SF_ALERTS_URL, __isReload ? { cache: 'no-cache' } : undefined).then(r => (r.ok ? r.json() : null)).then(j => {
       if (!__preview && j && j.ok !== false) setTimeout(() => { try { localStorage.setItem('sfwx.r2.al', JSON.stringify({ ts: Date.now(), d: j })); } catch (e) {} }, 0);
       return j;
     }).catch(() => null);
@@ -60,7 +65,7 @@ const __preRange = (url, a, b, inflate) => {
   const key = `${url}#${a}-${b}`;
   if (window.SF_RANGE_PREFETCH.has(key)) return;
   let ck = null;
-  try { ck = new URL(url, location.href).toString() + '?__r=' + a + '-' + b; } catch (e) {}
+  try { const u = new URL(url, location.href); ck = u.toString() + (u.search ? '&' : '?') + '__r=' + a + '-' + b; } catch (e) {}
   const p = (async () => {
     const cache = ck ? await window.SF_CACHE.catch(() => null) : null;
     if (cache) {
@@ -94,12 +99,16 @@ const __preRange = (url, a, b, inflate) => {
 };
 const __onBoot = b => {
   if (!b || (b.schema !== 'sfwx.boot-min/v1' && b.schema !== 'sfwx.boot/v1') || !b.latest || !b.d01) return;
+  const __tUpd = Date.parse(b.latest.updated_utc || '');
+  const runRev = Number.isFinite(__tUpd) && __tUpd > 0 ? String(Math.floor(__tUpd / 1000)) : (b.latest.bundle_bytes ? String(b.latest.bundle_bytes) : '');
+  const qv = runRev ? '?v=' + runRev : '';
+  const runKey = runRev ? `${b.latest.cycle}@${runRev}` : b.latest.cycle;
   const runBase = `/api/data/live/runs/${b.latest.cycle}`;
   const m1 = b.d01, hrs = m1.frame_hours || [], step = (hrs[1] - hrs[0]) || 1;
   const fi = Math.max(0, Math.min(hrs.length - 1, Math.round((Date.now() - Date.parse(m1.init)) / 3600e3 / step)));
   const f0 = __sq.get('f'), fk = !f0 || f0 === 'freeze' ? 't2' : f0;
   const preFrame = (m, prefix, k) => {
-    if (__lsFrameK === `${b.latest.cycle}|${k}|${fi}`) return;
+    if (__lsFrameK === `${runKey}|${k}|${fi}`) return;
     const F = m && m.frames;
     if (!F || F.codec !== 'paeth-deflate-raw' || !F.file || !F.lens || !F.lens[k] || typeof DecompressionStream !== 'function') return;
     let off = F.offsets && F.offsets[k] != null ? F.offsets[k] : -1;
@@ -114,7 +123,7 @@ const __onBoot = b => {
     }
     const ls = F.lens[k];
     for (let i = 0; i < fi; i++) off += ls[i];
-    if (ls[fi] > 0) __preRange(`${prefix}/${F.file}`, off, off + ls[fi] - 1, true);
+    if (ls[fi] > 0) __preRange(`${prefix}/${F.file}${qv}`, off, off + ls[fi] - 1, true);
   };
   preFrame(m1, runBase, fk);
   let lat = NaN, lon = NaN;
@@ -124,7 +133,7 @@ const __onBoot = b => {
     if (__last && !__last.slug && !__last.point && Number.isFinite(__last.lat) && Number.isFinite(__last.lon)) { lat = __last.lat; lon = __last.lon; }
   }
   if (Number.isFinite(lat) && Number.isFinite(lon)) {
-    const skPre = `${b.latest.cycle}|${lat.toFixed(5)}|${lon.toFixed(5)}|`;
+    const skPre = `${runKey}|${lat.toFixed(5)}|${lon.toFixed(5)}|`;
     if (__lsSpotK && __lsSpotK.startsWith(skPre)) return;
     if (window.__SF_SPOT_API) {
       const su = `/api/spot?c=${encodeURIComponent(b.latest.cycle)}&lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`;
@@ -138,7 +147,7 @@ const __onBoot = b => {
       const fx = (lon - g.lon0) / g.dlon - 0.5, fy = (g.lat1 - lat) / g.dlat - 0.5;
       const x0 = Math.max(0, Math.min(g.nx - 1, Math.floor(fx))), y0 = Math.max(0, Math.min(g.ny - 1, Math.floor(fy)));
       const x1 = Math.min(g.nx - 1, x0 + 1), y1 = Math.min(g.ny - 1, y0 + 1);
-      const purl = `${use2 ? runBase + '/nest' : runBase}/${dom.point.file}`;
+      const purl = `${use2 ? runBase + '/nest' : runBase}/${dom.point.file}${qv}`;
       for (const y of (y0 === y1 ? [y0] : [y0, y1])) __preRange(purl, (y * g.nx + x0) * B, (y * g.nx + x1 + 1) * B - 1);
     }
     const dem = m1.dem;
@@ -152,14 +161,15 @@ const __onBoot = b => {
         const ix = Math.max(0, Math.min(w - 1, ((lon - lon0) / (lon1 - lon0)) * (w - 1)));
         const iy = Math.max(0, Math.min(h - 1, ((lat1 - lat) / (lat1 - lat0)) * (h - 1)));
         const x0 = Math.floor(ix), y0 = Math.floor(iy), x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1);
-        __preRange(`${runBase}/${info.bin}`, (y0 * w + x0) * 2, (y1 * w + x1) * 2 + 1);
+        __preRange(`${runBase}/${info.bin}${qv}`, (y0 * w + x0) * 2, (y1 * w + x1) * 2 + 1);
         break;
       }
     }
   }
 };
-window.SF_BOOT = __preview ? null : __lsBoot ? Promise.resolve(__lsBoot) : fetch('/api/data/live/boot-min.json', { priority: 'high' })
-  .then(r => (r.ok ? r : fetch('/api/data/live/boot.json', { priority: 'high' })))
+const __bootFetchOpts = __isReload ? { cache: 'no-cache', priority: 'high' } : { priority: 'high' };
+window.SF_BOOT = __preview ? null : __lsBoot ? Promise.resolve(__lsBoot) : fetch('/api/data/live/boot-min.json', __bootFetchOpts)
+  .then(r => (r.ok ? r : fetch('/api/data/live/boot.json', __bootFetchOpts)))
   .then(r => (r.ok ? r.json() : null))
   .then(b => {
     if (!__preview && b && b.latest) setTimeout(() => { try { localStorage.setItem('sfwx.r2.boot', JSON.stringify({ ts: Date.now(), d: b })); } catch (e) {} }, 0);

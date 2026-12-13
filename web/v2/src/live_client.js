@@ -745,23 +745,26 @@ function openLocalCache() {
 function rangeCacheUrl(url, a, b) {
   try {
     if (typeof location !== "undefined") {
-      return `${new URL(url, location.href).toString()}?__r=${a}-${b}`;
+      const u = new URL(url, location.href);
+      return `${u.toString()}${u.search ? "&" : "?"}__r=${a}-${b}`;
     }
   } catch { /* ignore */ }
   return null;
 }
 
-async function pruneLocalCache(activeCycle) {
+async function pruneLocalCache(activeCycle, activeRev = "") {
   if (!activeCycle) return;
   try {
     const cache = await openLocalCache();
     if (!cache) return;
     const keys = await cache.keys();
     const keepToken = `/runs/${activeCycle}/`;
-    const stale = keys.filter((req) => !req.url.includes(keepToken));
+    const revToken = activeRev ? `v=${activeRev}` : "";
+    const keep = (req) => req.url.includes(keepToken) && (!revToken || req.url.includes(revToken));
+    const stale = keys.filter((req) => !keep(req));
     if (stale.length) await Promise.all(stale.map((req) => cache.delete(req)));
     if (keys.length - stale.length > 80) {
-      const rest = keys.filter((req) => req.url.includes(keepToken));
+      const rest = keys.filter(keep);
       await Promise.all(rest.slice(0, rest.length - 60).map((req) => cache.delete(req)));
     }
   } catch { /* quota / private mode */ }
@@ -826,13 +829,20 @@ async function loadLiveForecast({
   const runBase = isEdgeProxy
     ? `${root}/live/runs/${latest.cycle}`
     : (latest.base_url || `${root}/live/runs/${latest.cycle}`).replace(/\/$/, "");
+  const runRev = (() => {
+    const t = Date.parse(latest?.updated_utc || "");
+    if (Number.isFinite(t) && t > 0) return String(Math.floor(t / 1000));
+    return latest?.bundle_bytes ? String(latest.bundle_bytes) : "";
+  })();
+  const runKey = runRev ? `${latest.cycle}@${runRev}` : latest.cycle;
+  const withRev = (u) => (isEdgeProxy && runRev ? `${u}${u.includes("?") ? "&" : "?"}v=${runRev}` : u);
   const freshness = resolveFreshness(latest.init_utc);
   const resolvedPlacesUrl =
     placesUrl !== undefined ? placesUrl : typeof window !== "undefined" ? "./data/places.json" : null;
 
   // Start aux calls in parallel right away (never block Wave 2 when progressive=true)
   const trailsGeoPromise =
-    includeTrails && includeTrailsGeojson ? opt(`${runBase}/trails.geojson`) : Promise.resolve(null);
+    includeTrails && includeTrailsGeojson ? opt(withRev(`${runBase}/trails.geojson`)) : Promise.resolve(null);
   const alertsPromise = includeAlerts
     ? opt(`${apiBase}/api/alerts`, { timeoutMs: apiTimeoutMs })
     : Promise.resolve(null);
@@ -856,7 +866,7 @@ async function loadLiveForecast({
       };
       const missingExtra = extraRunFiles.filter((f) => bootMap[f] == null);
       const fetchedMissing = missingExtra.length
-        ? await Promise.all(missingExtra.map((f) => opt(`${runBase}/${f}`)))
+        ? await Promise.all(missingExtra.map((f) => opt(withRev(`${runBase}/${f}`))))
         : [];
       const fetchedByFile = Object.fromEntries(missingExtra.map((f, i) => [f, fetchedMissing[i]]));
       extra = Object.fromEntries(extraRunFiles.map((f) => [f, bootMap[f] ?? fetchedByFile[f] ?? null]));
@@ -873,7 +883,7 @@ async function loadLiveForecast({
         const lp2 = resolvedPlacesUrl ? await opt(resolvedPlacesUrl) : null;
         places = lp2?.places || [];
         if (!places.length) {
-          const rp = await opt(`${runBase}/places.json`);
+          const rp = await opt(withRev(`${runBase}/places.json`));
           places = rp?.places || [];
         }
       }
@@ -881,12 +891,12 @@ async function loadLiveForecast({
   } else {
     // Stage 1 / Wave 2 fallback: ALL critical JSON metadata in ONE parallel round-trip
     const [d01_, d02_, pointsData_, trailsData_, localPlacesData, ...extraData] = await Promise.all([
-      fetchJson(`${runBase}/manifest.json`),
-      latest.d02_manifest ? opt(`${runBase}/nest/manifest.json`) : Promise.resolve(null),
-      opt(`${runBase}/points.json`),
-      includeTrails ? opt(`${runBase}/trails.json`) : Promise.resolve(null),
+      fetchJson(withRev(`${runBase}/manifest.json`)),
+      latest.d02_manifest ? opt(withRev(`${runBase}/nest/manifest.json`)) : Promise.resolve(null),
+      opt(withRev(`${runBase}/points.json`)),
+      includeTrails ? opt(withRev(`${runBase}/trails.json`)) : Promise.resolve(null),
       resolvedPlacesUrl ? opt(resolvedPlacesUrl) : Promise.resolve(null),
-      ...extraRunFiles.map((f) => opt(`${runBase}/${f}`)),
+      ...extraRunFiles.map((f) => opt(withRev(`${runBase}/${f}`))),
     ]);
     d01 = d01_;
     d02 = d02_;
@@ -896,7 +906,7 @@ async function loadLiveForecast({
     if (localPlacesData?.places?.length) {
       places = localPlacesData.places;
     } else {
-      const runPlacesData = await opt(`${runBase}/places.json`);
+      const runPlacesData = await opt(withRev(`${runBase}/places.json`));
       places = runPlacesData?.places || [];
     }
   }
@@ -930,7 +940,7 @@ async function loadLiveForecast({
     if (bootExtraLoaded) return Promise.resolve(null);
     if (bootExtraP) return bootExtraP;
     bootExtraP = (async () => {
-      const ex = (await opt(`${runBase}/boot-extra.json`)) || (await opt(`${root}/live/boot-extra.json`));
+      const ex = (await opt(withRev(`${runBase}/boot-extra.json`))) || (await opt(`${root}/live/boot-extra.json`));
       bootExtraLoaded = true;
       if (!ex) return null;
       if (ex.d01_frames) {
@@ -987,7 +997,7 @@ async function loadLiveForecast({
         setPlaces(lp.places);
         return lp;
       }
-      const rp = await opt(`${runBase}/places.json`);
+      const rp = await opt(withRev(`${runBase}/places.json`));
       if (rp?.places?.length) {
         setPlaces(rp.places);
         return rp;
@@ -1084,7 +1094,7 @@ async function loadLiveForecast({
     const meta = fieldKey === "elev" ? m.elev : m.fields?.[fieldKey];
     if (!meta || !meta.file) return Promise.resolve(null);
     const prefix = dom === "d02" ? `${runBase}/nest` : runBase;
-    const p = loadSpriteField(`${prefix}/${meta.file}`, meta, m.grid, priority)
+    const p = loadSpriteField(withRev(`${prefix}/${meta.file}`), meta, m.grid, priority)
       .then((s) => {
         spriteResolved.set(key, s);
         return s;
@@ -1135,7 +1145,7 @@ async function loadLiveForecast({
         return { bytes: sp.bytes.subarray(frameIdx * n, (frameIdx + 1) * n), nx: g.nx, ny: g.ny, offset: sp.offset, scale: sp.scale, missing: sp.missing, frameIdx };
       }
       const prefix = dom === "d02" ? `${runBase}/nest` : runBase;
-      const url = `${prefix}/${rng.file}`;
+      const url = withRev(`${prefix}/${rng.file}`);
       const pkey = `${url}#${rng.a}-${rng.b}`;
       let bytes = null;
       if (prefetchedRanges && prefetchedRanges.has(pkey)) {
@@ -1184,7 +1194,7 @@ async function loadLiveForecast({
       if (isEdgeProxy && dom === "d01" && priority === "high" && bytes.length <= 32768 && typeof localStorage !== "undefined") {
         setTimeout(() => {
           try {
-            localStorage.setItem("sfwx.r2.fk", `${latest.cycle}|${fieldKey}|${frameIdx}`);
+            localStorage.setItem("sfwx.r2.fk", `${runKey}|${fieldKey}|${frameIdx}`);
             localStorage.setItem("sfwx.r2.fb", u8ToB64(bytes));
           } catch {}
         }, 0);
@@ -1222,7 +1232,7 @@ async function loadLiveForecast({
     if (!meta || !g) return null;
     if (isEdgeProxy && dom === "d01" && typeof localStorage !== "undefined" && !globalThis.__SF_SKIP_LS) {
       try {
-        if (localStorage.getItem("sfwx.r2.fk") === `${latest.cycle}|${fieldKey}|${frameIdx}`) {
+        if (localStorage.getItem("sfwx.r2.fk") === `${runKey}|${fieldKey}|${frameIdx}`) {
           const b64 = localStorage.getItem("sfwx.r2.fb");
           const bytes = b64 ? b64ToU8(b64, g.nx * g.ny) : null;
           if (bytes) {
@@ -1239,7 +1249,7 @@ async function loadLiveForecast({
     const rng = getFrameRange(dom, fieldKey, frameIdx);
     if (!rng) return null;
     const prefix = dom === "d02" ? `${runBase}/nest` : runBase;
-    const url = `${prefix}/${rng.file}`;
+    const url = withRev(`${prefix}/${rng.file}`);
     const pre = prefetchedRanges.ready.get(`${url}#${rng.a}-${rng.b}`);
     if (!pre || pre.status !== 206 || !pre.inflated) return null;
     try {
@@ -1256,7 +1266,7 @@ async function loadLiveForecast({
       if (isEdgeProxy && dom === "d01" && bytes.length <= 32768 && typeof localStorage !== "undefined") {
         setTimeout(() => {
           try {
-            localStorage.setItem("sfwx.r2.fk", `${latest.cycle}|${fieldKey}|${frameIdx}`);
+            localStorage.setItem("sfwx.r2.fk", `${runKey}|${fieldKey}|${frameIdx}`);
             localStorage.setItem("sfwx.r2.fb", u8ToB64(bytes));
           } catch {}
         }, 0);
@@ -1276,7 +1286,7 @@ async function loadLiveForecast({
     const fx = (lon - g.lon0) / g.dlon - 0.5, fy = (g.lat1 - lat) / g.dlat - 0.5;
     const x0 = Math.max(0, Math.min(g.nx - 1, Math.floor(fx))), y0 = Math.max(0, Math.min(g.ny - 1, Math.floor(fy)));
     const x1 = Math.min(g.nx - 1, x0 + 1), y1 = Math.min(g.ny - 1, y0 + 1), B = P.block_bytes;
-    const purl = `${dom === "d02" ? `${runBase}/nest` : runBase}/${P.file}`;
+    const purl = withRev(`${dom === "d02" ? `${runBase}/nest` : runBase}/${P.file}`);
     for (const y of y0 === y1 ? [y0] : [y0, y1]) {
       const pre = prefetchedRanges.ready.get(`${purl}#${(y * g.nx + x0) * B}-${(y * g.nx + x1 + 1) * B - 1}`);
       if (!pre || pre.status !== 206 || !pre.buf) return false;
@@ -1293,7 +1303,7 @@ async function loadLiveForecast({
         const ix = Math.max(0, Math.min(w - 1, ((lon - lon0) / (lon1 - lon0)) * (w - 1)));
         const iy = Math.max(0, Math.min(h - 1, ((lat1 - lat) / (lat1 - lat0)) * (h - 1)));
         const dx0 = Math.floor(ix), dy0 = Math.floor(iy), dx1 = Math.min(w - 1, dx0 + 1), dy1 = Math.min(h - 1, dy0 + 1);
-        const dpre = prefetchedRanges.ready.get(`${runBase}/${info.bin}#${(dy0 * w + dx0) * 2}-${(dy1 * w + dx1) * 2 + 1}`);
+        const dpre = prefetchedRanges.ready.get(`${withRev(`${runBase}/${info.bin}`)}#${(dy0 * w + dx0) * 2}-${(dy1 * w + dx1) * 2 + 1}`);
         return Boolean(dpre && dpre.status === 206 && dpre.buf);
       }
     }
@@ -1310,8 +1320,8 @@ async function loadLiveForecast({
     }[kind];
     if (!info || !info.file) return Promise.resolve(null);
     const urls = staticBase
-      ? [`${staticBase}/${info.file}`, `${runBase}/${info.file}`]
-      : [`${runBase}/${info.file}`];
+      ? [`${staticBase}/${info.file}`, withRev(`${runBase}/${info.file}`)]
+      : [withRev(`${runBase}/${info.file}`)];
     const p = (async () => {
       for (const u of urls) {
         try {
@@ -1352,7 +1362,7 @@ async function loadLiveForecast({
     const x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1);
     const dx = ix - x0, dy = iy - y0;
     const a = (y0 * w + x0) * 2, b = (y1 * w + x1) * 2 + 1;
-    const url = `${runBase}/${info.bin}`, key = `${url}#${a}-${b}`;
+    const url = withRev(`${runBase}/${info.bin}`), key = `${url}#${a}-${b}`;
     if (!demRangeCache.has(key)) {
       const p = fetchRangeBytes(url, a, b, priority);
       p.catch(() => demRangeCache.delete(key));
@@ -1408,7 +1418,7 @@ async function loadLiveForecast({
   function pointRow(dom, y, x0, x1) {
     const m = dom === "d02" ? d02 : d01, P = m.point, B = P.block_bytes;
     const a = (y * m.grid.nx + x0) * B, b = (y * m.grid.nx + x1 + 1) * B - 1;
-    const url = `${dom === "d02" ? `${runBase}/nest` : runBase}/${P.file}`, key = `${url}#${a}`;
+    const url = withRev(`${dom === "d02" ? `${runBase}/nest` : runBase}/${P.file}`), key = `${url}#${a}`;
     if (!pointRows.has(key)) {
       const p = fetchRangeBytes(url, a, b, "high").catch((e) => {
         if (e && e.noRange) noRanges.add(dom); // this server does not answer ranges (or the file is missing): sprites from now on
@@ -1692,6 +1702,9 @@ async function loadLiveForecast({
     latest,
     freshness,
     runBase,
+    runRev,
+    runKey,
+    runUrl: withRev,
     extra,
     d01,
     d02,
@@ -1707,7 +1720,7 @@ async function loadLiveForecast({
     loadBootExtra,
     setPlaces,
     loadPlaces,
-    pruneLocalCache: () => pruneLocalCache(latest.cycle),
+    pruneLocalCache: () => pruneLocalCache(latest.cycle, runRev),
     loadField,
     loadFieldFrame,
     getCachedFrame,

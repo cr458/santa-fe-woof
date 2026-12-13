@@ -75,7 +75,7 @@ async function boot() {
   }
   D.initSel = iSel;
   D.isPreview = Boolean(meta);
-  const spotCacheKey = iSpot ? `${live.latest.cycle}|${iSel.lat.toFixed(5)}|${iSel.lon.toFixed(5)}|${live.d01.fields?.sky ? 1 : 0}` : '';
+  const spotCacheKey = iSpot ? `${live.runKey || live.latest.cycle}|${iSel.lat.toFixed(5)}|${iSel.lon.toFixed(5)}|${live.d01.fields?.sky ? 1 : 0}` : '';
   D.spotCacheKey = spotCacheKey;
   let syncSpotFc;
   if (iSpot && !meta) {
@@ -512,7 +512,9 @@ boot().then(D => {
     const nxt = (nxtW ? `<span class="st-w">${nxtW}</span>` : '') + (nxtP ? `<span class="st-p">${nxtP}</span>` : '');
     const mins = Math.round((Date.now() - ST.checked) / 6e4), chk = mins < 1 ? 'just now' : mins < 60 ? `${mins}${TS}min ago` : `${Math.round(mins / 60)}${TS}h ago`;
     const main = ST.newer
-      ? `<b>A newer forecast is out</b>, from ${ampm(SF.clock(D, (Date.parse(ST.newer.init_utc) - INIT) / 3.6e6))}`
+      ? (ST.newer.init_utc && Date.parse(ST.newer.init_utc) === INIT
+          ? '<b>An updated forecast is out</b>'
+          : `<b>A newer forecast is out</b>, from ${ampm(SF.clock(D, (Date.parse(ST.newer.init_utc) - INIT) / 3.6e6))}`)
       : `<span class="st-w">Forecast from ${ampm(SF.clock(D, 0))}<span class="st-tz"> ${SF.esc(D.m.tz.name)}</span> · </span><span class="st-p st-fw">Forecast </span><span class="st-age" style="white-space:nowrap">${ageH < 1 ? 'under an hour' : Math.round(ageH) + TS + 'h'} old</span>${state === 'stale' ? '<span class="st-w"> · newer runs are late</span>' : ''}${nxt ? `<span class="st-n"><span class="st-sep${nxtW ? '' : ' st-p'}${nxtP ? '' : ' st-w'}"> · </span>${nxt}</span>` : ''}`;
     const sub = ST.busy ? 'checking…' : ST.err ? 'couldn’t check for a newer one' : `checked ${chk}`;
     const el = $('status');
@@ -520,7 +522,13 @@ boot().then(D => {
     el.innerHTML = `<span class="st-m"><span class="dot" aria-hidden="true"></span>${main}</span><span class="st-s">${sub}</span>` +
       '<span class="st-g">' + (ST.newer ? '' : `<button type="button" class="st-a" id="st-a" title="Copy instructions for an AI agent (ChatGPT, Claude…)" aria-label="Copy instructions for an AI agent"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="9" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h1" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>agents</button>`) +
       `<button type="button" class="st-r" id="st-r" aria-label="${ST.newer ? 'load the newer forecast' : `check for a newer forecast (${sub})`}">${ST.newer ? 'load it' : '↻<span class="st-rl"> refresh</span>'}</button>` + '</span>';
-    $('st-r').onclick = () => (ST.newer ? location.reload() : ensureBelow().then(b => b.check()));
+    $('st-r').onclick = () => {
+      if (!ST.newer) return ensureBelow().then(b => b.check());
+      try {
+        for (const k of ['sfwx.r2.boot', 'sfwx.r2.al', 'sfwx.r2.fk', 'sfwx.r2.fb', 'sfwx.r2.sk', 'sfwx.r2.sp']) localStorage.removeItem(k);
+      } catch (e) {}
+      location.reload();
+    };
     if ($('st-a')) $('st-a').onclick = () => ensureBelow().then(b => b.copyAgent());
   }
   renderStatus();

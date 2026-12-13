@@ -398,7 +398,7 @@ export async function initBelow(ctx) {
     style.after = (ctx0, m) => {
       const z = Z(), fine = z >= LOD.streets && L.roads;
       if (z >= LOD.streets) need('roads', 'data/detail_roads.json', j => j.lines.map(a => decode(j, a)));
-      if (z >= LOD.trails) need('trails', `${D.live.runBase}/trails.geojson`, j => j.features.flatMap(f => (f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : [f.geometry.coordinates]).map(c => line(c, { name: f.properties.name }))));
+      if (z >= LOD.trails) need('trails', D.live.runUrl ? D.live.runUrl(`${D.live.runBase}/trails.geojson`) : `${D.live.runBase}/trails.geojson`, j => j.features.flatMap(f => (f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : [f.geometry.coordinates]).map(c => line(c, { name: f.properties.name }))));
       if (z >= LOD.ski) need('ski', 'data/ski_lines.json', j => ({ runs: j.runs.map(a => decode(j, a)), lifts: j.lifts.map(a => decode(j, a, 1)) }));
       // streets first, so rivers and highways sit on top; the coarse highway lines give way to the detailed ones
       if (fine) {
@@ -799,7 +799,9 @@ export async function initBelow(ctx) {
       const r = await fetch(`${D.live._root}/live/latest.json`, { cache: 'no-cache' }), j = r.ok ? await r.json() : null;
       if (!j) throw new Error('no latest.json');
       ST.err = false; ST.checked = Date.now();
-      ST.newer = j.init_utc && Date.parse(j.init_utc) > INIT ? j : null;
+      const isNewerRun = Boolean(j.init_utc && Date.parse(j.init_utc) > INIT);
+      const isRepub = Boolean(j.updated_utc && D.live.latest?.updated_utc && Date.parse(j.updated_utc) > Date.parse(D.live.latest.updated_utc));
+      ST.newer = (isNewerRun || isRepub) ? j : null;
     } catch (e) { ST.err = true; }
     if (ST.newer) ST.run = null;
     ST.busy = false;

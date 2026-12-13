@@ -46,6 +46,13 @@ export async function onRequest(context) {
     );
   }
 
+  const isBoot = /^live\/boot(?:-(?:min|extra))?\.json$/.test(relPath);
+  const isLatest = relPath === "live/latest.json" || isBoot;
+  const reqUrl = new URL(context.request.url);
+  const rawV = reqUrl.searchParams.get("v");
+  const rev = !isLatest && rawV && /^[A-Za-z0-9._-]{1,32}$/.test(rawV) ? rawV : "";
+  const canonicalBase = `${reqUrl.origin}${reqUrl.pathname}${rev ? `?v=${rev}` : ""}`;
+
   if (relPath.endsWith(".bin")) {
     const m = RANGE_RE.exec(context.request.headers.get("Range") || "");
     if (!m || +m[2] < +m[1] || +m[2] - +m[1] >= MAX_RANGE) {
@@ -58,7 +65,7 @@ export async function onRequest(context) {
     const cacheableRange = relPath.endsWith("/frames.bin");
     const rangeCache = cacheableRange ? caches.default : null;
     const rangeCacheKey = cacheableRange
-      ? new Request(`${new URL(context.request.url).toString()}?__range=${m[1]}-${m[2]}`, { method: "GET" })
+      ? new Request(`${canonicalBase}${rev ? "&" : "?"}__range=${m[1]}-${m[2]}`, { method: "GET" })
       : null;
     if (rangeCache) {
       const hit = await rangeCache.match(rangeCacheKey);
@@ -70,7 +77,7 @@ export async function onRequest(context) {
           : new Response(hit.body, { status: 206, headers });
       }
     }
-    const r = await fetch(`${UPSTREAM_ROOT}/${relPath}`, { headers: { Range: m[0] } });
+    const r = await fetch(`${UPSTREAM_ROOT}/${relPath}${rev ? `?v=${rev}` : ""}`, { headers: { Range: m[0] } });
     if (r.status === 200) {
       // upstream ignored the range: never stream the whole file through
       if (r.body) r.body.cancel();
@@ -93,15 +100,12 @@ export async function onRequest(context) {
     return out;
   }
 
-  const isBoot = /^live\/boot(?:-(?:min|extra))?\.json$/.test(relPath);
-  const isLatest = relPath === "live/latest.json" || isBoot;
-  const cacheTtl = isLatest ? 60 : 31536000;
   const cacheControl = isLatest
-    ? "public, max-age=60, s-maxage=60, stale-while-revalidate=300"
+    ? "public, max-age=30, s-maxage=60, stale-while-revalidate=60"
     : "public, max-age=31536000, s-maxage=31536000, immutable";
 
   const cache = caches.default;
-  const cacheKey = new Request(new URL(context.request.url).toString(), { method: "GET" });
+  const cacheKey = new Request(canonicalBase, { method: "GET" });
   const cached = await cache.match(cacheKey);
   if (cached) {
     return context.request.method === "HEAD"
@@ -109,23 +113,25 @@ export async function onRequest(context) {
       : cached;
   }
 
-  const upstreamUrl = `${UPSTREAM_ROOT}/${relPath}`;
-  let resp = await fetch(upstreamUrl, {
-    method: "GET",
-    cf: { cacheTtl, cacheEverything: true },
-  });
-  // live/boot.json and live/boot-min.json are only good while they name the same run as live/latest.json (the
-  // pipeline writes them just before flipping latest.json; a run published without them would leave them behind). If
-  // they differ, answer 404 so the page takes the next path (boot-min -> boot -> latest) instead of an older run.
+  const upstreamUrl = `${UPSTREAM_ROOT}/${relPath}${rev ? `?v=${rev}` : ""}`;
+  let resp = await fetch(upstreamUrl, { method: "GET" });
+  // live/boot.json and live/boot-min.json are only good while they name the same run and revision as live/latest.json
+  // (the pipeline writes them just before flipping latest.json; a run published without them would leave them behind).
+  // If they differ, answer 404 so the page takes the next path (boot-min -> boot -> latest) instead of an older run.
   if (resp.ok && isBoot) {
     const [text, latest] = await Promise.all([
       resp.text(),
-      fetch(`${UPSTREAM_ROOT}/live/latest.json`, { cf: { cacheTtl: 60, cacheEverything: true } })
+      fetch(`${UPSTREAM_ROOT}/live/latest.json`)
         .then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ]);
     let cycle = null;
-    try { const b = JSON.parse(text); cycle = b?.latest?.cycle ?? b?.cycle ?? null; } catch { /* unreadable: treated as behind */ }
-    if (!latest || !cycle || cycle !== latest.cycle) {
+    let updated = null;
+    try {
+      const b = JSON.parse(text);
+      cycle = b?.latest?.cycle ?? b?.cycle ?? null;
+      updated = b?.latest?.updated_utc ?? null;
+    } catch { /* unreadable: treated as behind */ }
+    if (!latest || !cycle || cycle !== latest.cycle || (latest.updated_utc && updated && updated !== latest.updated_utc)) {
       return new Response(JSON.stringify({ error: `${relPath.slice(5)} is not for the latest run; use live/latest.json` }), {
         status: 404, headers: { ...CORS_HEADERS, "Content-Type": "application/json", "Cache-Control": "public, max-age=30" },
       });
