@@ -827,7 +827,7 @@ export async function initBelow(ctx) {
   D.demReady.then(() => {
     const warm = () => {
       if (D.live.pruneLocalCache) D.live.pruneLocalCache();
-      extraP.then(() => D.loadRest([A.st.field === 'freeze' ? 't2' : A.st.field, 'sky', ...ctx.ORDER]).then(() => D.live.startPrefetch(['t2', 'wspd', 'wdir'])));
+      extraP.then(() => D.loadRest([A.st.field === 'freeze' ? 't2' : A.st.field === 'snowtot' ? 'snow' : A.st.field, 'sky', ...ctx.ORDER]).then(() => D.live.startPrefetch(['t2', 'wspd', 'wdir'])));
     };
     if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 2500 });
     else setTimeout(warm, 800);

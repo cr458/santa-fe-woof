@@ -257,6 +257,7 @@ h1 b{font-weight:600}
 .time{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:16px;margin-top:16px}
 .time .now,.time #play{line-height:28px}
 .time .now{font-weight:600;min-width:9.5ch}
+.time.tot .scrubw,.time.tot #play{display:none}
 .scrub{width:100%;margin:0;height:28px;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer}
 .scrub::-webkit-slider-runnable-track{height:1px;background:var(--ink)}
 .scrub::-moz-range-track{height:1px;background:var(--ink)}
@@ -277,7 +278,7 @@ h1 b{font-weight:600}
 .ks-l span.b0{transform:none}
 .ks-l span.bn{transform:translateX(-100%)}
 .key-n{margin-top:4px;color:var(--soft)}
-.alkey{margin-top:10px;font-size:11px;line-height:1.7;color:var(--mid)}
+.alkey{margin-top:10px;font-size:12px;line-height:1.7;color:var(--mid)}
 .alkey .ak{white-space:nowrap;color:var(--ink);margin-right:10px}
 .ak-c{display:inline-block;width:13px;height:9px;margin:0 6px 0 1px;vertical-align:-1px;border:2px solid var(--c);box-shadow:0 0 0 1px rgba(25,25,25,.85);background:repeating-linear-gradient(var(--a,-45deg),var(--c) 0 1.5px,transparent 1.5px 5px)}
 aside{font-size:13px}
@@ -408,31 +409,10 @@ footer{margin:96px 0 0;padding:24px 0 48px;border-top:1px solid var(--rule);disp
 .hr .ic{height:30px;display:flex;align-items:center}
 .wxi{width:30px;height:30px;display:block}
 .cond .wxi{width:34px;height:34px;margin:-6px -4px -6px -6px}
+.cond .wxi[src$="snowflake.svg"]{width:26px;height:26px;margin:-2px 0 -2px -2px}
 .hr .w.windy{color:var(--ink);font-weight:600}
-.grw{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
-.gr{display:block;width:100%;height:auto;cursor:pointer;touch-action:manipulation}
-.grw{position:relative}
-.gri{position:absolute;height:auto;pointer-events:none}
-.g-t{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-.g-d{fill:var(--ink)} .g-d.on{stroke:#fff;stroke-width:2}
-.g-v{font:500 12px "IBM Plex Mono",monospace;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round} .g-v.on{font-weight:700}
-.g-w,.g-h{font:11px "IBM Plex Mono",monospace;fill:var(--mid)}
-.g-w.windy{fill:var(--ink);font-weight:600}
-.g-h{fill:var(--ink)} .g-h.now{font-weight:600}
-@media (max-width:900px){ .g-h{font-size:12px} .g-day{font-size:13px} }
-.g-mid{stroke:var(--mid);stroke-width:1.5;stroke-dasharray:0 5;stroke-linecap:round}
-.g-day{font:600 12px "IBM Plex Mono",monospace;fill:var(--ink)}
-.g-sel{stroke:var(--ink);stroke-width:1;stroke-dasharray:2 3}
-.g-p{fill:#2a6fb0}
-.g-pl{font:11px "IBM Plex Mono",monospace;fill:#2a6fb0}
-.g-base{stroke:var(--rule2);stroke-width:1}
-.g-r{font:11px "IBM Plex Mono",monospace;fill:var(--soft)} .g-rbg{fill:var(--bg)}
-.g-wa{fill:#e9e9e9;stroke:none}
-.g-wl{fill:none;stroke:var(--mid);stroke-width:1.2;stroke-linejoin:round}
-.g-gl{fill:none;stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3}
 .g-a{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-.g-w{fill:var(--ink)} .g-g{font-weight:600}
-.g-dir{font:10px "IBM Plex Mono",monospace;fill:var(--soft)}
+.g-g{font-weight:600}
 .hr .ar{width:11px;height:11px;margin-right:3px;vertical-align:-1px}
 .cond{display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
 .pick{display:none}
@@ -550,6 +530,30 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
   .band{display:none}
   .ro .hours{display:block}
 }
+/* hour by hour (13 Dec): one column per hour, scrolled sideways. Phones: in the card, full width. Desktop: a band
+   across the page under the card and the map (#hourly) */
+.hs-sc{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);cursor:pointer}
+.hs-in{position:relative}
+.hs{display:block}
+.hs-ic{position:absolute;width:30px;height:30px;pointer-events:none}
+.hs-sel{fill:#f0f0f0}
+.hs-mid{stroke:var(--mid);stroke-width:1.5;stroke-dasharray:0 5;stroke-linecap:round}
+.hs-day{font:600 12px "IBM Plex Mono",monospace;fill:var(--ink)}
+.hs-h{font:12px "IBM Plex Mono",monospace;fill:var(--mid)} .hs-h.now{fill:var(--ink);font-weight:600}
+.hs-t{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.hs-d{fill:var(--ink)}
+.hs-v{font:500 13px "IBM Plex Mono",monospace;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round} .hs-v.on{font-weight:700}
+.hs-base{stroke:var(--rule2);stroke-width:1}
+.hs-p{fill:#7aa7d6} .hs-p.sn{fill:#2a6fb0}
+.hs-pl{font:11px "IBM Plex Mono",monospace;fill:#4a7fb5} .hs-pl.sn{fill:#2a6fb0;font-weight:600}
+.hs-w{font:11px "IBM Plex Mono",monospace;fill:var(--ink)} .hs-w.windy{font-weight:600}
+.hs-nav{display:inline-flex;gap:16px;font-size:13px}
+.hourly{display:none}
+.hourly .hh{display:flex;justify-content:space-between;align-items:flex-end;gap:8px 16px;margin:0 0 8px}
+.hourly .hh h4{margin:0;line-height:1.35}
+.hourly .hh h4 small{display:block;font-size:12px;font-weight:400;color:var(--soft);margin-top:2px}
+@media (max-width:900px){ .hours .hs-sc{padding:0 max(5vw,16px);scroll-padding:0 max(5vw,16px)} }
+@media (min-width:901px){ .hourly{display:block;margin-top:36px} .hourly .hh h4{font-size:15px} .ro .hours{display:none} }
 /* NWS alerts at the top of the card: the hazard map's colour as a swatch, the event and when; opens to the NWS text */
 .alrts{margin:12px 0 2px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
 .alrt+.alrt{border-top:1px solid var(--rule)}
@@ -594,6 +598,7 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
   <div class="top">
     <div>
       <div class="mapbox ld" id="mapbox"><div class="mapscroll" id="mapscroll"><div id="map" role="img" aria-label="Forecast map; tap anywhere for a reading; pinch, double-tap or use the plus and minus buttons to zoom"></div></div></div>
+      <div class="alkey" id="alkey" hidden></div>
       <div class="pick" id="pick" aria-live="polite"></div>
       <div class="ctl">
         <ul class="fields" id="fields" aria-label="Map field"></ul>
@@ -602,7 +607,6 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
         <div class="time"><span class="now" id="now"></span><div class="scrubw"><div id="scrub"></div><div class="days" id="days" aria-hidden="true"></div></div><button class="lk" id="play" type="button">▶ play</button></div>
       </div>
       <div class="key" id="key"></div>
-      <div class="alkey" id="alkey" hidden></div>
       <div class="trails" id="trails" hidden></div>
     </div>
     <aside>
@@ -618,6 +622,7 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
       <div class="ro" id="ro" aria-live="polite"></div>
     </aside>
   </div>
+  <div class="hourly" id="hourly"></div>
   <script>if (window.matchMedia('(min-width: 901px)').matches) document.getElementById('hright').before(document.getElementById('srch'));</script>
 
   <section id="places-s">

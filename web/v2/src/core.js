@@ -571,6 +571,8 @@ const SF = (() => {
   function app(D, P) {
     const st = { field: 't2', frame: D.m.default_frame, sel: null, saved: store.get(), msg: '' };
     const M = new MapView(P.mapEl, D, P.mapStyle);
+    // the hour the map draws: the time chosen, unless the page pins a field to one hour (a whole-run total)
+    const mf = () => (P.mapFrame ? P.mapFrame(st.field, st.frame) : st.frame);
     M.onPick = (lat, lon) => select({ name: null, lat, lon }, true);
     function select(sel, fromMap) {
       if (!sel) return;
@@ -586,20 +588,20 @@ const SF = (() => {
       if (P.onSelect) P.onSelect(sel, fromMap);
     }
     function setField(f) {
-      st.field = f; M.set(st.field, st.frame); render();
-      const hasF = D.fields[f] && D.fields[f][st.frame];
+      st.field = f; const fr = mf(); M.set(st.field, fr); render();
+      const hasF = D.fields[f] && D.fields[f][fr];
       if (!hasF && D.needFrame) {
-        D.needFrame(f, st.frame, 'high').then(() => { if (st.field === f) { M.set(st.field, st.frame); render(); } });
+        D.needFrame(f, fr, 'high').then(() => { if (st.field === f) { M.set(st.field, mf()); render(); } });
         if (D.need) D.need(f, 'low');
       } else if (!D.fields[f] && D.need) {
-        D.need(f).then(() => { if (st.field === f) { M.set(st.field, st.frame); render(); } });
+        D.need(f).then(() => { if (st.field === f) { M.set(st.field, mf()); render(); } });
       }
     }
     function setFrame(i) {
-      st.frame = clamp(i, 0, D.m.frame_hours.length - 1); M.set(st.field, st.frame); render();
-      if (D.needFrame && D.m.fields[st.field] && !(D.fields[st.field] && D.fields[st.field][st.frame])) {
+      st.frame = clamp(i, 0, D.m.frame_hours.length - 1); const fr = mf(); M.set(st.field, fr); render();
+      if (D.needFrame && D.m.fields[st.field] && !(D.fields[st.field] && D.fields[st.field][fr])) {
         const want = st.frame, fld = st.field;
-        D.needFrame(fld, want, 'high').then(() => { if (st.field === fld && st.frame === want) { M.set(st.field, st.frame); render(); } });
+        D.needFrame(fld, fr, 'high').then(() => { if (st.field === fld && st.frame === want) { M.set(st.field, mf()); render(); } });
       }
     }
     function toggleSave() {
@@ -623,11 +625,11 @@ const SF = (() => {
     window.addEventListener('hashchange', fromHash);
     const paintMapNow = () => {
       if (!M.W) M.layout();
-      else M.set(st.field, st.frame);
+      else M.set(st.field, mf());
     };
     // background loading (load(..., {lazy: true}) or fromLive): the shown field's current frame, the terrain, then the rest
-    const needInit = !(D.fields[st.field] && D.fields[st.field][st.frame]);
-    M.set(st.field, st.frame);
+    const needInit = !(D.fields[st.field] && D.fields[st.field][mf()]);
+    M.set(st.field, mf());
     const initial = P.initialSel || (location.hash && bySlug(D, decodeURIComponent(location.hash.slice(1)))) || bySlug(D, P.defaultSlug || 'deception-peak');
     st.sel = initial; M.select(initial);
     if (!needInit) paintMapNow();
@@ -637,7 +639,7 @@ const SF = (() => {
       if (!st.sel || !st.sel.point || !D.byId[st.sel.point]) render();
     };
     if (needInit) {
-      if (D.needFrame) D.needFrame(st.field, st.frame, 'high').then(onFirst);
+      if (D.needFrame) D.needFrame(st.field, mf(), 'high').then(onFirst);
       else if (D.need) D.need(st.field).then(onFirst);
     }
     if (D.demReady) D.demReady.then(() => { M.terrain = null; if (M.cells) M.cells.clear(); M.draw(); if (!st.sel || !st.sel.point || !D.byId[st.sel.point]) render(); });

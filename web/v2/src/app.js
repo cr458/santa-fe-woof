@@ -47,7 +47,7 @@ async function boot() {
     towns: (x['towns.json'] && x['towns.json'].towns) || [],
     ver: x['verify.json'] || { rows: [] },
     rivers: (x['rivers.json'] && x['rivers.json'].rivers) || [],
-    first: !f0 || f0 === 'freeze' ? 't2' : f0,
+    first: !f0 || f0 === 'freeze' ? 't2' : f0 === 'snowtot' ? 'snow' : f0,
     firstFrame,
   });
   D.alertsP = withZones(window.SF_ALERTS || null);
@@ -117,6 +117,17 @@ boot().then(D => {
     if (needFrame0) D.needFrame = (k, f, pri) => (k === 'freeze' ? needFrame0('t2', f, pri).then(syncFrz) : needFrame0(k, f, pri).then(() => { if (k === 't2') syncFrz(); }));
     if (D.fields.t2) syncFrz();
   }
+  // total snow: the new-snow map at its last hour (it adds up from the start of the run), so one map for the whole run,
+  // with no time bar; it reads the new-snow map's frames
+  if (D.m.fields.snow) {
+    SF_PALETTE.snowtot = SF_PALETTE.snow;
+    D.m.fields.snowtot = { ...D.m.fields.snow, label: 'New snow over the whole run', short: 'total snow', file: null };
+    const syncTot = () => { D.fields.snowtot = D.fields.snow; if (D.u8 && D.u8.snow) D.u8.snowtot = D.u8.snow; };
+    const need1 = D.need, needFrame1 = D.needFrame;
+    D.need = (k, p) => (k === 'snowtot' ? need1('snow', p).then(syncTot) : need1(k, p).then(() => { if (k === 'snow') syncTot(); }));
+    if (needFrame1) D.needFrame = (k, f, pri) => (k === 'snowtot' ? needFrame1('snow', f, pri).then(syncTot) : needFrame1(k, f, pri).then(() => { if (k === 'snow') syncTot(); }));
+    if (D.fields.snow) syncTot();
+  }
   const HAS = k => SF.hasField(D, k), NAME = k => SF.fieldName(D, k);
   // the comparison with HRRR is hidden for now (7 Dec): its section, the map's difference layers and the score note;
   // set this to true (and un-hide #hrrr-s) to bring it back
@@ -124,7 +135,8 @@ boot().then(D => {
   // rain or snow anywhere in the run? Without any, the snow level means nothing (the model then reports the ground), so
   // its map and its row on the card are left out. A run that does not say counts as wet.
   const WET = [D.m.fields.precip, D.live && D.live.d02 && D.live.d02.fields && D.live.d02.fields.precip].some(f => f && !(f.max < 0.01));
-  const ORDER = SF.FIELD_ORDER.flatMap(k => (k === 't2' ? ['t2', 'freeze'] : [k])).filter(HAS).filter(k => SHOW_HRRR || (k !== 'dt2' && k !== 'dsnow')).filter(k => k !== 'snowlvl' || WET);
+  // the map's fields; snow level is left off the map (13 Dec: total snow instead) but stays on the card
+  const ORDER = SF.FIELD_ORDER.flatMap(k => (k === 't2' ? ['t2', 'freeze'] : k === 'snow' ? ['snow', 'snowtot'] : [k])).filter(HAS).filter(k => SHOW_HRRR || (k !== 'dt2' && k !== 'dsnow')).filter(k => k !== 'snowlvl');
   // open on the hour nearest now, inside the run
   D.m.default_frame = Math.max(0, Math.min(D.m.frame_hours.length - 1, Math.round((Date.now() - Date.parse(D.m.init)) / 3600e3 / ((D.m.frame_hours[1] - D.m.frame_hours[0]) || 1))));
   const opt = v => Number.isFinite(v);
@@ -142,7 +154,7 @@ boot().then(D => {
     return nestElev && nestElev !== 'loading' ? nestElev : null;
   };
   function nestFrameFor(f, frame) {
-    const k = f === 'freeze' ? 't2' : f, m2 = D.live.d02;
+    const k = f === 'freeze' ? 't2' : f === 'snowtot' ? 'snow' : f, m2 = D.live.d02;
     if (!m2 || !m2.fields || !m2.fields[k] || k === 'wdir') return null;
     if (!D.fields[k] || !D.fields[k][frame]) return null; // the 1 km field first: it covers the whole map; the nest's follows when it is in
     const cached = D.live.getCachedFrame ? D.live.getCachedFrame(k, 'd02', frame) : null;
@@ -294,7 +306,7 @@ boot().then(D => {
     if (i < 0) return { kind: null, night: false, windy: false };
     const t = R.t[i], sn = R.snow_hr[i], pr = R.precip_hr[i], sky = R.sky[i];
     let kind = null;
-    if (sn >= 0.1 || (pr >= 0.01 && t <= 32)) kind = 'snow';
+    if (sn >= 0.05 || (pr >= 0.01 && t <= 32)) kind = 'snow';
     else if (pr >= 0.01 && t <= 34) kind = 'mix';
     else if (pr >= 0.01) kind = 'rain';
     else if (Number.isFinite(sky)) kind = sky < 0.125 ? 'clear' : sky < 0.375 ? 'mostly-clear' : sky < 0.625 ? 'partly' : sky < 0.875 ? 'mostly-cloudy' : 'cloudy';
@@ -303,156 +315,69 @@ boot().then(D => {
   const WORDS = { clear: ['Sunny', 'Clear'], 'mostly-clear': ['Mostly sunny', 'Mostly clear'], partly: ['Partly cloudy', 'Partly cloudy'],
     'mostly-cloudy': ['Mostly cloudy', 'Mostly cloudy'], cloudy: ['Cloudy', 'Cloudy'], rain: ['Rain', 'Rain'], snow: ['Snow', 'Snow'], mix: ['Rain and snow', 'Rain and snow'] };
   const word = w => [w.kind ? WORDS[w.kind][w.night ? 1 : 0] : '', w.windy ? (w.kind ? 'windy' : 'Windy') : ''].filter(Boolean).join(', ');
-  // coloured weather icons: Meteocons by Bas Milius (MIT; web/v2/icons/meteocons/LICENSE), each its own file so their
+  // coloured weather icons: Meteocons by Bas Milius (MIT; web/v2/icons/meteocons/LICENSE), except the snowflake (drawn
+  // for this site in their snow colours), each its own file so their
   // gradient ids never clash; 'at' gives SVG <image> attributes for the graph, else an <img> for the page
   const ICON_FILE = { clear: ['clear-day', 'clear-night'], 'mostly-clear': ['partly-cloudy-day', 'partly-cloudy-night'],
     partly: ['partly-cloudy-day', 'partly-cloudy-night'], 'mostly-cloudy': ['overcast-day', 'overcast-night'], cloudy: ['overcast', 'overcast'],
-    rain: ['rain', 'rain'], snow: ['snow', 'snow'], mix: ['sleet', 'sleet'] };
+    rain: ['rain', 'rain'], snow: ['snowflake', 'snowflake'], mix: ['sleet', 'sleet'] };
   const iconSrc = w => { const f = w.kind ? ICON_FILE[w.kind][w.night ? 1 : 0] : w.windy ? 'wind' : null; return f ? `icons/meteocons/${f}.svg` : null; };
   function icon(w) { const src = iconSrc(w); return src ? `<img class="wxi" src="${src}" alt="" width="28" height="28">` : ''; }
   // an arrow pointing the way the wind blows (drawn pointing down, i.e. for a north wind; rotated by the direction it comes from)
   const arrow = (x, y, dir, cls = 'g-a') => Number.isFinite(dir) ? `<path class="${cls}" transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${Math.round(dir)})" d="M0,-6.5V6M-3.6,2.4L0,6.2L3.6,2.4"/>` : '';
-  // 24 hours, as weather apps draw them: icons; temperature line; water/snow bars with amounts; a wind band (sustained
-  // speed, gusts dashed when the run has them) with arrows, speed and direction; hours. A tap picks the nearest hour.
-  let GX = [];
-  function graph(R, items, st, W) {
-    const n = items.length;
-    if (!n) return '';
-    const padX = Math.max(22, Math.round(W * 0.06)), x = k => padX + (n === 1 ? 0 : k / (n - 1) * (W - 2 * padX));
-    const sp = (W - 2 * padX) / Math.max(1, n - 1), step = [1, 2, 3, 6].find(k => sp * k >= 40) || 6, sel = items.findIndex(o => o.fi === st.frame), f1 = v => v.toFixed(1);
-    GX = items.map((o, k) => x(k));
-    const line = (vals, y) => { let d = '', pen = false; vals.forEach((v, k) => { if (Number.isFinite(v)) { d += `${pen ? 'L' : 'M'}${f1(x(k))},${f1(y(v))}`; pen = true; } else pen = false; }); return d; };
-    // rows (a dry stretch has no rain or snow bars: the temperature line takes their room)
-    const wet = items.some(o => R.snow_hr[o.i] >= 0.05 || R.precip_hr[o.i] >= 0.01);
-    const yI = 8, yT0 = 58, yT1 = wet ? 116 : 126, yP = 140, yW0 = 158, yW1 = 196, yA = 212, yS = 232, yD = 246, yH = 264, yDay = 286, Hh = 294;
-    const tv = items.map(o => R.t[o.i]), ts = tv.filter(Number.isFinite), lo = Math.min(...ts), hi = Math.max(...ts);
-    const yT = v => yT1 - (v - lo) / Math.max(4, hi - lo) * (yT1 - yT0);
-    // the temperature's highs and lows: a high once the line has fallen a step below it, a low once it has risen a step
-    // above it (the middle hour of a flat top or bottom). The step is a fifth of the range shown, 3 to 5 °F, so an
-    // evening's 2-degree wobbles are not turns. One still open at the end is where the run stops, not a turn, and a first
-    // turn within 2 °F of "now" says nothing "now" doesn't
-    const turns = [], tStep = Math.min(5, Math.max(3, 0.2 * (hi - lo)));
-    {
-      let dir = 0, hS = -1, hE = -1, lS = -1, lE = -1;
-      tv.forEach((t, k) => {
-        if (!Number.isFinite(t)) return;
-        if (hS < 0) { hS = hE = lS = lE = k; return; }
-        if (dir >= 0) { if (t > tv[hS]) hS = hE = k; else if (t === tv[hS] && hE === k - 1) hE = k; }
-        if (dir <= 0) { if (t < tv[lS]) lS = lE = k; else if (t === tv[lS] && lE === k - 1) lE = k; }
-        if (dir >= 0 && t <= tv[hS] - tStep) { turns.push({ k: Math.round((hS + hE) / 2), hi: true }); dir = -1; lS = lE = k; }
-        else if (dir <= 0 && t >= tv[lS] + tStep) { turns.push({ k: Math.round((lS + lE) / 2), hi: false }); dir = 1; hS = hE = k; }
-      });
-      if (turns.length && Math.abs(tv[turns[0].k] - tv[0]) < 2) turns.shift();
-      // the bigger swings first, where two would crowd each other
-      const ends = [0, ...turns.map(u => u.k), n - 1];
-      turns.forEach((u, j) => { u.swing = Math.max(Math.abs(tv[u.k] - tv[ends[j]]) || 0, Math.abs(tv[u.k] - tv[ends[j + 2]]) || 0); });
-    }
-    const turnAt = new Map(turns.filter(u => u.k > 0 && u.k < n - 1).map(u => [u.k, u]));
-    // labelled hours, each a column (icon, temperature, wind, direction, hour): "now" at the start, then every high and
-    // low, then the clock (midnight, 6 am, noon, 6 pm with a 6-hour step, then 3 am, 9 am… where they still fit). A
-    // column goes in only where its widest label clears its neighbours' (mono: 7.2 px a character at 12 px, 6.6 at 11)
-    const showG = k => { const w = R.wspd[items[k].i], gu = R.gust[items[k].i]; return Number.isFinite(gu) && gu >= (Number.isFinite(w) ? w : 0) + 10; };
-    const half = k => {
-      const o = items[k], w = R.wspd[o.i], gu = R.gust[o.i];
-      const wl = (Number.isFinite(w) ? String(Math.round(w)).length : 1) + (showG(k) ? 2 + String(Math.round(gu)).length : 0);
-      return Math.max(15, o.lab.length * 3.6, wl * 3.3, SF.tdeg(tv[k]).length * 3.6);
-    };
-    const tickAt = new Array(n).fill(false), cols = [];
-    const clash = (j, k) => Math.abs(x(j) - x(k)) < half(j) + half(k) + 2;
-    const tryCol = k => { if (tickAt[k] || cols.some(j => clash(j, k))) return; tickAt[k] = true; cols.push(k); };
-    tryCol(0);
-    [...turnAt.values()].sort((a, b) => b.swing - a.swing).forEach(u => tryCol(u.k));
-    // (no clock hour right beside a high or low that found no room, within a value label's width: it would read as
-    // the high or low)
-    const crowded = [...turnAt.keys()].filter(k => !tickAt[k]), tryTick = k => { if (!crowded.some(j => Math.abs(x(j) - x(k)) < 22)) tryCol(k); };
-    items.forEach((o, k) => { if (o.c.hr % step === 0) tryTick(k); });
-    if (step === 6) items.forEach((o, k) => { if (o.c.hr % 3 === 0) tryTick(k); });
-    const ws = items.map(o => R.wspd[o.i]), gs = items.map(o => R.gust[o.i]), hasG = gs.some(Number.isFinite);
-    const wMax = Math.max(20, Math.ceil(Math.max(...ws.filter(Number.isFinite), ...gs.filter(Number.isFinite), 0) / 10) * 10), yWv = v => yW1 - v / wMax * (yW1 - yW0);
-    let g = `<svg class="gr" viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="Next ${n - 1} hours: weather, temperature, precipitation and wind">`;
-    // the weather icons are ordinary images laid over the graph (placed in % so they scale with it): an SVG <image>
-    // of an SVG file is not drawn by every phone browser
-    const GI = [];
-    // days: a dotted line at each midnight, and each day's name under its stretch of hours
-    const mids = items.map((o, k) => (k > 0 && o.c.hr === 0 ? k : -1)).filter(k => k >= 0), cuts = [0, ...mids, n - 1];
-    // (below the icons, and broken where the wind, direction and hour labels are)
-    mids.forEach(k => { const X = f1(x(k)); g += `<line class="g-mid" x1="${X}" x2="${X}" y1="40" y2="${yW1}"/><line class="g-mid" x1="${X}" x2="${X}" y1="${yH + 8}" y2="${Hh - 2}"/>`; });
-    for (let j = 0; j + 1 < cuts.length; j++) {
-      const a = x(cuts[j]), b = x(cuts[j + 1]), c = items[cuts[j]].c, wd = b - a;
-      const t = wd >= 80 ? `${c.dShort} ${c.date}` : wd >= 36 ? c.dShort : '';
-      if (t) g += `<text class="g-day" x="${f1((a + b) / 2)}" y="${yDay}" text-anchor="middle">${SF.esc(t)}</text>`;
-    }
-    // the wind band's label (11 px mono: 6.6 px a character); it, the rain and snow bars and each temperature placed
-    // are boxes the temperatures keep clear of
-    const wl = `wind${hasG ? ', gusts dashed' : ''} · mph`;
-    const boxes = [[padX - 6, yW0 - 17, padX - 2 + wl.length * 6.6, yW0 - 3]];
-    // water / snow per hour, labelled
-    items.forEach((o, k) => {
-      const sn = R.snow_hr[o.i], pr = R.precip_hr[o.i], snowy = sn >= 0.05, wetH = pr >= 0.01;
-      if (!snowy && !wetH) return;
-      const hh = Math.max(3, Math.min(1, snowy ? sn / 1 : pr / 0.1) * 20);
-      g += `<rect class="g-p" x="${f1(x(k) - 3)}" y="${f1(yP - hh)}" width="6" height="${f1(hh)}"/>`;
-      boxes.push([x(k) - 3, yP - hh, x(k) + 3, yP]);
-      if (tickAt[k]) {
-        const s = `${snowy ? sn.toFixed(1) : pr.toFixed(2)}″`;
-        g += `<text class="g-pl" x="${f1(x(k))}" y="${f1(yP - hh - 3)}" text-anchor="middle">${s}</text>`;
-        boxes.push([x(k) - s.length * 3.3, yP - hh - 12, x(k) + s.length * 3.3, yP - hh - 2]);
-      }
-    });
-    // the wind band: gridline, sustained speed as a shaded area, gusts dashed
-    g += `<line class="g-base" x1="${padX}" x2="${W - padX}" y1="${yW1}" y2="${yW1}"/>`;
-    // the band's label, on a patch of background so the selected-hour and day lines don't run through it
-    const windLab = `<rect class="g-rbg" x="${padX - 6}" y="${yW0 - 17}" width="${f1(wl.length * 6.6 + 4)}" height="14"/><text class="g-r" x="${padX - 4}" y="${yW0 - 6}">${wl}</text>`;
-    const area = line(ws, yWv);
-    if (area) g += `<path class="g-wa" d="${area}L${f1(x(n - 1))},${yW1}L${f1(x(0))},${yW1}Z"/><path class="g-wl" d="${area}"/>`;
-    if (hasG) g += `<path class="g-gl" d="${line(gs, yWv)}"/>`;
-    g += `<text class="g-r" x="${W - padX + 4}" y="${f1(yWv(wMax) + 4)}" text-anchor="end">${wMax}</text>`;
-    // selected hour
-    if (sel >= 0) g += `<line class="g-sel" x1="${f1(x(sel))}" x2="${f1(x(sel))}" y1="38" y2="${yW1}"/>`;
-    g += windLab;
-    g += `<path class="g-t" d="${line(tv, yT)}"/>`;
-    // temperatures, in this order: the selected hour, "now", the highs and lows (bigger swings first), the other
-    // columns. A high's value sits over the line and a low's under it (over it where rain or snow bars are drawn); a
-    // value moves to the other side if the line or something already placed is in the way, and one with no clear side
-    // is left out (the selected hour's never is)
-    const pxH = n === 1 ? 1 : (W - 2 * padX) / (n - 1);
-    const lineY = px => { const f = Math.max(0, Math.min(n - 1, (px - padX) / pxH)), k = Math.min(n - 2, Math.floor(f)), a = tv[k], b = tv[k + 1]; return n > 1 && Number.isFinite(a) && Number.isFinite(b) ? yT(a + (b - a) * (f - k)) : NaN; };
-    const hitsLine = b => { for (let px = b[0] - 2; px <= b[2] + 2; px += 1) { const y = lineY(px); if (y >= b[1] - 2 && y <= b[3] + 2) return true; } return false; };
-    const clearOf = b => !boxes.some(c => b[0] < c[2] + 2 && c[0] < b[2] + 2 && b[1] < c[3] + 2 && c[1] < b[3] + 2);
-    const fits = b => b[1] >= 36 && b[3] <= yW0 - 3 && !hitsLine(b) && clearOf(b);
-    const byTurn = [...turnAt.values()].sort((a, b) => b.swing - a.swing).map(u => u.k);
-    [...new Set([sel, 0, ...byTurn, ...cols])].forEach(k => {
-      const v = tv[k], isSel = k === sel;
-      if (k < 0 || !Number.isFinite(v) || !(isSel || tickAt[k] || turnAt.has(k))) return;
-      const s = SF.tdeg(v), w2 = s.length * 3.6, X = x(k), Y = yT(v), u = turnAt.get(k);
-      const over = [X - w2, Y - 19, X + w2, Y - 7], under = [X - w2, Y + 9, X + w2, Y + 21];
-      const pref = u && !u.hi && !wet ? under : over, other = pref === over ? under : over;
-      const b = fits(pref) ? pref : fits(other) ? other : isSel || clearOf(pref) ? pref : null;
-      if (!b && !tickAt[k]) return;
-      g += `<circle class="g-d${isSel ? ' on' : ''}" cx="${f1(X)}" cy="${f1(Y)}" r="${isSel ? 4.5 : 2.6}"/>`;
-      if (!b) return;
-      boxes.push(b);
-      g += `<text class="g-v${isSel ? ' on' : ''}" x="${f1(X)}" y="${f1(b === over ? Y - 10 : Y + 19)}" text-anchor="middle">${s}</text>`;
-    });
-    items.forEach((o, k) => {
-      if (!tickAt[k]) return;
-      const src = iconSrc(o.W);
-      if (src) GI.push({ src, x: x(k) - 15, y: yI - 4 });
-      const w = R.wspd[o.i], gu = R.gust[o.i], d = R.wdir[o.i];
-      g += arrow(x(k), yA, d);
-      g += `<text class="g-w${o.W.windy ? ' windy' : ''}" x="${f1(x(k))}" y="${yS}" text-anchor="middle">${Number.isFinite(w) ? Math.round(w) : '–'}${showG(k) ? `<tspan class="g-g"> G${Math.round(gu)}</tspan>` : ''}</text>`;
-      g += `<text class="g-dir" x="${f1(x(k))}" y="${yD}" text-anchor="middle">${SF.dir16(d)}</text>`;
-      g += `<text class="g-h${o.isNow ? ' now' : ''}" x="${f1(x(k))}" y="${yH}" text-anchor="middle">${o.lab}</text>`;
-    });
-    const pc = (v, of) => (v / of * 100).toFixed(3) + '%';
-    return g + '</svg>' + GI.map(i => `<img class="gri" src="${i.src}" alt="" style="left:${pc(i.x, W)};top:${pc(i.y, Hh)};width:${pc(30, W)}">`).join('');
-  }
   const WIDE = window.matchMedia('(min-width: 901px)');
   const placeSearch = () => { const sr = $('srch'); if (WIDE.matches) { if (sr.parentNode.tagName !== 'HEADER') $('hright').before(sr); } else if (sr.parentNode.tagName !== 'ASIDE') document.querySelector('aside').prepend(sr); };
   placeSearch(); WIDE.addEventListener && WIDE.addEventListener('change', placeSearch);
   WIDE.addEventListener && WIDE.addEventListener('change', () => { if (A) A.render(); });
 
-  function renderHours(st, a, R, hrsW) {
+  // hour by hour, as weather apps lay it out (13 Dec): one column per hour (time, its own icon, the temperature on a
+  // line, the snow or rain that falls in that hour, wind arrow and speed with gusts), scrolled sideways, each day's
+  // name where it starts; a tap picks the hour. Phones: in the card. Desktop: a band across the page under the card
+  // and the map (#hourly)
+  function strip(R, items, st, COL) {
+    const n = items.length;
+    if (!n) return '';
+    const W = n * COL, f1 = v => v.toFixed(1), x = k => (k + 0.5) * COL;
+    const yDay = 14, yTime = 34, yI = 44, yT0 = 104, yT1 = 138, yP = 178, yA = 198, yS = 220, Hh = 230;
+    const tv = items.map(o => R.t[o.i]), ts = tv.filter(Number.isFinite), lo = Math.min(...ts), hi = Math.max(...ts);
+    const yT = v => yT1 - (v - lo) / Math.max(6, hi - lo) * (yT1 - yT0);
+    const sel = items.findIndex(o => o.fi === st.frame);
+    let g = `<svg class="hs" viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="Hour by hour, next ${n - 1} hours">`;
+    if (sel >= 0) g += `<rect class="hs-sel" x="${sel * COL + 2}" y="${yTime - 17}" width="${COL - 4}" height="${Hh - yTime + 15}" rx="8"/>`;
+    items.forEach((o, k) => {
+      if (k > 0 && o.c.hr !== 0) return;
+      if (k > 0) g += `<line class="hs-mid" x1="${k * COL}" x2="${k * COL}" y1="2" y2="${Hh - 2}"/>`;
+      g += `<text class="hs-day" x="${k * COL + 6}" y="${yDay}">${o.c.dShort} ${o.c.date}</text>`;
+    });
+    g += `<line class="hs-base" x1="0" x2="${W}" y1="${yP}" y2="${yP}"/>`;
+    let d = '', pen = false;
+    tv.forEach((v, k) => { if (Number.isFinite(v)) { d += `${pen ? 'L' : 'M'}${f1(x(k))},${f1(yT(v))}`; pen = true; } else pen = false; });
+    g += `<path class="hs-t" d="${d}"/>`;
+    const GI = [];
+    items.forEach((o, k) => {
+      const X = x(k), v = tv[k];
+      g += `<text class="hs-h${o.isNow ? ' now' : ''}" x="${f1(X)}" y="${yTime}" text-anchor="middle">${o.lab}</text>`;
+      const src = iconSrc(o.W);
+      if (src) GI.push(`<img class="hs-ic" src="${src}" alt="" style="left:${f1(X - 15)}px;top:${yI}px">`);
+      if (Number.isFinite(v)) {
+        g += `<circle class="hs-d" cx="${f1(X)}" cy="${f1(yT(v))}" r="${k === sel ? 4 : 2.4}"/>`;
+        g += `<text class="hs-v${k === sel ? ' on' : ''}" x="${f1(X)}" y="${f1(yT(v) - 9)}" text-anchor="middle">${SF.tdeg(v)}</text>`;
+      }
+      const sn = R.snow_hr[o.i], pr = R.precip_hr[o.i], snowy = sn >= 0.05, wetH = pr >= 0.01;
+      if (snowy || wetH) {
+        const hh = Math.max(3, Math.min(1, snowy ? sn / 0.5 : pr / 0.05) * 22);
+        g += `<rect class="hs-p${snowy ? ' sn' : ''}" x="${f1(X - 4)}" y="${f1(yP - hh)}" width="8" height="${f1(hh)}" rx="1.5"/>`;
+        g += `<text class="hs-pl${snowy ? ' sn' : ''}" x="${f1(X)}" y="${f1(yP - hh - 4)}" text-anchor="middle">${snowy ? sn.toFixed(1) : pr.toFixed(2)}″</text>`;
+      }
+      const w = R.wspd[o.i], gu = R.gust[o.i], dir = R.wdir[o.i];
+      g += arrow(X, yA, dir);
+      const gs = Number.isFinite(gu) && gu >= (Number.isFinite(w) ? w : 0) + 10;
+      g += `<text class="hs-w${o.W.windy ? ' windy' : ''}" x="${f1(X)}" y="${yS}" text-anchor="middle">${Number.isFinite(w) ? Math.round(w) : '–'}${gs ? `<tspan class="g-g"> G${Math.round(gu)}</tspan>` : ''}</text>`;
+    });
+    return `<div class="hs-in" style="width:${W}px">${g}</svg>${GI.join('')}</div>`;
+  }
+  let stripKey = null;
+  function renderHours(st, a, R) {
     const el = $('hours');
     $('band').innerHTML = '';
     if (!el || !st.sel || !SF.inGrid(D, st.sel.lat, st.sel.lon)) return;
@@ -469,16 +394,22 @@ boot().then(D => {
     // from now to the end of the run
     const shown = items.length ? items[items.length - 1].h - items[0].h : 0;
     const title = shown >= 1 ? `Next ${shown} hours, to ${SF.tShort(D, items[items.length - 1].h)}` : 'This forecast run has ended';
-    const head = `<div class="hh"><h4>${title}</h4></div>`;
     const note = noSky ? '<p class="hn">Icons show rain, snow and wind only: this run has no cloud cover, so dry hours have none.</p>' : ''; // HRRR cloud credit: in About
-    el.innerHTML = head + `<div class="grw">${graph(R, items, st, hrsW || el.clientWidth || 360)}</div>` + note;
-    // a tap or click on the graph picks the nearest hour
-    const gs = el.querySelector('svg.gr');
-    if (gs) gs.onclick = e => {
-      const r = gs.getBoundingClientRect(), px = (e.clientX - r.left) * (gs.viewBox.baseVal.width / r.width);
-      let best = 0; GX.forEach((gx, k) => { if (Math.abs(gx - px) < Math.abs(GX[best] - px)) best = k; });
-      a.setFrame(items[best].fi);
-    };
+    const wide = WIDE.matches, host = wide ? $('hourly') : el, COL = wide ? 50 : 54;
+    if (wide) el.innerHTML = '';
+    else $('hourly').innerHTML = '';
+    const key = SF.selKey(st.sel), old = host.querySelector('.hs-sc'), keep = old && stripKey === key ? old.scrollLeft : 0;
+    stripKey = key;
+    const head = `<div class="hh"><h4>Hour by hour<small>${SF.esc(title.replace('Next', 'next'))} · snow or rain in each hour, inches · wind, mph</small></h4>` +
+      (wide ? '<span class="hs-nav"><button type="button" class="lk" data-d="-1">‹ earlier</button><button type="button" class="lk" data-d="1">later ›</button></span>' : '') + '</div>';
+    host.innerHTML = head + `<div class="hs-sc">${strip(R, items, st, COL)}</div>` + note;
+    const sc = host.querySelector('.hs-sc');
+    sc.scrollLeft = keep;
+    // the hour picked on the map's time bar comes into view
+    const sel = items.findIndex(o => o.fi === st.frame);
+    if (sel >= 0 && (sel * COL < sc.scrollLeft || (sel + 1) * COL > sc.scrollLeft + sc.clientWidth)) sc.scrollLeft = Math.max(0, sel * COL - 2 * COL);
+    sc.onclick = e => { const r = sc.querySelector('.hs-in').getBoundingClientRect(), k = Math.floor((e.clientX - r.left) / COL); if (items[k]) a.setFrame(items[k].fi); };
+    host.querySelectorAll('.hs-nav button').forEach(b => { b.onclick = () => sc.scrollBy({ left: +b.dataset.d * 6 * COL, behavior: 'smooth' }); });
   }
 
   // ---------------------------------------------------------------- status bar: how old this forecast is, whether a newer one
@@ -536,12 +467,19 @@ boot().then(D => {
   // "Near Stewart Lake (3.4 mi N)" and "6.2 mi NE of Pecos" as "Near Stewart Lake", "Near Pecos" where room is short
   const shortName = n => String(n).replace(/\s*\([\d.]+\s*mi [NSEW]{1,3}\)$/, '').replace(/^[\d.]+\s*mi [NSEW]{1,3} of (.+)$/, 'Near $1');
   // phone: what the map tap or the time slider just picked, right under the map
+  // new snow over the whole run at a spot: the point's own series, else the 1 km map's last hour
+  function snowTotalAt(s) {
+    const p = s.point && D.byId[s.point], hE = hrs[hrs.length - 1];
+    const v = p && p.series.snow_acc ? p.series.snow_acc[hE] : SF.sample(D, 'snow', hrs.length - 1, s.lat, s.lon);
+    return v == null ? NaN : v;
+  }
   function renderPick(st, ro) {
     const el = $('pick');
     if (!ro) { el.innerHTML = ''; return; }
     // "Near Stewart Lake (3.4 mi N)" and "6.2 mi NE of Pecos" read as "Near Stewart Lake", "Near Pecos" here
     const s = ro.sel, nm = shortName(s.name || `${fmt.lat(s.lat)}, ${fmt.lon(s.lon)}`);
-    const val = ro.inside ? `${fmt.temp(ro.t2)} · ${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}` : 'outside our grid';
+    const val = !ro.inside ? 'outside our grid' : st.field === 'snowtot' ? `${fmt.inch(snowTotalAt(s))} new snow in the run`
+      : `${fmt.temp(ro.t2)} · ${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}`;
     el.innerHTML = `<span class="pk-n">${SF.esc(nm)}</span><span class="pk-v">${SF.esc(val)}</span>`;
   }
   let lastKeyF = null;
@@ -550,7 +488,7 @@ boot().then(D => {
     lastKeyF = f;
     const u = D.m.fields[f].units;
     const src = f === 'dt2' || f === 'dsnow' ? 'blue: lower than HRRR' : '';
-    const note = f === 'snow' ? 'Under 0.1 in: no fill.' : f === 'snowlvl' ? 'No fill: the snow level is at the ground, so anything falling there is snow.' : f === 'precip' ? 'Under 0.01 in: no fill.' : f === 'gust' && !D.m.sample ? 'The strongest 10 m wind in the past hour; none at the start of the run.' : f === 'dt2' && !D.m.sample ? 'HRRR moved to this model’s ground (3.6 °F per 1,000 ft) before subtracting.' : '';
+    const note = f === 'snow' || f === 'snowtot' ? 'Under 0.1 in: no fill.' : f === 'snowlvl' ? 'No fill: the snow level is at the ground, so anything falling there is snow.' : f === 'precip' ? 'Under 0.01 in: no fill.' : f === 'gust' && !D.m.sample ? 'The strongest 10 m wind in the past hour; none at the start of the run.' : f === 'dt2' && !D.m.sample ? 'HRRR moved to this model’s ground (3.6 °F per 1,000 ft) before subtracting.' : '';
     const nm = (D.m.fields[f] && D.m.fields[f].label) || NAME(f);
     const name = { dt2: 'Temperature, this model minus HRRR', dsnow: 'New snow, this model minus HRRR' }[f] || nm;
     if (f === 'freeze') {
@@ -596,10 +534,22 @@ boot().then(D => {
     const t = INIT + h * 3600e3;
     return AL.ok ? AL.list.filter(a => { const on = Date.parse(a.onset || a.sent), end = Date.parse(a.ends || a.expires); return !(on > t + 30 * 60e3) && !(end <= t - 30 * 60e3); }) : [];
   };
+  // the alerts for the whole-run snow map: in effect now or starting before the run ends
+  const alertsInRun = () => {
+    const tEnd = INIT + hrs[hrs.length - 1] * 3600e3, now = Date.now();
+    return AL.ok ? AL.list.filter(a => { const on = Date.parse(a.onset || a.sent), end = Date.parse(a.ends || a.expires); return !(on > tEnd) && !(end <= now); }) : [];
+  };
   const alColor = a => (/^#[0-9a-f]{6}$/i.test(a.color || '') ? a.color : '#111111');
-  // under the map key: the alerts drawn on the map at this hour, and those that start later
+  // right under the map (13 Dec), above the place line, the map list, the time bar and the key: the alerts drawn on
+  // the map at this hour, and those that start later
   function renderAlertKey(st) {
     const el = $('alkey'), t = INIT + hrs[st.frame] * 3600e3, uniq = l => [...new Map(l.map(a => [a.event + a.color, a])).values()];
+    if (st.field === 'snowtot') {
+      const run = uniq(alertsInRun()), lean = a => (run.indexOf(a) % 2 ? '45deg' : '-45deg');
+      el.hidden = !run.length;
+      el.innerHTML = el.hidden ? '' : 'NWS alerts now or later in this run, outlined on the map: ' + run.map(a => `<span class="ak"><i class="ak-c" style="--c:${alColor(a)};--a:${lean(a)}"></i>${SF.esc(a.event)}</span>`).join(' ');
+      return;
+    }
     const all = alertsAtHour(hrs[st.frame]), lean = a => (all.indexOf(a) % 2 ? '45deg' : '-45deg'), on = uniq(all), later = uniq(AL.ok ? AL.list.filter(a => Date.parse(a.onset || a.sent) > t + 30 * 60e3) : []);
     el.hidden = !on.length && !later.length;
     el.innerHTML = el.hidden ? '' : (on.length ? 'NWS alerts at this hour, outlined on the map: ' + on.map(a => `<span class="ak"><i class="ak-c" style="--c:${alColor(a)};--a:${lean(a)}"></i>${SF.esc(a.event)}</span>`).join(' ') : 'NWS alerts: none at this hour.') +
@@ -633,7 +583,7 @@ boot().then(D => {
     return new Float32Array(out);
   };
   function drawAlertAreas(ctx, M) {
-    const on = alertsAtHour(hrs[M.frame]), k = on.map(a => a.id).join('|') + '#' + (ZONES ? ZONES.length : 0);
+    const on = M.field === 'snowtot' ? alertsInRun() : alertsAtHour(hrs[M.frame]), k = on.map(a => a.id).join('|') + '#' + (ZONES ? ZONES.length : 0);
     if (k !== AREAS.k) {
       AREAS.k = k;
       AREAS.list = on.slice().reverse().map(a => {
@@ -685,7 +635,8 @@ boot().then(D => {
     }).join('') + '</div>';
   }
   // an opened alert stays open while the card redraws (the hour changes, the map is tapped)
-  $('ro').addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('details[data-al]')) { if (d.open) AL.open.add(d.dataset.al); else AL.open.delete(d.dataset.al); } }, true);
+  const keepOpen = e => { const d = e.target; if (d.matches && d.matches('details[data-al]')) { if (d.open) AL.open.add(d.dataset.al); else AL.open.delete(d.dataset.al); } };
+  $('ro').addEventListener('toggle', keepOpen, true);
 
   // ---------------------------------------------------------------- report a problem: a form that the site's /api/report
   // files as an issue in a private repository (no address of the owner's anywhere). Its links show only when that is
@@ -774,12 +725,14 @@ boot().then(D => {
   let lastFitF = null;
   function render(st, ro, a) {
     const keyW = lastKeyF !== st.field ? ($('key').clientWidth || 360) : 360;
-    const hrsW = WIDE.matches ? 360 : (document.documentElement.clientWidth || 360);
     document.querySelectorAll('#fields button, #fields2 button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === st.field)));
     $('fsel').value = st.field;
     if (lastFitF !== st.field) { lastFitF = st.field; fitSel(); }
-    const h = hrs[st.frame];
-    $('now').textContent = SF.tShort(D, h);
+    const h = hrs[st.frame], tot = st.field === 'snowtot';
+    // total snow is one map for the whole run: its times instead of the time bar, and no playing
+    if (tot && SC.playing()) { SC.play(); $('play').textContent = '▶ play'; }
+    $('scrub').closest('.time').classList.toggle('tot', tot);
+    $('now').textContent = tot ? `${SF.tShort(D, hrs[0])} – ${SF.tShort(D, hrs[hrs.length - 1])}` : SF.tShort(D, h);
     SC.set(st.frame);
     renderKey(st.field, keyW);
     renderAlertKey(st);
@@ -787,7 +740,7 @@ boot().then(D => {
     renderSaved(st);
     const R = ro && ro.inside ? hourly(ro.sel) : null;
     renderReadout(st, ro, a, R);
-    renderHours(st, a, R, hrsW);
+    renderHours(st, a, R);
     renderPick(st, ro);
     if (belowMod) belowMod.renderBelow(st, ro);
   }
@@ -811,6 +764,7 @@ boot().then(D => {
   }
 
   A = SF.app(D, { mapEl: $('map'), mapStyle: style, render, defaultSlug: 'santa-fe-plaza', initialSel: initSel,
+    mapFrame: (f, fr) => (f === 'snowtot' ? hrs.length - 1 : fr),
     onSelect: sel => savedLocations.setLast({ ...sel, point: sel.point && !String(sel.point).startsWith('_') ? sel.point : null }) });
   if (initSel && D.initSpotP && D.initSpotFc === undefined) {
     D.initSpotP.then(fc => {
