@@ -73,11 +73,16 @@ function compassBearing(lat1, lon1, lat2, lon2) {
   return COMPASS_8[Math.floor((deg + 22.5) / 45) % 8];
 }
 
+const WC3_POW = 3 ** 0.16;
 function windChillF(tF, mph) {
   if (!Number.isFinite(tF) || !Number.isFinite(mph)) return tF ?? null;
-  if (tF > 50 || mph < 3) return tF;
-  const v16 = mph ** 0.16;
-  return 35.74 + 0.6215 * tF - 35.75 * v16 + 0.4275 * tF * v16;
+  if (tF > 50 || mph <= 0) return tF;
+  if (mph >= 3) {
+    const v16 = mph ** 0.16;
+    return Math.min(tF, 35.74 + 0.6215 * tF - 35.75 * v16 + 0.4275 * tF * v16);
+  }
+  const wc3 = Math.min(tF, 35.74 + 0.6215 * tF - 35.75 * WC3_POW + 0.4275 * tF * WC3_POW);
+  return tF + (mph / 3) * (wc3 - tF);
 }
 
 function lapseAdjustF(tF, modelGroundFt, realGroundFt, lapse = LAPSE_F_PER_1000FT) {

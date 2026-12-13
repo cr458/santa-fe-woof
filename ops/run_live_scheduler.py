@@ -281,6 +281,19 @@ def run_free_cpu_prep(
     if physics_choices:
         dcmd += ["--physics-choices", physics_choices]
     subprocess.run(dcmd, env=env, check=True)
+    toml_txt = toml.read_text()
+    if "[static.highres]" not in toml_txt:
+        toml.write_text(
+            toml_txt.rstrip()
+            + "\n\n[static.highres]\n"
+            + "enabled = true\n"
+            + 'cache_root = "${HOME}/.cache/woof/highres-cache"\n'
+            + 'terrain_source = "copernicus-dem-glo30"\n'
+            + 'fields = "all"\n'
+            + 'landcover_source = "auto"\n'
+            + 'soil_source = "soilgrids"\n'
+        )
+        log("Enabled [static.highres] fields='all' (CGLC-MODIS-LCZ + SoilGrids v2) for d01 + d02")
 
     # Stage 1: fetch actual .idx-subset HRRR files (~21 GiB for 48 h)
     log(f"Stage 1/3: woof fetch HRRR idx-subset cycle={cyc_clean} hours={hours} ncpu={ncpu}")
@@ -295,6 +308,10 @@ def run_free_cpu_prep(
     manifest_copy = work_dir / "hrrr-source-SHA256SUMS"
     shutil.copy2(manifest_src, manifest_copy)
     manifest_sha = hashlib.sha256(manifest_copy.read_bytes()).hexdigest()
+
+    snodas_patch = ROOT / "patches" / "patch_woof_d01_snodas.py"
+    if snodas_patch.exists():
+        subprocess.run([woof_py, str(snodas_patch), "apply"], env=env, check=True)
 
     # Stage 2: root d01 preparation (--skip-stock-wrf-export), then immediately free ~21 GiB downloads!
     log(f"Stage 2/3: tools.prepare_hrrr_wrf (root d01, {hours}h)")

@@ -108,7 +108,9 @@ jobs:
             ~/.woof
             ~/.local/share/woof
             ~/.cache/woof
-          key: sf-woof-static-v1.2.2-1
+          key: sf-woof-static-v1.2.2-2
+          restore-keys: |
+            sf-woof-static-v1.2.2-
 
       - name: Install uv, Colab CLI, CPU WOOF 1.2.2, and Icechunk/Zarr env
         if: ${{ steps.window_check.outputs.skip != 'true' }}

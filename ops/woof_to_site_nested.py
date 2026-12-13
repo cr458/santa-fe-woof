@@ -48,7 +48,7 @@ ENC = {
     "sky":    ("Cloud cover", "cloud cover", "fraction", 0.0, 0.005, "none", "linear",
                "WOOF CLDFRA total cloud cover (maximum-random overlap)"),
     "rh":     ("Relative humidity", "humidity", "%", 0.0, 0.5, "viridis", "linear", "from Q2, PSFC, T2"),
-    "wchill": ("Wind chill", "wind chill", "°F", -60.0, 0.5, "temp32", "linear", "NWS 2001 formula, 10 m wind"),
+    "wchill": ("Wind chill", "wind chill", "°F", -60.0, 0.5, "temp32", "linear", "NWS 2001 formula, 10 m wind (tapered 0–3 mph)"),
     "dt2":    ("Temperature, WOOF minus HRRR", "temperature vs HRRR", "°F", -15.0, 0.12, "div0", "linear",
                "HRRR shifted to WOOF ground at 6.5 K/km before differencing"),
     "dsnow":  ("New snow, WOOF minus HRRR", "snow vs HRRR", "in", -15.0, 0.12, "div0", "linear", "HRRR ASNOW"),
@@ -80,10 +80,19 @@ def es_pa(tk: np.ndarray) -> np.ndarray:
     return 611.2 * np.exp(17.67 * (tk - 273.15) / (tk - 29.65))
 
 
+_WC_V3_POW = float(3.0 ** 0.16)
+
+
 def wind_chill_f(tf: np.ndarray, mph: np.ndarray) -> np.ndarray:
-    vp = np.power(np.maximum(mph, 0.0), 0.16)
-    wc = 35.74 + 0.6215 * tf - 35.75 * vp + 0.4275 * tf * vp
-    return np.where((tf <= 50.0) & (mph >= 3.0), np.minimum(wc, tf), tf)
+    t_arr = np.asarray(tf)
+    t = t_arr.astype(np.float64, copy=False)
+    v = np.maximum(np.asarray(mph, dtype=np.float64), 0.0)
+    vp = np.power(np.maximum(v, 3.0), 0.16)
+    wc_hi = np.minimum(35.74 + 0.6215 * t - 35.75 * vp + 0.4275 * t * vp, t)
+    wc3 = np.minimum(35.74 + 0.6215 * t - 35.75 * _WC_V3_POW + 0.4275 * t * _WC_V3_POW, t)
+    wc_lo = t + (v / 3.0) * (wc3 - t)
+    out = np.where(t <= 50.0, np.where(v >= 3.0, wc_hi, wc_lo), t)
+    return out.astype(np.float32) if t_arr.dtype == np.float32 else out
 
 
 def tdew_f(e_pa: float) -> float:

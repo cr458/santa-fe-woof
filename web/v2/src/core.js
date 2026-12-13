@@ -42,10 +42,15 @@ const SF = (() => {
     return NaN;
   }
   const LAPSE = 3.566 / 1000; // °F per ft, 6.5 K/km, as WOOF's scoreboard
+  const WC3_POW = Math.pow(3, 0.16);
   function windChill(t, v) {
-    if (!(t <= 50 && v >= 3)) return t;
-    const p = Math.pow(v, 0.16);
-    return Math.min(t, 35.74 + 0.6215 * t - 35.75 * p + 0.4275 * t * p);
+    if (!(t <= 50) || !(v > 0)) return t;
+    if (v >= 3) {
+      const p = Math.pow(v, 0.16);
+      return Math.min(t, 35.74 + 0.6215 * t - 35.75 * p + 0.4275 * t * p);
+    }
+    const wc3 = Math.min(t, 35.74 + 0.6215 * t - 35.75 * WC3_POW + 0.4275 * t * WC3_POW);
+    return t + (v / 3) * (wc3 - t);
   }
 
   // ------------------------------------------------------------------ colour classes
