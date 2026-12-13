@@ -39,7 +39,8 @@ ENC = {
     "gust":   ("Max wind, past hour", "max wind", "mph", 0.0, 0.5, "viridis", "linear",
                "WOOF WSPD10MAX: strongest 10 m wind in past hour (not a gust); missing at hour 0"),
     "wdir":   ("Wind direction", "wind direction", "° from", 0.0, 2.0, "none", "nearest", None),
-    "snow":   ("New snow since run start", "new snow", "in", 0.0, 0.2, "blues", "linear", "WOOF SNOWFALLAC [mm -> in]"),
+    "snow":   ("New snow since run start", "new snow", "in", 0.0, 0.2, "blues", "linear",
+               "WOOF SNOWFALLAC, or SNOWNC via Noah-MP fresh-snow density [mm -> in]"),
     "precip": ("Water since run start", "water", "in", 0.0, 0.01, "blues", "linear", "WOOF RAINNC (+ RAINC)"),
     "snowd":  ("Snow on the ground", "snow depth", "in", 0.0, 0.5, "blues", "linear", "WOOF SNOWH [m -> in]"),
     "snowlvl": ("Snow level", "snow level", "ft", 3000.0, 50.0, "viridis", "linear",
@@ -95,6 +96,25 @@ def rh_from_f(tf: float, tdf: float) -> float:
     return float(100.0 * np.exp(17.67 * dc / (dc + 243.5) - 17.67 * tc / (tc + 243.5)))
 
 
+def _noahmp_slr(t_k: np.ndarray) -> np.ndarray:
+    """Hedstrom & Pomeroy (1998) fresh-snow density ratio used by Noah-MP."""
+    t_c = np.clip(np.nan_to_num(t_k - 273.15, nan=-5.0), -40.0, 2.5)
+    rho_new = 67.92 + 51.25 * np.exp(t_c / 2.59)
+    return (1000.0 / rho_new).astype(np.float32)
+
+
+def _snownc_to_snowfall_mm(snownc_mm: np.ndarray, t2_k: np.ndarray) -> np.ndarray:
+    """Convert cumulative snow water equivalent (`SNOWNC`, mm) into snowfall depth (mm)."""
+    swe = np.maximum(0.0, np.nan_to_num(np.asarray(snownc_mm, dtype=np.float32), nan=0.0))
+    out = np.zeros_like(swe, dtype=np.float32)
+    out[0] = swe[0] * _noahmp_slr(t2_k[0])
+    if swe.shape[0] > 1:
+        d_swe = np.maximum(0.0, np.diff(swe, axis=0))
+        t_mid = 0.5 * (t2_k[:-1] + t2_k[1:])
+        out[1:] = out[0:1] + np.cumsum(d_swe * _noahmp_slr(t_mid), axis=0, dtype=np.float32)
+    return out
+
+
 def load_domain(sfc_path: Path, static_path: Path | None = None, subsample: int = 1) -> dict:
     W = np.load(sfc_path, allow_pickle=False)
     S = np.load(static_path, allow_pickle=False) if static_path else W
@@ -114,10 +134,15 @@ def load_domain(sfc_path: Path, static_path: Path | None = None, subsample: int 
     rain = np.asarray(W["RAINNC"][::subsample], dtype=np.float32)
     if "RAINC" in W:
         rain = rain + np.asarray(W["RAINC"][::subsample], dtype=np.float32)
-    if "SNOWFALLAC" in W:
-        snow_mm = np.asarray(W["SNOWFALLAC"][::subsample], dtype=np.float32)
-    elif "SNOWNC" in W:
-        snow_mm = np.asarray(W["SNOWNC"][::subsample], dtype=np.float32)
+    snownc_mm = np.asarray(W["SNOWNC"][::subsample], dtype=np.float32) if "SNOWNC" in W else None
+    snownc_max = float(np.nanmax(snownc_mm)) if (snownc_mm is not None and np.isfinite(snownc_mm).any()) else 0.0
+    sfac = np.asarray(W["SNOWFALLAC"][::subsample], dtype=np.float32) if "SNOWFALLAC" in W else None
+    sfac_fin = bool(sfac is not None and np.isfinite(sfac).any())
+    sfac_max = float(np.nanmax(sfac)) if sfac_fin else 0.0
+    if sfac_fin and (sfac_max > 0.0 or snownc_max <= 0.0):
+        snow_mm = np.nan_to_num(sfac, nan=0.0)
+    elif snownc_mm is not None:
+        snow_mm = _snownc_to_snowfall_mm(snownc_mm, t2k)
     else:
         snow_mm = np.zeros_like(rain)
     if "SNOWH" in W:
@@ -625,7 +650,7 @@ def main() -> None:
                 S["snow_depth"].append(r1(apply_weights(wp, src_dom["snowh_in"][t])[i]))
                 S["precip_acc"].append(r2(pr))
                 S["wchill"].append(r1(float(wind_chill_f(np.array(tt), np.array(sp)))))
-                S["wx"].append("SN" if sh >= 0.05 else ("RA" if ph >= 0.01 else "--"))
+                S["wx"].append("SN" if (sh >= 0.05 or (ph >= 0.01 and (sh >= 0.02 or tt <= 32.0))) else ("RA" if ph >= 0.01 else "--"))
                 if hrrr is not None and t < hrrr["t2f"].shape[0] and np.isfinite(zh[i]):
                     S["hrrr_t"].append(r1(float(apply_weights(hp, hrrr["t2f"][t])[i]) - LAPSE_F_PER_M * (zt - zh[i])))
                     S["hrrr_gust"].append(r1(apply_weights(hp, hrrr["wmax"][t])[i]) if t else None)
