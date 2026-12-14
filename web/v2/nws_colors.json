@@ -946,6 +946,71 @@
     }
    ]
   },
+  "snowd": {
+   "kind": "steps",
+   "units": "in",
+   "source": "https://mapservices.weather.noaa.gov/raster/rest/services/snow/NOHRSC_Snow_Analysis/MapServer/legend?f=json",
+   "page": "https://www.nohrsc.noaa.gov/nsa/",
+   "method": "class swatches of the NOHRSC Snow Depth layer legend (NWS map service); the classes are metric (1, 5, 10, 25 cm ...) labelled in inches; the transparent 0-0.39 in class is left out",
+   "classes": [
+    {
+     "lo": 0.39,
+     "hi": 2.0,
+     "color": "#abc1bf"
+    },
+    {
+     "lo": 2.0,
+     "hi": 3.9,
+     "color": "#66c1c4"
+    },
+    {
+     "lo": 3.9,
+     "hi": 9.8,
+     "color": "#63a9cb"
+    },
+    {
+     "lo": 9.8,
+     "hi": 20.0,
+     "color": "#5079c8"
+    },
+    {
+     "lo": 20.0,
+     "hi": 39.0,
+     "color": "#3c3fc2"
+    },
+    {
+     "lo": 39.0,
+     "hi": 59.0,
+     "color": "#5720c3"
+    },
+    {
+     "lo": 59.0,
+     "hi": 98.0,
+     "color": "#7d01bb"
+    },
+    {
+     "lo": 98.0,
+     "hi": 197.0,
+     "color": "#b404b1"
+    },
+    {
+     "lo": 197.0,
+     "hi": 295.0,
+     "color": "#a91377"
+    },
+    {
+     "lo": 295.0,
+     "hi": 394.0,
+     "color": "#992b50"
+    },
+    {
+     "lo": 394.0,
+     "hi": 787.0,
+     "color": "#8b4545"
+    }
+   ],
+   "retrieved": "2026-12-14T00:26Z"
+  },
   "precip": {
    "kind": "steps",
    "units": "in",

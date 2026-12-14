@@ -185,6 +185,35 @@ var SF_PALETTE = {
   ],
   "source": "https://www.nohrsc.noaa.gov/snowfall/data/202612/sfav2_CONUS_6h_2026120518.png"
  },
+ "snowd": {
+  "bounds": [
+   0.4,
+   2,
+   4,
+   10,
+   20,
+   40,
+   60,
+   100,
+   200,
+   300,
+   400
+  ],
+  "colors": [
+   "#abc1bf",
+   "#66c1c4",
+   "#63a9cb",
+   "#5079c8",
+   "#3c3fc2",
+   "#5720c3",
+   "#7d01bb",
+   "#b404b1",
+   "#a91377",
+   "#992b50",
+   "#8b4545"
+  ],
+  "source": "https://mapservices.weather.noaa.gov/raster/rest/services/snow/NOHRSC_Snow_Analysis/MapServer/legend?f=json"
+ },
  "precip": {
   "bounds": [
    0.01,

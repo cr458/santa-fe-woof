@@ -149,10 +149,10 @@ const SF = (() => {
   const dir16 = d => Number.isFinite(d) ? DIR16[Math.round((((d % 360) + 360) % 360) / 22.5) % 16] : '–';
   const dir8w = d => Number.isFinite(d) ? DIR8W[Math.round((((d % 360) + 360) % 360) / 45) % 8] : '';
   const FIELD_NAMES = {
-    t2: 'temperature', snow: 'new snow', gust: 'gusts', wspd: 'wind', precip: 'water', wchill: 'wind chill',
+    t2: 'temperature', snow: 'new snow', snowd: 'snow depth', gust: 'gusts', wspd: 'wind', precip: 'water', wchill: 'wind chill',
     snowlvl: 'snow level', rh: 'humidity', dt2: 'temperature vs HRRR', dsnow: 'snow vs HRRR',
   };
-  const FIELD_ORDER = ['t2', 'snow', 'gust', 'wspd', 'precip', 'wchill', 'snowlvl', 'rh', 'dt2', 'dsnow'];
+  const FIELD_ORDER = ['t2', 'snow', 'snowd', 'gust', 'wspd', 'precip', 'wchill', 'snowlvl', 'rh', 'dt2', 'dsnow'];
   // a run's manifest may rename a field (e.g. gust carrying the hourly max wind); fall back to the defaults
   const fieldName = (D, k) => (D.m.fields[k] && D.m.fields[k].short) || FIELD_NAMES[k];
   const hasField = (D, k) => !!D.m.fields[k];

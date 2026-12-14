@@ -70,8 +70,26 @@ out["tables"]["snow"] = {
     "classes": classes,
 }
 
+# --- snow depth: NOHRSC National Snow Analysis, from the NWS map service legend (layer "Snow Depth" > "Image").
+# NOHRSC's classes are metric (1, 5, 10, 25, 50, 100, 150, 250, 500, 750, 1000, 2000 cm); the legend labels them in
+# inches (0.39, 2.0, 3.9, ...). Its 0-0.39 in class is transparent: no snow.
+U_D = "https://mapservices.weather.noaa.gov/raster/rest/services/snow/NOHRSC_Snow_Analysis/MapServer/legend?f=json"
+lay = [L for L in json.loads(get(U_D))["layers"] if L["layerId"] == 3][0]
+dep = []
+for it in lay["legend"]:
+    lo, hi = [float(x) for x in it["label"].replace("-", "|").split("|")]
+    px = swatch(it)
+    dep.append({"lo": lo, "hi": hi, "color": hexc(px), "alpha": px[3]})
+assert dep[0]["lo"] == 0 and dep[0]["alpha"] == 0 and all(c["alpha"] == 255 for c in dep[1:]), dep[:2]
+out["tables"]["snowd"] = {
+    "kind": "steps", "units": "in", "source": U_D, "page": "https://www.nohrsc.noaa.gov/nsa/",
+    "method": "class swatches of the NOHRSC Snow Depth layer legend (NWS map service); the classes are metric "
+              "(1, 5, 10, 25 cm ...) labelled in inches; the transparent 0-0.39 in class is left out",
+    "classes": [{"lo": c["lo"], "hi": c["hi"], "color": c["color"]} for c in dep[1:]],
+}
+
 # --- precipitation: WPC QPF classes
-U_P = "https://mapservices.weather.noaa.gov/vector/rest/services/precip/wpc_qpf/MapServer/legend?f=json"
+U_P ="https://mapservices.weather.noaa.gov/vector/rest/services/precip/wpc_qpf/MapServer/legend?f=json"
 lay = json.loads(get(U_P))["layers"][0]
 qpf = sorted(((float(it["label"].split()[0]), hexc(swatch(it))) for it in lay["legend"]), key=lambda t: t[0])
 qpf = [(v, c) for v, c in qpf if v > 0]

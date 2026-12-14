@@ -478,7 +478,9 @@ boot().then(D => {
     if (!ro) { el.innerHTML = ''; return; }
     // "Near Stewart Lake (3.4 mi N)" and "6.2 mi NE of Pecos" read as "Near Stewart Lake", "Near Pecos" here
     const s = ro.sel, nm = shortName(s.name || `${fmt.lat(s.lat)}, ${fmt.lon(s.lon)}`);
+    const sd = st.field === 'snowd' && ro.inside ? snowDepthAt(s, ro) : null;
     const val = !ro.inside ? 'outside our grid' : st.field === 'snowtot' ? `${fmt.inch(snowTotalAt(s))} new snow in the run`
+      : st.field === 'snowd' ? (sd == null || !Number.isFinite(sd) ? 'snow depth not available' : sd < 0.05 ? 'no snow on the ground' : `${fmt.inch(sd)} of snow on the ground`)
       : `${fmt.temp(ro.t2)} · ${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}`;
     el.innerHTML = `<span class="pk-n">${SF.esc(nm)}</span><span class="pk-v">${SF.esc(val)}</span>`;
   }
@@ -488,7 +490,7 @@ boot().then(D => {
     lastKeyF = f;
     const u = D.m.fields[f].units;
     const src = f === 'dt2' || f === 'dsnow' ? 'blue: lower than HRRR' : '';
-    const note = f === 'snow' || f === 'snowtot' ? 'Under 0.1 in: no fill.' : f === 'snowlvl' ? 'No fill: the snow level is at the ground, so anything falling there is snow.' : f === 'precip' ? 'Under 0.01 in: no fill.' : f === 'gust' && !D.m.sample ? 'The strongest 10 m wind in the past hour; none at the start of the run.' : f === 'dt2' && !D.m.sample ? 'HRRR moved to this model’s ground (3.6 °F per 1,000 ft) before subtracting.' : '';
+    const note = f === 'snow' || f === 'snowtot' ? 'Under 0.1 in: no fill.' : f === 'snowd' ? 'Under 0.4 in: no fill. Colours of the NOAA snow analysis (NOHRSC).' : f === 'snowlvl' ? 'No fill: the snow level is at the ground, so anything falling there is snow.' : f === 'precip' ? 'Under 0.01 in: no fill.' : f === 'gust' && !D.m.sample ? 'The strongest 10 m wind in the past hour; none at the start of the run.' : f === 'dt2' && !D.m.sample ? 'HRRR moved to this model’s ground (3.6 °F per 1,000 ft) before subtracting.' : '';
     const nm = (D.m.fields[f] && D.m.fields[f].label) || NAME(f);
     const name = { dt2: 'Temperature, this model minus HRRR', dsnow: 'New snow, this model minus HRRR' }[f] || nm;
     if (f === 'freeze') {

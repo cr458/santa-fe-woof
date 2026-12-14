@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Write web/v2/palette.js from the official NWS colour tables in web/v2/nws_colors.json (made by scripts/nws_colors.py).
+"""Write web/v2/src/palette.js from the official NWS colour tables in web/v2/nws_colors.json (made by scripts/nws_colors.py).
 
     python3 -I scripts/make_palette_nws.py
 
-NWS tables: temperature and wind chill (NDFD, 5 F bands), snowfall (NOHRSC), precipitation (WPC QPF), wind and gust
-(NDFD graphical). No NWS convention exists for snow level, humidity or WOOF-minus-HRRR differences, so those keep the
-house scales (viridis; diverging centred at 0).
+NWS tables: temperature and wind chill (NDFD, 5 F bands), snowfall and snow depth (NOHRSC), precipitation (WPC QPF),
+wind and gust (NDFD graphical). Snow depth keeps NOHRSC's colours; its metric class edges (1, 5, 10, 25, 50 cm ...,
+labelled 0.39, 2.0, 3.9, 9.8, 20 in) are rounded to 0.4, 2, 4, 10, 20, 40, 60, 100 ... in for the key.
+No NWS convention exists for snow level, humidity or WOOF-minus-HRRR differences, so those keep the house scales
+(viridis; diverging centred at 0).
 """
 import json, pathlib
 root = pathlib.Path(__file__).resolve().parents[1]
@@ -15,10 +17,14 @@ def steps(name, min_lo=None):
     return {"bounds": [c["lo"] for c in cl], "colors": [c["color"] for c in cl], "source": t[name]["source"]}
 t2 = steps("t2"); t2["under"] = t2["colors"][0]; t2["emphasis"] = {"value": 32, "label": "32 °F"}
 snow = steps("snow", min_lo=0.1)       # NOHRSC's 0-0.1 in trace class is left unfilled
+snowd = steps("snowd")                 # NOHRSC's 0-0.39 in class is transparent and not in the table
+ROUND_IN = {0.39: 0.4, 3.9: 4, 9.8: 10, 39: 40, 59: 60, 98: 100, 197: 200, 295: 300, 394: 400}
+snowd["bounds"] = [ROUND_IN.get(b, b) for b in snowd["bounds"]]
+snowd["bounds"] = [int(b) if b == int(b) else b for b in snowd["bounds"]]
 pal = {
     "id": "nws-v1", "name": "Classic NWS colour tables",
     "retrieved": json.load(open(root / "web/v2/nws_colors.json"))["retrieved"],
-    "t2": t2, "wchill": t2, "snow": snow, "precip": steps("precip"), "wspd": steps("wspd"), "gust": steps("gust"),
+    "t2": t2, "wchill": t2, "snow": snow, "snowd": snowd, "precip": steps("precip"), "wspd": steps("wspd"), "gust": steps("gust"),
 }
 house = {
   "snowlvl": {"bounds": [6000, 6500, 7000, 7500, 8000, 8500, 9000, 9500], "under": "#fde725",
@@ -46,5 +52,5 @@ head = """/* Santa Fe forecast: every data colour scale, in one file.
    sources in each field's `source`). Snow level, humidity and differences have no NWS convention and keep the house
    scales. */
 var SF_PALETTE = """
-(root / "web/v2/palette.js").write_text(head + json.dumps(pal, indent=1, ensure_ascii=False) + ";\n")
+(root / "web/v2/src/palette.js").write_text(head + json.dumps(pal, indent=1, ensure_ascii=False) + ";\n")
 print("wrote palette.js:", {k: len(v["colors"]) for k, v in pal.items() if isinstance(v, dict) and "colors" in v})
