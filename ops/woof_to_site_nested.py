@@ -543,8 +543,44 @@ def main() -> None:
     ap.add_argument("--live-boot-out", type=Path, help="Optional path to also write top-level live/boot.json")
     ap.add_argument("--base-url", default="https://data.source.coop/geovibes/aeromancy/forecasts/santa-fe-woof")
     ap.add_argument("--note", default="WOOF-ArWen research forecast, not an official NWS product")
+    ap.add_argument("--provenance", type=Path, help="Optional provenance.json path carrying snow_start receipts")
+    ap.add_argument("--snow-start", help="Optional JSON string or JSON file path with per-domain snow_analysis receipts")
     ap.add_argument("--fallback", action="store_true")
     args = ap.parse_args()
+
+    def _load_snow_start() -> dict:
+        if args.snow_start:
+            raw = args.snow_start.strip()
+            if raw.startswith("{"):
+                return json.loads(raw)
+            p = Path(raw)
+            if p.is_file():
+                return json.loads(p.read_text())
+        prov_path = args.provenance
+        if prov_path is None and args.d01_sfc is not None:
+            cand = args.d01_sfc.parent / "provenance.json"
+            if cand.is_file():
+                prov_path = cand
+        if prov_path is not None and prov_path.is_file():
+            try:
+                data = json.loads(prov_path.read_text())
+                if isinstance(data.get("snow_start"), dict):
+                    return data["snow_start"]
+            except Exception:
+                pass
+        return {}
+
+    def _public_snow_receipt(rec: dict | None) -> dict | None:
+        if not isinstance(rec, dict) or not rec:
+            return None
+        return {k: v for k, v in rec.items() if k != "file"}
+
+    snow_start_all = _load_snow_start() if args.d01_sfc is not None else {}
+    snow_d1 = _public_snow_receipt(
+        snow_start_all.get("d01") if isinstance(snow_start_all.get("d01"), dict)
+        else (snow_start_all if "analysis" in snow_start_all else None)
+    )
+    snow_d2 = _public_snow_receipt(snow_start_all.get("d02"))
 
     if args.augment_run is not None:
         augment_run_dir(
@@ -601,6 +637,7 @@ def main() -> None:
             "elev": {"file": "elev.png", "units": "ft", "offset": 4000.0, "scale": 40.0, "missing": 255},
             "fields": meta_f2,
             "point": point_meta2,
+            **({"snow_start": snow_d2} if snow_d2 is not None else {}),
         }
         (args.out / "nest" / "manifest.json").write_text(json.dumps(nest_manifest, indent=1, ensure_ascii=False))
         nest_block = {"manifest": "nest/manifest.json", "dx_km": 0.333, "bbox": [nlon0, nlat0, nlon1, nlat1], "nx": nx2, "ny": ny2}
@@ -841,6 +878,7 @@ def main() -> None:
         "source": {"d01_frames": [d1["files"][0], d1["files"][-1]], "hrrr": hmeta.get("source")},
         "points": "points.json", "places": "places.json", "dem": m0.get("dem"),
         "rivers": "rivers.json", "towns": "towns.json", "verify": "verify.json",
+        **({"snow_start": snow_d1} if snow_d1 is not None else {}),
         **({"trails": "trails.json", "trails_geojson": "trails.geojson"} if trails_out else {}),
     }
     (args.out / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False))

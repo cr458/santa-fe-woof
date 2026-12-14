@@ -797,6 +797,37 @@ def main() -> None:
         if jf.stat().st_size < 1_000_000 and jf.parent.name != "ready":
             shutil.copy2(jf, out_dir / jf.name)
 
+    def _collect_snow_start() -> dict | None:
+        snow: dict = {}
+        rr = out_dir / "run-receipt.json"
+        if rr.exists():
+            try:
+                by_dom = json.loads(rr.read_text()).get("snow_analysis_by_domain")
+                if isinstance(by_dom, dict) and by_dom:
+                    snow.update(by_dom)
+            except Exception:
+                pass
+        if not snow and prepared_root is not None:
+            for dom in ("d01", "d02"):
+                hp = prepared_root / "hierarchy-artifacts" / "domains" / dom / "prepared-cache" / "header.json"
+                if hp.is_file():
+                    try:
+                        sa = json.loads(hp.read_text()).get("metadata", {}).get("snow_analysis")
+                        if isinstance(sa, dict) and sa:
+                            snow[dom] = sa
+                    except Exception:
+                        pass
+            if not snow and (prepared_root / "receipt.json").is_file():
+                try:
+                    sa = json.loads((prepared_root / "receipt.json").read_text()).get("snow_analysis")
+                    if isinstance(sa, dict) and sa:
+                        snow.update(sa)
+                except Exception:
+                    pass
+        return snow or None
+
+    snow_start = _collect_snow_start()
+
     cyc_z = cyc_clean + "Z"
     if p.returncode != 0 or run_dir is None:
         if run_dir:
@@ -824,7 +855,7 @@ def main() -> None:
         sdir = out_dir / "site"
         shutil.rmtree(sdir, ignore_errors=True)
         d02_sub = max(1, 3600 // max(1, args.d02_history_s))
-        ps = subprocess.run([
+        site_cmd = [
             str(venv / "bin" / "python"), str(args.site_converter),
             "--d01-sfc", str(out_dir / "d01_sfc.npz"),
             "--d01-static", str(out_dir / "d01_static.npz"),
@@ -832,7 +863,10 @@ def main() -> None:
             "--d02-static", str(out_dir / "d02_static.npz"),
             "--d02-subsample", str(d02_sub),
             "--out", str(sdir),
-        ], env=env, capture_output=True, text=True)
+        ]
+        if snow_start:
+            site_cmd.extend(["--snow-start", json.dumps(snow_start)])
+        ps = subprocess.run(site_cmd, env=env, capture_output=True, text=True)
         site_ok = (ps.returncode == 0)
         log(f"Site bundle build: ok={site_ok} ({time.time()-t_site:.1f}s)")
         if not site_ok:
@@ -859,6 +893,7 @@ def main() -> None:
         "go_seconds": round(go_s, 1),
         "total_seconds": round(time.time() - t_start, 1),
         "qa": qa,
+        **({"snow_start": snow_start} if snow_start else {}),
         "site_bundle_ok": site_ok,
         "completed_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
     }
