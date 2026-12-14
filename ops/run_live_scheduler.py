@@ -312,6 +312,9 @@ def run_free_cpu_prep(
     snodas_patch = ROOT / "patches" / "patch_woof_d01_snodas.py"
     if snodas_patch.exists():
         subprocess.run([woof_py, str(snodas_patch), "apply"], env=env, check=True)
+    snow_gap_patch = ROOT / "patches" / "patch_woof_snow_gap.py"
+    if snow_gap_patch.exists():
+        subprocess.run([woof_py, str(snow_gap_patch), "apply"], env=env, check=True)
 
     # Stage 2: root d01 preparation (--skip-stock-wrf-export), then immediately free ~21 GiB downloads!
     log(f"Stage 2/3: tools.prepare_hrrr_wrf (root d01, {hours}h)")
@@ -656,6 +659,7 @@ def postprocess_site_and_icechunk(
             "--d02-subsample", "0",
             "--static-dir", str(ROOT / "web" / "v2" / "data"),
             "--base-url", PUBLIC_BASE,
+            "--provenance", str(tmp / "provenance.json"),
             "--out", str(site_dir),
         ]
         trails_geo = ROOT / "config" / "sf_trails.geojson"
