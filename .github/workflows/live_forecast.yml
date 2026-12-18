@@ -165,6 +165,6 @@ jobs:
             --speed-tier "${{ inputs.speed_tier || 'fast' }}" \
             --pbl "${{ inputs.pbl || 'ysu' }}" \
             --gpu "${{ inputs.gpu || 'L4' }}" --allow-fallback \
-            --min-cu-balance 20.0 \
+            --min-cu-balance 4.0 \
             --runpod-max-price 0.95 \
             $FLIP_FLAG $SKIP_LIVE_FLAG
