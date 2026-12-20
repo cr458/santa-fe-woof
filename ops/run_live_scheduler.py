@@ -531,6 +531,86 @@ def publish_from_colab_with_fresh_sts(
         raise RuntimeError(f"Post-sim publish failed: {r.stdout[-400:]} {r.stderr[-400:]}")
 
 
+def collect_colab_failure_diagnostics(
+    colab_bin: str,
+    cfg: str,
+    session: str,
+    *,
+    cycle: str,
+    hours: int,
+    log_file: str = "/content/live_job.log",
+    tail_lines: int = 80,
+) -> None:
+    """Dump failure log tails to stdout and best-effort upload crash bundle via fresh STS."""
+    dump_code = (
+        "import pathlib\n"
+        "out_dir = pathlib.Path('/content/sf_live/out')\n"
+        "if out_dir.is_dir():\n"
+        "    print('=== OUT DIR ===')\n"
+        "    for p in sorted(out_dir.rglob('*')):\n"
+        "        if p.is_file():\n"
+        "            print(f'  {p.relative_to(out_dir).as_posix()} ({p.stat().st_size} B)')\n"
+        "def show_tail(path, n):\n"
+        "    p = pathlib.Path(path)\n"
+        "    if not p.is_file(): return\n"
+        "    data = p.read_bytes()\n"
+        "    lines = data.decode('utf-8', errors='replace').splitlines()\n"
+        "    print(f'=== FAILURE TAIL: {path} (total {len(lines)} lines, {len(data)} bytes) ===')\n"
+        "    for ln in lines[-n:]:\n"
+        "        print(ln)\n"
+        "go_out = pathlib.Path('/content/sf_live/out/go.log')\n"
+        f"show_tail(str(go_out) if go_out.is_file() else '/content/sf_live/go.log', {tail_lines})\n"
+        f"show_tail('/content/sf_live/out/launch.log', {min(40, tail_lines)})\n"
+        "qa_p = pathlib.Path('/content/sf_live/out/qa.json')\n"
+        "if qa_p.is_file():\n"
+        "    txt = qa_p.read_text(errors='replace')\n"
+        "    print(f'=== FAILURE TAIL: {qa_p} ({len(txt)} chars) ===')\n"
+        "    print(txt[:4096])\n"
+        f"show_tail({log_file!r}, {min(60, tail_lines)})\n"
+    )
+    try:
+        dump_r = colab_exec(colab_bin, cfg, session, dump_code, timeout_s=45, retries=1)
+        if dump_r.returncode != 0:
+            log(f"WARNING: Colab session unreachable for failure log dump (rc={dump_r.returncode}): {dump_r.stderr.strip()[-200:]}")
+            return
+        log("Dumping Colab failure diagnostics:")
+        print(dump_r.stdout.rstrip(), flush=True)
+    except Exception as e:
+        log(f"WARNING: Colab failure log dump failed ({e})")
+        return
+
+    try:
+        sts_fail = mint_fresh_sts(session_name=f"sf-fail-{cycle.replace(':', '')}")
+        hc = os.environ.get("SF_WOOF_HEALTHCHECK_URL")
+        env_inject = dict(sts_fail)
+        if hc:
+            env_inject["SF_WOOF_HEALTHCHECK_URL"] = hc
+        upload_code = (
+            "import os, pathlib, subprocess, sys\n"
+            "py = '/content/woof-env/bin/python' if pathlib.Path('/content/woof-env/bin/python').exists() else sys.executable\n"
+            "cmd = [\n"
+            "    py, '/content/live_job.py',\n"
+            "    '--publish-failed-only', '--mode', 'live',\n"
+            f"    '--cycle', {cycle!r}, '--hours', {str(hours)!r}, '--job-log', {log_file!r},\n"
+            "]\n"
+            f"env = dict(os.environ, **{env_inject!r})\n"
+            "r = subprocess.run(cmd, env=env, capture_output=True, text=True)\n"
+            "print(r.stdout[-1200:])\n"
+            "if r.returncode != 0:\n"
+            "    print('ERR:', r.stderr[-600:])\n"
+            "    raise SystemExit(r.returncode)\n"
+        )
+        r = colab_exec(colab_bin, cfg, session, upload_code, timeout_s=180, retries=1)
+        if r.returncode == 0 and "PUBLISH_FAILED_ONLY COMPLETE" in r.stdout:
+            log(r.stdout.strip()[-400:])
+            cyc_z = cycle.rstrip("Z") + "Z"
+            log(f"Crash bundle log URL: {PUBLIC_BASE}/live/failed/{cyc_z}/go.log")
+        else:
+            log(f"WARNING: failed-run crash bundle upload did not complete (rc={r.returncode}): {r.stdout[-300:]} {r.stderr[-300:]}")
+    except Exception as e:
+        log(f"WARNING: failed-run crash bundle upload error ({e})")
+
+
 def _s3_call_with_retry(desc: str, fn, backoff_s: tuple[int, ...] = (5, 15, 30)):
     """Retry transient Source Coop S3 5xx / timeout errors."""
     for attempt in range(1 + len(backoff_s)):
@@ -897,6 +977,12 @@ def main() -> None:
                         cmd += ["--prepared-bundle-url", prep_bundle_url]
                     rc = run_detached_and_poll(colab_bin, cfg, sname, cmd, "/content/live_job.log")
                     if rc != 0:
+                        collect_colab_failure_diagnostics(
+                            colab_bin, cfg, sname,
+                            cycle=cycle, hours=args.hours,
+                            log_file="/content/live_job.log",
+                            tail_lines=80,
+                        )
                         raise RuntimeError(f"Colab live_job exited with rc={rc}")
 
                     # Fresh post-sim 1-h STS token #2 -> publish run (never expires!)

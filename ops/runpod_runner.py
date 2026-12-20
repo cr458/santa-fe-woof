@@ -227,6 +227,97 @@ def _scp_file(host: str, port: int, key_path: Path, local_path: Path, remote_pat
     )
 
 
+def _collect_runpod_failure_diagnostics(
+    host: str,
+    port: int,
+    key_path: Path,
+    *,
+    cycle: str,
+    hours: int,
+    mint_fresh_sts_fn: Callable[[str], dict[str, str]],
+    tail_lines: int = 80,
+) -> str:
+    """Dump RunPod failure log tails over SSH and best-effort upload crash bundle via fresh STS."""
+    dump_py = (
+        "import pathlib\n"
+        "out_dir = pathlib.Path('/workspace/sf_live/out')\n"
+        "if out_dir.is_dir():\n"
+        "    print('=== OUT DIR ===')\n"
+        "    for p in sorted(out_dir.rglob('*')):\n"
+        "        if p.is_file():\n"
+        "            print(f'  {p.relative_to(out_dir).as_posix()} ({p.stat().st_size} B)')\n"
+        "def show_tail(path, n):\n"
+        "    p = pathlib.Path(path)\n"
+        "    if not p.is_file(): return\n"
+        "    data = p.read_bytes()\n"
+        "    lines = data.decode('utf-8', errors='replace').splitlines()\n"
+        "    print(f'=== FAILURE TAIL: {path} (total {len(lines)} lines, {len(data)} bytes) ===')\n"
+        "    for ln in lines[-n:]:\n"
+        "        print(ln)\n"
+        "go_out = pathlib.Path('/workspace/sf_live/out/go.log')\n"
+        f"show_tail(str(go_out) if go_out.is_file() else '/workspace/sf_live/go.log', {tail_lines})\n"
+        f"show_tail('/workspace/sf_live/out/launch.log', {min(40, tail_lines)})\n"
+        "qa_p = pathlib.Path('/workspace/sf_live/out/qa.json')\n"
+        "if qa_p.is_file():\n"
+        "    txt = qa_p.read_text(errors='replace')\n"
+        "    print(f'=== FAILURE TAIL: {qa_p} ({len(txt)} chars) ===')\n"
+        "    print(txt[:4096])\n"
+        f"show_tail('/workspace/live_job.log', {min(60, tail_lines)})\n"
+    )
+    tail_text = ""
+    try:
+        dump_r = _ssh_run(host, port, key_path, "python3 -", stdin_text=dump_py, timeout_s=45)
+        if dump_r.returncode != 0:
+            _log(f"WARNING: RunPod unreachable for failure log dump (rc={dump_r.returncode}): {dump_r.stderr.strip()[-200:]}")
+            return ""
+        tail_text = dump_r.stdout.rstrip()
+        if tail_text:
+            _log("Dumping RunPod failure diagnostics:")
+            print(tail_text, flush=True)
+    except Exception as e:
+        _log(f"WARNING: RunPod failure log dump failed ({e})")
+        return ""
+
+    try:
+        sts_fail = mint_fresh_sts_fn(f"sf-rp-fail-{cycle.replace(':', '')}")
+        hc = os.environ.get("SF_WOOF_HEALTHCHECK_URL")
+        env_inject = dict(sts_fail)
+        if hc:
+            env_inject["SF_WOOF_HEALTHCHECK_URL"] = hc
+        fail_cmd_args = [
+            "/workspace/live_job.py",
+            "--publish-failed-only", "--mode", "live",
+            "--cycle", cycle, "--hours", str(hours),
+            "--work-dir", "/workspace/sf_live",
+            "--venv-dir", "/workspace/woof-env",
+            "--job-log", "/workspace/live_job.log",
+        ]
+        upload_py = (
+            "import json, os, pathlib, subprocess, sys\n"
+            "py = '/workspace/woof-env/bin/python' if pathlib.Path('/workspace/woof-env/bin/python').exists() else sys.executable\n"
+            "env = dict(os.environ, **json.loads(sys.stdin.readline()))\n"
+            f"r = subprocess.run([py] + {fail_cmd_args!r}, env=env, capture_output=True, text=True)\n"
+            "print(r.stdout[-1200:])\n"
+            "if r.returncode != 0:\n"
+            "    print('ERR:', r.stderr[-600:])\n"
+            "    raise SystemExit(r.returncode)\n"
+        )
+        rp = _ssh_run(
+            host, port, key_path,
+            f"python3 -c {shlex.quote(upload_py)}",
+            stdin_text=json.dumps(env_inject) + "\n",
+            timeout_s=180,
+        )
+        if rp.returncode == 0 and "PUBLISH_FAILED_ONLY COMPLETE" in rp.stdout:
+            _log(rp.stdout.strip()[-400:])
+        else:
+            _log(f"WARNING: RunPod failed-run crash bundle upload did not complete (rc={rp.returncode}): {rp.stdout[-300:]} {rp.stderr[-300:]}")
+    except Exception as e:
+        _log(f"WARNING: RunPod failed-run crash bundle upload error ({e})")
+
+    return tail_text[-3000:]
+
+
 def run_forecast_on_runpod(
     *,
     root_dir: Path,
@@ -336,8 +427,14 @@ def run_forecast_on_runpod(
                 sim_ok = "COMPLETE total=" in pr.stdout
                 break
         if not sim_ok:
-            tail = _ssh_run(host, port, key_path, "tail -n 40 /workspace/live_job.log", timeout_s=30)
-            raise RuntimeError(f"RunPod live_job failed:\n{tail.stdout[-1500:]}")
+            tail = _collect_runpod_failure_diagnostics(
+                host, port, key_path,
+                cycle=cycle,
+                hours=hours,
+                mint_fresh_sts_fn=mint_fresh_sts_fn,
+                tail_lines=80,
+            )
+            raise RuntimeError(f"RunPod live_job failed:\n{tail}")
 
         # Fresh post-sim 1-h STS token #2 passed ONLY via SSH stdin (never in argv or disk!)
         sts_pub = mint_fresh_sts_fn(f"sf-rp-pub-{cycle.replace(':', '')}")

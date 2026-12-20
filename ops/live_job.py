@@ -473,9 +473,9 @@ def s3_upload_dir(local_dir: Path, s3_prefix: str, cache_control: str = "public,
         region_name=os.environ.get("AWS_REGION", "us-west-2"),
     )
     n = 0
-    for p in sorted(local_dir.rglob("*")):
-        if not p.is_file():
-            continue
+    files = [p for p in local_dir.rglob("*") if p.is_file()]
+    files.sort(key=lambda p: (p.stat().st_size, p.relative_to(local_dir).as_posix()))
+    for p in files:
         rel = p.relative_to(local_dir).as_posix()
         key = f"{s3_prefix.rstrip('/')}/{rel}"
         extra = {"CacheControl": cache_control}
@@ -594,6 +594,10 @@ def main() -> None:
     ap.add_argument("--upload", action="store_true", help="Upload immutable run to Source Coop using STS env")
     ap.add_argument("--publish-only", action="store_true",
                     help="Skip compute; upload already-computed work-dir/out using fresh post-sim STS env")
+    ap.add_argument("--publish-failed-only", action="store_true",
+                    help="Skip compute; upload crash logs/artifacts in work-dir/out to failed/<cycle> using fresh STS env")
+    ap.add_argument("--job-log", type=Path, default=None,
+                    help="Optional scheduler job log path to include in --publish-failed-only upload")
     ap.add_argument("--extract-only", action="store_true",
                     help="Internal: run qa_and_extract inside the WOOF venv python (has netCDF4)")
     ap.add_argument("--extract-run-dir", type=Path, default=None,
@@ -630,6 +634,29 @@ def main() -> None:
         )
         ping_healthcheck(hc, fail=False)
         log("PUBLISH_ONLY COMPLETE")
+        return
+
+    if args.publish_failed_only:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        src_go = args.work_dir / "go.log"
+        dst_go = out_dir / "go.log"
+        if src_go.is_file() and not dst_go.exists():
+            shutil.copy2(src_go, dst_go)
+        if args.job_log is not None and args.job_log.is_file():
+            dst_job = out_dir / args.job_log.name
+            if args.job_log.resolve() != dst_job.resolve():
+                shutil.copy2(args.job_log, dst_job)
+        cyc_z = cyc_clean + "Z"
+        failed_prefix = f"{S3_PREFIX}/{args.mode}/failed/{cyc_z}"
+        present = [p for p in out_dir.rglob("*") if p.is_file()]
+        if not present:
+            log(f"No crash artifacts found under {out_dir} for {cyc_z}")
+            ping_healthcheck(hc, fail=True)
+            log(f"PUBLISH_FAILED_ONLY COMPLETE uploaded=0 prefix={failed_prefix}")
+            return
+        n_up = s3_upload_dir(out_dir, failed_prefix, cache_control="no-cache")
+        ping_healthcheck(hc, fail=True)
+        log(f"PUBLISH_FAILED_ONLY COMPLETE uploaded={n_up} prefix={failed_prefix}")
         return
 
     t_start = time.time()
@@ -834,6 +861,15 @@ def main() -> None:
             cks = sorted(run_dir.rglob("gpuwmrst_*"))
             if cks:
                 shutil.copy2(cks[-1], out_dir / cks[-1].name)
+        for name, n_lines in (("go.log", 40), ("launch.log", 20)):
+            lp = out_dir / name
+            if lp.is_file():
+                lines = lp.read_text(errors="replace").splitlines()
+                if lines:
+                    log(f"--- tail {name} ({len(lines)} lines) ---")
+                    for ln in lines[-n_lines:]:
+                        log(ln)
+        log(f"FAILED woof_rc={p.returncode} run_dir={run_dir}")
         if args.upload and os.environ.get("AWS_ACCESS_KEY_ID"):
             s3_upload_dir(out_dir, f"{S3_PREFIX}/{args.mode}/failed/{cyc_z}", cache_control="no-cache")
         ping_healthcheck(hc, fail=True)
