@@ -240,9 +240,12 @@ def _scp_file(host: str, port: int, key_path: Path, local_path: Path, remote_pat
 def _build_fs_preflight_py() -> str:
     """Test woof.output_identity.PublicationFile.published() rename invariant on REMOTE_ROOT."""
     return (
-        "import os, pathlib, subprocess\n"
+        "import os, pathlib, shutil, subprocess\n"
         f"root = pathlib.Path({REMOTE_ROOT!r})\n"
         "root.mkdir(parents=True, exist_ok=True)\n"
+        "free_gb = shutil.disk_usage(root).free / (1024 ** 3)\n"
+        "if free_gb < 20.0:\n"
+        "    raise SystemExit(f'FS_PREFLIGHT_FAIL: insufficient free disk {free_gb:.1f} GB < 20.0 GB on {root}')\n"
         "src = root / '.woof_fs_preflight_src'\n"
         "dst = root / '.woof_fs_preflight_dst'\n"
         "try:\n"
@@ -266,7 +269,7 @@ def _build_fs_preflight_py() -> str:
         "            fstype = df_out[1].split()[1]\n"
         "    except Exception:\n"
         "        pass\n"
-        "    print(f'FS_PREFLIGHT_OK fstype={fstype} root={root}')\n"
+        "    print(f'FS_PREFLIGHT_OK fstype={fstype} free_gb={free_gb:.1f} root={root}')\n"
         "finally:\n"
         "    for p in (src, dst):\n"
         "        try: p.unlink(missing_ok=True)\n"
@@ -464,6 +467,12 @@ def run_forecast_on_runpod(
                 f"txt=pathlib.Path('{REMOTE_ROOT}/live_job.log').read_text(errors='replace').splitlines()\n"
                 "print('STATE:' + ('ALIVE' if alive else 'DONE'))\n"
                 "for l in txt[-4:]: print('LOG:', l[:180])\n"
+                f"go=pathlib.Path('{REMOTE_ROOT}/sf_live/go.log')\n"
+                "if alive and go.is_file():\n"
+                "  with go.open('rb') as gf:\n"
+                "    gf.seek(0, 2); sz=gf.tell(); gf.seek(max(0, sz-4096))\n"
+                "    glines=[x.strip() for x in gf.read().decode('utf-8', errors='replace').splitlines() if x.strip()]\n"
+                "    if glines: print('GO:', glines[-1][:180])\n"
             )
             pr = _ssh_run(host, port, key_path, "python3 -", stdin_text=poll_py, timeout_s=45)
             if pr.returncode != 0:
@@ -474,7 +483,7 @@ def run_forecast_on_runpod(
                 continue
             consec_fail = 0
             for ln in pr.stdout.splitlines():
-                if ln.startswith("LOG:"):
+                if ln.startswith(("LOG:", "GO:")):
                     _log(ln)
             if "STATE:DONE" in pr.stdout:
                 sim_ok = "COMPLETE total=" in pr.stdout

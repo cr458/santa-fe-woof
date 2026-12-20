@@ -186,6 +186,13 @@ def cpu_quota() -> int:
             return max(1, (int(q) + int(per) - 1) // int(per))
     except Exception:
         pass
+    try:
+        q = int(Path("/sys/fs/cgroup/cpu/cpu.cfs_quota_us").read_text().strip())
+        per = int(Path("/sys/fs/cgroup/cpu/cpu.cfs_period_us").read_text().strip())
+        if q > 0 and per > 0:
+            return max(1, (q + per - 1) // per)
+    except Exception:
+        pass
     return os.cpu_count() or 4
 
 
