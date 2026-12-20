@@ -7,7 +7,7 @@ Security & reliability guarantees:
     1-hour STS credentials over SSH stdin ONLY for the ~5 s `--publish-only` upload.
   - Enforces a hard hourly price cap (`max_price_usd`, default $0.95/hr) and checks
     account balance before deploying.
-  - Always calls `podTerminate` in `finally:` so pods are never leaked.
+  - Always calls `DELETE /v2/pods/{id}` (RunPod REST API v2) in `finally:` so pods are never leaked.
 """
 from __future__ import annotations
 
@@ -19,11 +19,12 @@ import shutil
 import subprocess
 import tempfile
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Callable
 
-RUNPOD_GQL = "https://api.runpod.io/graphql"
+RUNPOD_REST = "https://api.runpod.io/v2"
 DEFAULT_IMAGE = "runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04"
 DEFAULT_KEY_FILE = Path.home() / ".config" / "runpod" / "api_key"
 
@@ -32,7 +33,9 @@ DEFAULT_GPU_LADDER: list[tuple[str, str]] = [
     ("NVIDIA RTX A5000", "SECURE"),
     ("NVIDIA RTX 4000 Ada Generation", "SECURE"),
     ("NVIDIA RTX A5000", "COMMUNITY"),
+    ("NVIDIA RTX 4000 Ada Generation", "COMMUNITY"),
     ("NVIDIA GeForce RTX 4090", "COMMUNITY"),
+    ("NVIDIA L4", "SECURE"),
     ("NVIDIA GeForce RTX 4090", "SECURE"),
 ]
 
@@ -52,53 +55,70 @@ def get_api_key() -> str | None:
     return None
 
 
-def gql(api_key: str, query: str, variables: dict | None = None, timeout: int = 30) -> dict:
-    payload: dict = {"query": query}
-    if variables:
-        payload["variables"] = variables
-    req = urllib.request.Request(
-        RUNPOD_GQL,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {api_key}",
-            "User-Agent": "sf-woof-runpod/1.0",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        data = json.loads(r.read())
-    if data.get("errors"):
-        raise RuntimeError(f"RunPod GraphQL error: {data['errors']}")
-    return data.get("data") or {}
+class _RunPodHTTPError(RuntimeError):
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+def rest_request(
+    api_key: str,
+    method: str,
+    path: str,
+    body: dict | None = None,
+    *,
+    timeout: int = 30,
+) -> dict | None:
+    url = f"{RUNPOD_REST}/{path.lstrip('/')}"
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Accept": "application/json",
+        "User-Agent": "sf-woof-runpod/2.0",
+    }
+    data = None
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+        data = json.dumps(body).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read()
+            if r.status == 204 or not raw:
+                return None
+            return json.loads(raw)
+    except urllib.error.HTTPError as e:
+        err_body = e.read().decode("utf-8", errors="replace")[:400]
+        raise _RunPodHTTPError(e.code, f"RunPod REST {method} {path} HTTP {e.code}: {err_body}") from e
 
 
 def get_account_balance(api_key: str) -> float:
-    d = gql(api_key, "{ myself { clientBalance } }")
-    return float((d.get("myself") or {}).get("clientBalance") or 0.0)
+    d = rest_request(api_key, "GET", "/billing/balance")
+    return float((d or {}).get("balanceAmount") or 0.0)
 
 
 def get_gpu_prices(api_key: str) -> dict[str, dict[str, float]]:
-    d = gql(api_key, "{ gpuTypes { id communityPrice securePrice } }")
+    d = rest_request(api_key, "GET", "/catalog/gpus?count=1&include=AVAILABILITY&product=POD")
     out: dict[str, dict[str, float]] = {}
-    for g in d.get("gpuTypes") or []:
+    for g in (d or {}).get("gpus") or []:
+        pr = g.get("price") or {}
         out[g["id"]] = {
-            "COMMUNITY": float(g.get("communityPrice") or 999.0),
-            "SECURE": float(g.get("securePrice") or 999.0),
+            "COMMUNITY": float(pr["community"]) if g.get("community") and pr.get("community") is not None else 999.0,
+            "SECURE": float(pr["secure"]) if g.get("secure") and pr.get("secure") is not None else 999.0,
         }
     return out
 
 
 def terminate_pod(api_key: str, pod_id: str) -> None:
     try:
-        gql(
-            api_key,
-            "mutation ($id: String!) { podTerminate(input: { podId: $id }) }",
-            {"id": pod_id},
-            timeout=30,
-        )
+        rest_request(api_key, "DELETE", f"/pods/{pod_id}", timeout=30)
         _log(f"Terminated pod {pod_id}")
+    except _RunPodHTTPError as e:
+        if e.status == 404:
+            _log(f"Pod {pod_id} already terminated (404)")
+        else:
+            _log(f"WARNING: terminate pod {pod_id} error: {e}")
     except Exception as e:
-        _log(f"WARNING: podTerminate({pod_id}) error: {e}")
+        _log(f"WARNING: terminate pod {pod_id} error: {e}")
 
 
 def deploy_pod(
@@ -113,68 +133,62 @@ def deploy_pod(
     """Try each (gpu_id, cloud_type) within `max_price_usd`; return (pod_id, gpu_id, cloud_type, price)."""
     prices = get_gpu_prices(api_key)
     ladder = gpu_ladder or DEFAULT_GPU_LADDER
-    mutation = """
-    mutation ($input: PodFindAndDeployOnDemandInput) {
-      podFindAndDeployOnDemand(input: $input) {
-        id
-        desiredStatus
-        costPerHr
-      }
-    }
-    """
     for gpu_id, cloud in ladder:
         price = prices.get(gpu_id, {}).get(cloud, 999.0)
         if price > max_price_usd:
             _log(f"Skipping {gpu_id} ({cloud}) at ${price:.2f}/hr > max ${max_price_usd:.2f}/hr")
             continue
-        inp = {
-            "cloudType": cloud,
-            "gpuCount": 1,
-            "gpuTypeId": gpu_id,
-            "containerDiskInGb": 25,
-            "volumeInGb": 40,
-            "volumeMountPath": "/workspace",
-            "ports": "22/tcp",
-            "supportPublicIp": True,
-            "imageName": image,
+        payload = {
             "name": name,
-            "env": [{"key": "PUBLIC_KEY", "value": pub_key}],
+            "image": image,
+            "cloud": cloud,
+            "gpu": {
+                "id": gpu_id,
+                "count": 1,
+                "minCudaVersion": "12.4",
+            },
+            "disk": 25,
+            "mounts": {
+                "persistent": {
+                    "size": 40,
+                    "path": "/workspace",
+                }
+            },
+            "ports": ["22/tcp"],
+            "env": {"PUBLIC_KEY": pub_key},
+            "startSsh": True,
+            "startJupyter": False,
         }
         try:
-            d = gql(api_key, mutation, {"input": inp}, timeout=45)
-            pod = d.get("podFindAndDeployOnDemand")
+            pod = rest_request(api_key, "POST", "/pods", payload, timeout=45)
             if pod and pod.get("id"):
-                real_price = float(pod.get("costPerHr") or price)
-                _log(f"Deployed pod {pod['id']} ({gpu_id}, {cloud}, ${real_price:.2f}/hr)")
-                return pod["id"], gpu_id, cloud, real_price
+                pod_id = str(pod["id"])
+                real_price = float(pod["cost"]) if pod.get("cost") is not None else price
+                _log(f"Deployed pod {pod_id} ({gpu_id}, {cloud}, ${real_price:.2f}/hr, dc={pod.get('dataCenterId')})")
+                return pod_id, gpu_id, cloud, real_price
         except Exception as e:
-            _log(f"Deploy {gpu_id} ({cloud}) unavailable: {str(e)[:180]}")
+            _log(f"Deploy {gpu_id} ({cloud}) unavailable: {str(e)[:220]}")
     raise RuntimeError("All RunPod GPU ladder tiers unavailable or above max_price_usd.")
 
 
 def wait_for_ssh(api_key: str, pod_id: str, key_path: Path, timeout_s: int = 240) -> tuple[str, int]:
     """Wait until RunPod exposes public SSH port 22 and accepts a real SSH handshake."""
-    q = """
-    query ($id: String!) {
-      pod(input: { podId: $id }) {
-        id
-        desiredStatus
-        runtime {
-          uptimeInSeconds
-          ports { ip isIpPublic privatePort publicPort type }
-        }
-      }
-    }
-    """
     t0 = time.time()
-    host, port = None, None
     while time.time() - t0 < timeout_s:
-        d = gql(api_key, q, {"id": pod_id}, timeout=20)
-        rt = (d.get("pod") or {}).get("runtime") or {}
-        for p in rt.get("ports") or []:
-            if p.get("privatePort") == 22 and p.get("isIpPublic") and p.get("ip") and p.get("publicPort"):
-                host, port = str(p["ip"]), int(p["publicPort"])
-                break
+        pod = rest_request(api_key, "GET", f"/pods/{pod_id}", timeout=20) or {}
+        status = str(pod.get("status") or "").upper()
+        if status in ("ERROR", "TERMINATED", "EXITED"):
+            raise RuntimeError(f"RunPod pod {pod_id} entered status={status} before SSH became ready")
+        host, port = None, None
+        if status == "RUNNING":
+            direct = (pod.get("ssh") or {}).get("direct") or {}
+            if direct.get("host") and direct.get("port"):
+                host, port = str(direct["host"]), int(direct["port"])
+            else:
+                for p in (pod.get("runtime") or {}).get("ports") or []:
+                    if p.get("private") == 22 and p.get("ip") and p.get("public"):
+                        host, port = str(p["ip"]), int(p["public"])
+                        break
         if host and port:
             r = _ssh_run(host, port, key_path, "echo SSH_READY", timeout_s=20)
             if r.returncode == 0 and "SSH_READY" in r.stdout:
