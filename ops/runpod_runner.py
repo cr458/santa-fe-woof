@@ -27,6 +27,8 @@ from typing import Callable
 RUNPOD_REST = "https://api.runpod.io/v2"
 DEFAULT_IMAGE = "runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04"
 DEFAULT_KEY_FILE = Path.home() / ".config" / "runpod" / "api_key"
+# Use local container disk instead of RunPod's /workspace network volume (whose rename metadata trips woof's OutputChangedError).
+REMOTE_ROOT = "/tmp/sf_runpod"
 
 # Cost-first RunPod GPU ladder: Secure datacenter A5000 ($0.27/hr) first -> fast/cheap fallbacks
 DEFAULT_GPU_LADDER: list[tuple[str, str]] = [
@@ -147,13 +149,7 @@ def deploy_pod(
                 "count": 1,
                 "minCudaVersion": "12.4",
             },
-            "disk": 25,
-            "mounts": {
-                "persistent": {
-                    "size": 40,
-                    "path": "/workspace",
-                }
-            },
+            "disk": 50,
             "ports": ["22/tcp"],
             "env": {"PUBLIC_KEY": pub_key},
             "startSsh": True,
@@ -241,6 +237,43 @@ def _scp_file(host: str, port: int, key_path: Path, local_path: Path, remote_pat
     )
 
 
+def _build_fs_preflight_py() -> str:
+    """Test woof.output_identity.PublicationFile.published() rename invariant on REMOTE_ROOT."""
+    return (
+        "import os, pathlib, subprocess\n"
+        f"root = pathlib.Path({REMOTE_ROOT!r})\n"
+        "root.mkdir(parents=True, exist_ok=True)\n"
+        "src = root / '.woof_fs_preflight_src'\n"
+        "dst = root / '.woof_fs_preflight_dst'\n"
+        "try:\n"
+        "    src.write_bytes(b'woof-fs-check')\n"
+        "    with src.open('rb') as h1:\n"
+        "        w = os.fstat(h1.fileno())\n"
+        "        os.replace(src, dst)\n"
+        "        c = os.fstat(h1.fileno())\n"
+        "        if (w.st_size, w.st_mtime_ns) != (c.st_size, c.st_mtime_ns):\n"
+        "            raise SystemExit(f'FS_PREFLIGHT_FAIL: rename changed size/mtime {(w.st_size, w.st_mtime_ns)} != {(c.st_size, c.st_mtime_ns)}')\n"
+        "        rev_h1 = (c.st_dev, c.st_ino, c.st_size, c.st_mtime_ns, c.st_ctime_ns)\n"
+        "        with dst.open('rb') as h2:\n"
+        "            d = os.fstat(h2.fileno())\n"
+        "            rev_h2 = (d.st_dev, d.st_ino, d.st_size, d.st_mtime_ns, d.st_ctime_ns)\n"
+        "        if rev_h1 != rev_h2:\n"
+        "            raise SystemExit(f'FS_PREFLIGHT_FAIL: handle vs renamed path mismatch {rev_h1} != {rev_h2}')\n"
+        "    fstype = 'unknown'\n"
+        "    try:\n"
+        "        df_out = subprocess.check_output(['df', '-T', str(root)], text=True).splitlines()\n"
+        "        if len(df_out) >= 2:\n"
+        "            fstype = df_out[1].split()[1]\n"
+        "    except Exception:\n"
+        "        pass\n"
+        "    print(f'FS_PREFLIGHT_OK fstype={fstype} root={root}')\n"
+        "finally:\n"
+        "    for p in (src, dst):\n"
+        "        try: p.unlink(missing_ok=True)\n"
+        "        except Exception: pass\n"
+    )
+
+
 def _collect_runpod_failure_diagnostics(
     host: str,
     port: int,
@@ -254,7 +287,7 @@ def _collect_runpod_failure_diagnostics(
     """Dump RunPod failure log tails over SSH and best-effort upload crash bundle via fresh STS."""
     dump_py = (
         "import pathlib\n"
-        "out_dir = pathlib.Path('/workspace/sf_live/out')\n"
+        f"out_dir = pathlib.Path('{REMOTE_ROOT}/sf_live/out')\n"
         "if out_dir.is_dir():\n"
         "    print('=== OUT DIR ===')\n"
         "    for p in sorted(out_dir.rglob('*')):\n"
@@ -268,15 +301,15 @@ def _collect_runpod_failure_diagnostics(
         "    print(f'=== FAILURE TAIL: {path} (total {len(lines)} lines, {len(data)} bytes) ===')\n"
         "    for ln in lines[-n:]:\n"
         "        print(ln)\n"
-        "go_out = pathlib.Path('/workspace/sf_live/out/go.log')\n"
-        f"show_tail(str(go_out) if go_out.is_file() else '/workspace/sf_live/go.log', {tail_lines})\n"
-        f"show_tail('/workspace/sf_live/out/launch.log', {min(40, tail_lines)})\n"
-        "qa_p = pathlib.Path('/workspace/sf_live/out/qa.json')\n"
+        f"go_out = pathlib.Path('{REMOTE_ROOT}/sf_live/out/go.log')\n"
+        f"show_tail(str(go_out) if go_out.is_file() else '{REMOTE_ROOT}/sf_live/go.log', {tail_lines})\n"
+        f"show_tail('{REMOTE_ROOT}/sf_live/out/launch.log', {min(40, tail_lines)})\n"
+        f"qa_p = pathlib.Path('{REMOTE_ROOT}/sf_live/out/qa.json')\n"
         "if qa_p.is_file():\n"
         "    txt = qa_p.read_text(errors='replace')\n"
         "    print(f'=== FAILURE TAIL: {qa_p} ({len(txt)} chars) ===')\n"
         "    print(txt[:4096])\n"
-        f"show_tail('/workspace/live_job.log', {min(60, tail_lines)})\n"
+        f"show_tail('{REMOTE_ROOT}/live_job.log', {min(60, tail_lines)})\n"
     )
     tail_text = ""
     try:
@@ -299,16 +332,16 @@ def _collect_runpod_failure_diagnostics(
         if hc:
             env_inject["SF_WOOF_HEALTHCHECK_URL"] = hc
         fail_cmd_args = [
-            "/workspace/live_job.py",
+            f"{REMOTE_ROOT}/live_job.py",
             "--publish-failed-only", "--mode", "live",
             "--cycle", cycle, "--hours", str(hours),
-            "--work-dir", "/workspace/sf_live",
-            "--venv-dir", "/workspace/woof-env",
-            "--job-log", "/workspace/live_job.log",
+            "--work-dir", f"{REMOTE_ROOT}/sf_live",
+            "--venv-dir", f"{REMOTE_ROOT}/woof-env",
+            "--job-log", f"{REMOTE_ROOT}/live_job.log",
         ]
         upload_py = (
             "import json, os, pathlib, subprocess, sys\n"
-            "py = '/workspace/woof-env/bin/python' if pathlib.Path('/workspace/woof-env/bin/python').exists() else sys.executable\n"
+            f"py = '{REMOTE_ROOT}/woof-env/bin/python' if pathlib.Path('{REMOTE_ROOT}/woof-env/bin/python').exists() else sys.executable\n"
             "env = dict(os.environ, **json.loads(sys.stdin.readline()))\n"
             f"r = subprocess.run([py] + {fail_cmd_args!r}, env=env, capture_output=True, text=True)\n"
             "print(r.stdout[-1200:])\n"
@@ -378,21 +411,27 @@ def run_forecast_on_runpod(
         )
         host, port = wait_for_ssh(api_key, pod_id, key_path)
 
+        # Preflight check: verify REMOTE_ROOT keeps POSIX rename identity (avoids OutputChangedError)
+        pf = _ssh_run(host, port, key_path, "python3 -", stdin_text=_build_fs_preflight_py(), timeout_s=30)
+        if pf.returncode != 0 or "FS_PREFLIGHT_OK" not in pf.stdout:
+            raise RuntimeError(f"RunPod filesystem preflight failed: {pf.stdout.strip()} {pf.stderr.strip()}")
+        _log(pf.stdout.strip().splitlines()[-1])
+
         # Upload live_job.py + apply_woof_speed_patches.py cleanly via ephemeral SSH
-        _scp_file(host, port, key_path, root_dir / "ops" / "live_job.py", "/workspace/live_job.py")
-        _scp_file(host, port, key_path, root_dir / "patches" / "apply_woof_speed_patches.py", "/workspace/apply_woof_speed_patches.py")
+        _scp_file(host, port, key_path, root_dir / "ops" / "live_job.py", f"{REMOTE_ROOT}/live_job.py")
+        _scp_file(host, port, key_path, root_dir / "patches" / "apply_woof_speed_patches.py", f"{REMOTE_ROOT}/apply_woof_speed_patches.py")
         _log("Uploaded live_job.py + apply_woof_speed_patches.py")
 
-        # Launch detached sim_only run on /workspace (no STS secrets on pod during compute!)
+        # Launch detached sim_only run on local container disk (no STS secrets on pod during compute!)
         cmd = [
-            "python3", "-u", "/workspace/live_job.py",
+            "python3", "-u", f"{REMOTE_ROOT}/live_job.py",
             "--mode", "live", "--cycle", cycle, "--hours", str(hours),
             "--profile", profile, "--pbl", pbl,
             "--clock", "fixed", "--speed-tier", speed_tier,
             "--buffer-km", buffer_km,
-            "--work-dir", "/workspace/sf_live",
-            "--venv-dir", "/workspace/woof-env",
-            "--patch-script", "/workspace/apply_woof_speed_patches.py",
+            "--work-dir", f"{REMOTE_ROOT}/sf_live",
+            "--venv-dir", f"{REMOTE_ROOT}/woof-env",
+            "--patch-script", f"{REMOTE_ROOT}/apply_woof_speed_patches.py",
         ]
         if physics_choices:
             cmd += ["--physics-choices", physics_choices]
@@ -400,9 +439,9 @@ def run_forecast_on_runpod(
             cmd += ["--prepared-bundle-url", prep_bundle_url]
         launch_py = (
             "import subprocess\n"
-            "lf = open('/workspace/live_job.log', 'w')\n"
+            f"lf = open('{REMOTE_ROOT}/live_job.log', 'w')\n"
             f"p = subprocess.Popen({cmd!r}, stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT, start_new_session=True, close_fds=True)\n"
-            "open('/workspace/.live_pid', 'w').write(str(p.pid))\n"
+            f"open('{REMOTE_ROOT}/.live_pid', 'w').write(str(p.pid))\n"
             "print('LAUNCH_PID', p.pid)\n"
         )
         rl = _ssh_run(host, port, key_path, "python3 -", stdin_text=launch_py, timeout_s=45)
@@ -417,12 +456,12 @@ def run_forecast_on_runpod(
         while time.time() - t0 < timeout_s:
             time.sleep(poll_interval_s)
             poll_py = (
-                "import os, pathlib; pid=int(pathlib.Path('/workspace/.live_pid').read_text().strip()); alive=True\n"
+                f"import os, pathlib; pid=int(pathlib.Path('{REMOTE_ROOT}/.live_pid').read_text().strip()); alive=True\n"
                 "try:\n"
                 "  os.kill(pid, 0)\n"
                 "  if ') Z ' in pathlib.Path(f'/proc/{pid}/stat').read_text(): alive=False\n"
                 "except Exception: alive=False\n"
-                "txt=pathlib.Path('/workspace/live_job.log').read_text(errors='replace').splitlines()\n"
+                f"txt=pathlib.Path('{REMOTE_ROOT}/live_job.log').read_text(errors='replace').splitlines()\n"
                 "print('STATE:' + ('ALIVE' if alive else 'DONE'))\n"
                 "for l in txt[-4:]: print('LOG:', l[:180])\n"
             )
@@ -457,11 +496,11 @@ def run_forecast_on_runpod(
         if hc:
             env_inject["SF_WOOF_HEALTHCHECK_URL"] = hc
         pub_cmd = [
-            "/workspace/woof-env/bin/python", "/workspace/live_job.py",
+            f"{REMOTE_ROOT}/woof-env/bin/python", f"{REMOTE_ROOT}/live_job.py",
             "--publish-only", "--mode", "live",
             "--cycle", cycle, "--hours", str(hours),
-            "--work-dir", "/workspace/sf_live",
-            "--venv-dir", "/workspace/woof-env",
+            "--work-dir", f"{REMOTE_ROOT}/sf_live",
+            "--venv-dir", f"{REMOTE_ROOT}/woof-env",
         ]
         pub_py = (
             "import json, os, subprocess, sys\n"
