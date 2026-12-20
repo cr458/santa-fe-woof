@@ -577,7 +577,7 @@ def main() -> None:
     ap.add_argument("--pbl", choices=("ysu", "myj"), default="ysu",
                     help="Boundary layer suite: ysu (bl=1, sf=1) or myj (bl=2, sf=2, -43%% dawn blockiness)")
     ap.add_argument("--physics-choices", default=None)
-    ap.add_argument("--clock", choices=("auto", "adaptive", "fixed"), default="fixed")
+    ap.add_argument("--clock", choices=("auto", "adaptive", "fixed"), default="adaptive")
     ap.add_argument("--speed-tier", choices=("stock", "near-exact", "balanced", "fast", "turbo"), default="fast",
                     help="Verified optimization tier (requires --patch-script for nested GPUWM_FWD_SPEED=1!)")
     ap.add_argument("--use-graph", action="store_true", help="Enable full-step d02+force CUDA Graph capture (SF_PATCH_GRAPH_D02=1)")
@@ -585,7 +585,7 @@ def main() -> None:
                     help="Reserved for 2-stage Day-1 333 m / Day-2 1 km restart")
     ap.add_argument("--buffer-km", default="50,0")
     ap.add_argument("--d02-history-s", type=int, default=3600)
-    ap.add_argument("--restart-interval-s", type=int, default=0)
+    ap.add_argument("--restart-interval-s", type=int, default=3600)
     ap.add_argument("--fwd-speed", action="store_true", default=True)
     ap.add_argument("--no-fwd-speed", dest="fwd_speed", action="store_false")
     ap.add_argument("--transport", default="s3")
@@ -741,7 +741,7 @@ def main() -> None:
             "SF_PATCH_ACOUSTIC_JOIN": "1",
             "SF_PATCH_FMA_RN": "1",
         })
-    if args.speed_tier in ("balanced", "fast", "turbo"):
+    if args.speed_tier in ("balanced", "fast", "turbo") and args.clock == "fixed":
         env["SF_D02_DIFF_EVERY"] = "3"
     if args.speed_tier == "turbo":
         env["SF_D01_DIFF_EVERY"] = "3"
@@ -778,6 +778,8 @@ def main() -> None:
         "fast":     (10, 6, 0.0, None),
         "turbo":    (10, 6, 0.5, 3),
     }.get(args.speed_tier)
+    if args.clock == "adaptive":
+        txt = re.sub(r"^use_adaptive_time_step\s*=.*$", "use_adaptive_time_step = true", txt, flags=re.M)
     if tier_cfg and args.clock == "fixed":
         t_dt, t_ns, t_bldt, t_adv = tier_cfg
         txt = re.sub(r"^time_step\s*=.*$", f"time_step = {t_dt}", txt, flags=re.M)

@@ -149,7 +149,7 @@ def deploy_pod(
                 "count": 1,
                 "minCudaVersion": "12.4",
             },
-            "disk": 50,
+            "disk": 60,
             "ports": ["22/tcp"],
             "env": {"PUBLIC_KEY": pub_key},
             "startSsh": True,
@@ -380,11 +380,13 @@ def run_forecast_on_runpod(
     buffer_km: str,
     prep_bundle_url: str,
     mint_fresh_sts_fn: Callable[[str], dict[str, str]],
+    clock: str = "adaptive",
+    restart_interval_s: int = 3600,
     max_price_usd: float = 0.95,
     min_balance_usd: float = 0.75,
     gpu_ladder: list[tuple[str, str]] | None = None,
     poll_interval_s: int = 45,
-    timeout_s: int = 7200,
+    timeout_s: int = 10800,
 ) -> None:
     """Full RunPod GPU sim lifecycle: deploy -> upload scripts -> detached sim -> fresh STS publish -> terminate."""
     api_key = get_api_key()
@@ -430,7 +432,8 @@ def run_forecast_on_runpod(
             "python3", "-u", f"{REMOTE_ROOT}/live_job.py",
             "--mode", "live", "--cycle", cycle, "--hours", str(hours),
             "--profile", profile, "--pbl", pbl,
-            "--clock", "fixed", "--speed-tier", speed_tier,
+            "--clock", clock, "--restart-interval-s", str(restart_interval_s),
+            "--speed-tier", speed_tier,
             "--buffer-km", buffer_km,
             "--work-dir", f"{REMOTE_ROOT}/sf_live",
             "--venv-dir", f"{REMOTE_ROOT}/woof-env",

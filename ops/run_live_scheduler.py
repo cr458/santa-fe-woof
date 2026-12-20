@@ -243,6 +243,7 @@ def run_free_cpu_prep(
     profile: str,
     physics_choices: str = "",
     buffer_km: str,
+    clock: str = "adaptive",
     woof_cpu_bin: str,
     work_dir: Path,
 ) -> Path:
@@ -275,7 +276,7 @@ def run_free_cpu_prep(
         woof_cpu_bin, "domain", "--polygon", str(poly), "--buffer-km", buffer_km,
         "--root-dx", "1", "--chain", "3", "--source", "hrrr",
         "--cycle", cyc_clean, "--hours", str(hours), "--card", "24gb",
-        "--physics-profile", profile, "--clock", "fixed",
+        "--physics-profile", profile, "--clock", clock,
         "--out", str(toml), "--name", f"sf-prep-{cyc_clean}",
     ]
     if physics_choices:
@@ -830,6 +831,8 @@ def main() -> None:
                     help="JSON physics overrides passed to woof domain / live_job (defaults to Thompson+YSU+MM5 on Noah-MP base; pass '' to disable)")
     ap.add_argument("--pbl", choices=("ysu", "myj"), default="ysu")
     ap.add_argument("--speed-tier", choices=("near-exact", "balanced", "fast", "turbo"), default="fast")
+    ap.add_argument("--clock", choices=("auto", "adaptive", "fixed"), default="adaptive")
+    ap.add_argument("--restart-interval-s", type=int, default=3600)
     ap.add_argument("--buffer-km", default="50,0")
     ap.add_argument("--flip-latest", action="store_true")
     ap.add_argument("--skip-if-live", action="store_true",
@@ -914,7 +917,8 @@ def main() -> None:
         arc = run_free_cpu_prep(
             cycle=cycle, hours=args.hours, profile=args.profile,
             physics_choices=args.physics_choices,
-            buffer_km=args.buffer_km, woof_cpu_bin=args.woof_cpu_bin, work_dir=prep_tmp,
+            buffer_km=args.buffer_km, clock=args.clock,
+            woof_cpu_bin=args.woof_cpu_bin, work_dir=prep_tmp,
         )
         sts_stage = mint_fresh_sts(session_name=f"sf-stage-{cycle.replace(':', '')}")
         staging_key = f"{S3_PREFIX}/staging/{cycle}Z/{arc.name}"
@@ -967,7 +971,8 @@ def main() -> None:
                         "python3", "-u", "/content/live_job.py",
                         "--mode", "live", "--cycle", cycle, "--hours", str(args.hours),
                         "--profile", args.profile, "--pbl", args.pbl,
-                        "--clock", "fixed", "--speed-tier", args.speed_tier,
+                        "--clock", args.clock, "--restart-interval-s", str(args.restart_interval_s),
+                        "--speed-tier", args.speed_tier,
                         "--buffer-km", args.buffer_km,
                         "--patch-script", "/content/apply_woof_speed_patches.py",
                     ]
@@ -1011,6 +1016,8 @@ def main() -> None:
                 profile=args.profile,
                 physics_choices=args.physics_choices,
                 pbl=args.pbl,
+                clock=args.clock,
+                restart_interval_s=args.restart_interval_s,
                 speed_tier=args.speed_tier,
                 buffer_km=args.buffer_km,
                 prep_bundle_url=prep_bundle_url,
