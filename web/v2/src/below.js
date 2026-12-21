@@ -81,6 +81,17 @@ export async function initBelow(ctx) {
     }).catch(() => {});
   }
 
+  let snotelT = 0;
+  async function refreshSnotel() {
+    if (D.isPreview) return;
+    const j = await fetch('/api/snotel', { priority: 'low' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+    if (j && j.ok && Array.isArray(j.stations)) {
+      snotelT = Date.now();
+      if (ctx.setSnotel) ctx.setSnotel(j.stations);
+    }
+  }
+  refreshSnotel();
+
   // ---------------------------------------------------------------- summary & 48 h chart
   // a missing value (null in points.json) stays missing (NaN), never 0
   function summary(p, h0 = 0, h1 = 48) {
@@ -502,11 +513,13 @@ export async function initBelow(ctx) {
         .then(() => { skiReady = true; renderSki(A.st); });
     }
     const f = st.frame, last = hrs.length - 1, S = (q, k, fr) => (skiReady === true ? D.live.sampleAtSync(q.lat, q.lon, k, fr) : null), num = v => (v == null ? NaN : v);
+    const s9 = ctx.getSnotel922 ? ctx.getSnotel922() : null;
+    const s9Note = s9 ? `<p class="ski-key">Live gauge at Santa Fe SNOTEL 922 (${fmt.ft(s9.elev_ft)}): ${fmt.inch(s9.snow_depth_in)} depth${Number.isFinite(s9.swe_in) ? `, ${s9.swe_in.toFixed(1)}${TS}in SWE` : ''}${s9.observed_utc && ctx.alTime ? ` (${ctx.alTime(s9.observed_utc)} ${D.m.tz.name})` : ''}. Model depth starts from NOAA’s 1${TS}km SNODAS grid.</p>` : '';
     el.innerHTML = `<p class="ski-when">${SF.esc(SF.tShort(D, hrs[f]))} ${SF.esc(D.m.tz.name)} · 333${TS}m grid, moved to each part’s height</p>` + SKI.parts.map(p => {
       const q = p.point, t = num(S(q, 't2', f)), w = num(S(q, 'wspd', f)), d = num(S(q, 'wdir', f)), sd = num(S(q, 'snowd', f)), ahead = num(S(q, 'snow', last)) - num(S(q, 'snow', f));
       const vals = skiReady === true ? [fmt.temp(t), `${SF.dir16(d)} ${fmt.mph(w)}`, `feels like ${fmt.temp(SF.windChill(t, w))}`, Number.isFinite(sd) ? `${fmt.inch(sd)} on the ground` : '', ahead >= 0.1 ? `${fmt.inch(ahead)} more by ${SF.tShort(D, hrs[last])}` : ''].filter(Boolean).join(' · ') : 'loading…';
       return `<div class="part"><div class="part-h"><b>${SF.esc(p.label)}</b><span>run tops ${fmt.num(p.top_ft[0])}–${fmt.ft(p.top_ft[1])}</span></div><div class="part-v">${SF.esc(vals)}</div></div>`;
-    }).join('') + `<p class="ski-key">Looking for one run? <button class="lk" type="button" id="skiq">Search it by name</button> for its own forecast, halfway down the run.</p>`;
+    }).join('') + s9Note + `<p class="ski-key">Looking for one run? <button class="lk" type="button" id="skiq">Search it by name</button> for its own forecast, halfway down the run.</p>`;
     $('skiq').onclick = () => { const q = $('q'); q.value = ''; q.placeholder = 'ski run, e.g. Gayway'; q.scrollIntoView({ block: 'center' }); q.focus({ preventScroll: true }); };
   }
 
@@ -842,6 +855,8 @@ export async function initBelow(ctx) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - ST.checked > 5 * 60e3) check(); });
   setInterval(refreshAlerts, 10 * 60e3);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - ctx.AL.t > 5 * 60e3) refreshAlerts(); });
+  setInterval(refreshSnotel, 30 * 60e3);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - snotelT > 30 * 60e3) refreshSnotel(); });
 
   let cw = 0;
   new ResizeObserver(() => { const w = $('chart').clientWidth; if (w !== cw && A.st.sel) { cw = w; renderChart(A.st); } }).observe($('chart'));

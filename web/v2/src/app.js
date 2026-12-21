@@ -279,7 +279,24 @@ boot().then(D => {
   // the hourly series of a spot, with water and snow per hour and cloud cover (NaN where the run has none)
   // interim sky icons: when the run has no cloud cover of its own, HRRR's for the same cycle from a side file
   // (web/v2/data/sky_hrrr/<cycle>.json, made by scripts/hrrr_sky_sidecar.py); ignored once a run carries WOOF's own
-  let SKYX = null;
+  let SKYX = null, SNOTEL = [];
+  const snotel922 = () => SNOTEL.find(x => x.id === '922' && x.ok && Number.isFinite(x.snow_depth_in)) || null;
+  function snotelFor(s, realFt) {
+    if (!SNOTEL.length || !s || !Number.isFinite(s.lat) || !Number.isFinite(s.lon)) return null;
+    const cos = Math.cos(s.lat * Math.PI / 180);
+    let bestExact = null, bestNear = null;
+    for (const st of SNOTEL) {
+      if (!st.ok || !Number.isFinite(st.snow_depth_in)) continue;
+      const dist = Math.hypot((st.lat - s.lat) * 69.05, (st.lon - s.lon) * 69.05 * cos);
+      const isSlug = Boolean(s.slug && st.slug && s.slug === st.slug);
+      if (isSlug || dist <= 0.6) {
+        if (!bestExact || isSlug || dist < bestExact.dist) bestExact = { st, exact: true, dist };
+      } else if (dist <= 5.0 && (!Number.isFinite(realFt) || Math.abs(st.elev_ft - realFt) <= 1500)) {
+        if (!bestNear || dist < bestNear.dist) bestNear = { st, exact: false, dist };
+      }
+    }
+    return bestExact || bestNear;
+  }
   const skyX = (lat, lon, h) => {
     const g = SKYX, i = Math.round((lat - g.lat0) / g.dlat), j = Math.round((lon - g.lon0) / g.dlon);
     return i < 0 || j < 0 || i >= g.ny || j >= g.nx || h < 0 || h >= g.hours ? NaN : g.b[(h * g.ny + i) * g.nx + j] / 100;
@@ -500,7 +517,10 @@ boot().then(D => {
     lastKeyF = f;
     const u = D.m.fields[f].units;
     const src = f === 'dt2' || f === 'dsnow' ? 'blue: lower than HRRR' : '';
-    const note = f === 'snow' || f === 'snowtot' ? 'Under 0.1 in: no fill.' : f === 'snowd' ? 'Under 0.5 in: no fill. Finer bins using NOAA snow-depth (NOHRSC) colours.' : f === 'snowlvl' ? 'No fill: the snow level is at the ground, so anything falling there is snow.' : f === 'precip' ? 'Under 0.01 in: no fill.' : f === 'gust' && !D.m.sample ? 'The strongest 10 m wind in the past hour; none at the start of the run.' : f === 'dt2' && !D.m.sample ? 'HRRR moved to this model’s ground (3.6 °F per 1,000 ft) before subtracting.' : '';
+    const s9 = f === 'snowd' ? snotel922() : null;
+    const snowdNote = 'Under 0.5 in: no fill. Starts from NOAA 1 km SNODAS; finer bins using NOAA snow-depth colours.' +
+      (s9 ? ` Live gauge at Santa Fe SNOTEL 922 (${fmt.ft(s9.elev_ft)}): ${fmt.inch(s9.snow_depth_in)}${s9.observed_utc ? ' at ' + alTime(s9.observed_utc) + ' ' + D.m.tz.name : ''}.` : '');
+    const note = f === 'snow' || f === 'snowtot' ? 'Under 0.1 in: no fill.' : f === 'snowd' ? snowdNote : f === 'snowlvl' ? 'No fill: the snow level is at the ground, so anything falling there is snow.' : f === 'precip' ? 'Under 0.01 in: no fill.' : f === 'gust' && !D.m.sample ? 'The strongest 10 m wind in the past hour; none at the start of the run.' : f === 'dt2' && !D.m.sample ? 'HRRR moved to this model’s ground (3.6 °F per 1,000 ft) before subtracting.' : '';
     const nm = (D.m.fields[f] && D.m.fields[f].label) || NAME(f);
     const name = { dt2: 'Temperature, this model minus HRRR', dsnow: 'New snow, this model minus HRRR' }[f] || nm;
     if (f === 'freeze') {
@@ -673,21 +693,31 @@ boot().then(D => {
     const acc = (R.snow_acc || []).map(v => (v == null ? NaN : v)), hEnd = hrs[hrs.length - 1], iH = R.H.indexOf(ro.h);
     const ahead = iH >= 0 && Number.isFinite(acc[acc.length - 1]) && Number.isFinite(acc[iH]) ? Math.max(0, acc[acc.length - 1] - acc[iH]) : NaN;
     const byEnd = SF.tShort(D, hEnd), atNow = ro.frame === D.m.default_frame, atEnd = ro.h >= hEnd, hasFallen = ro.snow >= 0.05;
+    const snObs = snotelFor(s, ro.real);
     const snowLine = !atEnd && ahead >= 0.1 ? `<br><span class="snowx">${hasFallen ? 'More snow' : 'Snow'}: ${SF.esc(fmt.inch(ahead))} ${hasFallen ? 'to' : 'by'} ${SF.esc(byEnd)}</span>` : '';
     const rows = [
       ['temperature', fmt.temp(ro.t2)], ['wind', `${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}`], ['wind chill', fmt.temp(ro.wchill)],
       [!atEnd ? (hasFallen ? `more snow to ${SF.esc(byEnd)}` : `snow expected by ${SF.esc(byEnd)}`) : '', !atEnd ? fmt.inch(ahead) : null],
       [atNow && !atEnd ? 'new snow so far' : `new snow by ${SF.esc(SF.tShort(D, ro.h))}`, hasFallen || atEnd ? fmt.inch(ro.snow) : null],
       ['snow on the ground', sd === null || !Number.isFinite(sd) ? null : fmt.inch(sd)],
+      ['SNOTEL gauge now', snObs && snObs.exact ? fmt.inch(snObs.st.snow_depth_in) : null],
       ['snow level', HAS('snowlvl') && WET && Number.isFinite(ro.snowlvl) ? (Number.isFinite(ro.model) && ro.snowlvl <= ro.model + SNOW_GROUND_FT ? 'below this spot' : fmt.ft(Math.round(ro.snowlvl / 50) * 50)) : null], ['humidity', fmt.pct(ro.rh)],
       ['NWS alerts', AL.ok && !here.length ? 'none in effect' : null],
       ['official forecast', `<a href="${SF.nwsLink(s.lat, s.lon)}">weather.gov<span class="ar"> ↗</span></a>`],
     ].filter(r => r[1] !== null);
+    let snNote = '';
+    if (snObs) {
+      const sweTxt = Number.isFinite(snObs.st.swe_in) ? `, ${snObs.st.swe_in.toFixed(1)}${TS}in SWE` : '';
+      const obsT = snObs.st.observed_utc ? ` (${alTime(snObs.st.observed_utc)} ${D.m.tz.name})` : '';
+      snNote = snObs.exact
+        ? `<div class="vs">Live NRCS ${SF.esc(snObs.st.name)} SNOTEL${SF.esc(obsT)}: ${SF.esc(fmt.inch(snObs.st.snow_depth_in))} depth${SF.esc(sweTxt)}. Model snow depth starts from NOAA’s 1${TS}km SNODAS grid, which averages slopes and ridges and often reads below sheltered SNOTEL clearings.</div>`
+        : `<div class="vs">Nearest SNOTEL: ${SF.esc(snObs.st.name)} (${fmt.ft(snObs.st.elev_ft)}, ${snObs.dist.toFixed(1)}${TS}mi away) reads ${SF.esc(fmt.inch(snObs.st.snow_depth_in))}${SF.esc(sweTxt)}${SF.esc(obsT)}. Model snow depth starts from NOAA’s 1${TS}km SNODAS grid.</div>`;
+    }
     const gp = s.point && D.byId[s.point], grid = gp && gp.grid ? (String(gp.grid).startsWith('d02') ? '333 m grid' : '1 km grid') : '1 km grid';
     $('ro').innerHTML = `<h2>${SF.esc(name)}</h2><div class="sub">${name !== own ? SF.esc(own) + '<br>' : ''}${s.near ? SF.esc(s.near) + '<br>' : ''}${Number.isFinite(ro.real) ? fmt.ft(ro.real) + ' · ' : ''}${SF.esc(SF.tShort(D, ro.h))} ${SF.esc(D.m.tz.name)} · ${grid}</div>${alertsHtml(here, s)}
       <div class="hero"><span class="big">${opt(ro.t2) ? SF.neg(Math.round(SF.tconv(ro.t2))) : '–'}<small>${SF.tu()}</small></span><span class="hw">${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}<br><span>feels like</span> ${fmt.temp(ro.wchill)}${cond}${snowLine}</span></div>
       <div class="hours" id="hours"></div>
-      <dl>${rows.map(([k, v]) => { const hx = k === 'temperature' || k === 'wind' || k === 'wind chill' ? ' class="hx"' : ''; return `<dt${hx}>${k}</dt><dd${hx}>${v}</dd>`; }).join('')}</dl>
+      <dl>${rows.map(([k, v]) => { const hx = k === 'temperature' || k === 'wind' || k === 'wind chill' ? ' class="hx"' : ''; return `<dt${hx}>${k}</dt><dd${hx}>${v}</dd>`; }).join('')}</dl>${snNote}
       <div class="acts"><button class="lk" type="button" id="save" aria-label="${saved ? 'remove from your places' : 'save to your places'}">${saved ? 'remove<span class="lg"> from your places</span>' : 'save<span class="lg"> to your places</span>'}</button><button class="lk" type="button" id="share">share</button>${REP.on ? '<button class="lk" type="button" data-rep>report a problem</button>' : ''}</div>`;
     $('save').onclick = () => a.toggleSave();
     const say = [opt(ro.t2) ? fmt.temp(ro.t2) : null, word(W) ? word(W).toLowerCase() : null, opt(ro.wspd) ? `wind ${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}` : null].filter(Boolean).join(', ');
@@ -856,6 +886,9 @@ boot().then(D => {
       markFinderBound: () => { finderBound = true; },
       setSkyX: obj => { SKYX = obj; },
       hasSkyX: () => Boolean(SKYX),
+      setSnotel: list => { SNOTEL = Array.isArray(list) ? list : []; lastKeyF = null; if (A) A.render(); },
+      getSnotel922: snotel922,
+      alTime,
       onBelowReady: api => { belowMod = api; },
     }));
     return belowP;

@@ -49,6 +49,10 @@ How to read it:
 
 - https://santa-fe-woof.pages.dev/api/alerts — every National Weather Service alert in effect in the forecast area, refreshed every few minutes: each with the NWS zones it names (`zones`), its own outline for storm-based warnings (`polygons`, [lon, lat]), and its colour and rank on the NWS hazard map. An alert with `polygons` covers the spots inside them; one without covers the spots in any of its zones, whose outlines come with the answer (`zone_outlines`; every zone in the area: https://santa-fe-woof.pages.dev/data/nws_zones.json). `/api/forecast` does this matching for you.
 
+## Live SNOTEL snow depth
+
+- https://santa-fe-woof.pages.dev/api/snotel — latest hourly USDA NRCS SNOTEL snow depth (`snow_depth_in`) and snow water equivalent (`swe_in`) with UTC timestamps (`observed_utc`) for the 10 mountain stations in the forecast area, cached for 15 minutes.
+
 ## Places
 
 - https://santa-fe-woof.pages.dev/data/places.json — 132 named places (27 of them trails, with `trail_id`): towns, villages, neighbourhoods, peaks, trailheads and trails, lakes, landmarks and Ski Santa Fe. Each has `slug`, `name`, `kind`, `area`, `lat`, `lon` and `elev_ft`.
