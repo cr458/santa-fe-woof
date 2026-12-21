@@ -375,6 +375,8 @@ def run_free_cpu_prep(
 
 def s3_client_from_sts(sts: dict[str, str]):
     import boto3
+    from botocore.config import Config
+
     return boto3.client(
         "s3",
         aws_access_key_id=sts["AWS_ACCESS_KEY_ID"],
@@ -382,6 +384,21 @@ def s3_client_from_sts(sts: dict[str, str]):
         aws_session_token=sts["AWS_SESSION_TOKEN"],
         endpoint_url=sts["AWS_ENDPOINT_URL_S3"],
         region_name=sts["AWS_REGION"],
+        config=Config(
+            retries={"max_attempts": 5, "mode": "standard"},
+            connect_timeout=30,
+            read_timeout=180,
+        ),
+    )
+
+
+def _s3_transfer_config():
+    from boto3.s3.transfer import TransferConfig
+
+    return TransferConfig(
+        multipart_threshold=32 * 1024 * 1024,
+        multipart_chunksize=16 * 1024 * 1024,
+        max_concurrency=2,
     )
 
 
@@ -526,7 +543,7 @@ def publish_from_colab_with_fresh_sts(
         "    print('ERR:', r.stderr[-600:])\n"
         "    raise SystemExit(r.returncode)\n"
     )
-    r = colab_exec(colab_bin, cfg, session, code, timeout_s=120, retries=2)
+    r = colab_exec(colab_bin, cfg, session, code, timeout_s=300, retries=3)
     log(r.stdout.strip()[-500:])
     if r.returncode != 0 or "PUBLISH_ONLY COMPLETE" not in r.stdout:
         raise RuntimeError(f"Post-sim publish failed: {r.stdout[-400:]} {r.stderr[-400:]}")
@@ -748,6 +765,7 @@ def postprocess_site_and_icechunk(
             site_cmd += ["--trails", str(trails_geo)]
         subprocess.run(site_cmd, check=True)
         s3 = s3_client_from_sts(sts)
+        xfer = _s3_transfer_config()
         sub_prefix = f"{S3_PREFIX}/live/runs/{cyc_z}"
         n_site = 0
         for p in sorted(site_dir.rglob("*")):
@@ -763,7 +781,7 @@ def postprocess_site_and_icechunk(
                 extra["ContentType"] = "application/octet-stream"
             _s3_call_with_retry(
                 f"upload {rel}",
-                lambda p=p, rel=rel, extra=extra: s3.upload_file(str(p), S3_BUCKET, f"{sub_prefix}/{rel}", ExtraArgs=extra),
+                lambda p=p, rel=rel, extra=extra: s3.upload_file(str(p), S3_BUCKET, f"{sub_prefix}/{rel}", ExtraArgs=extra, Config=xfer),
             )
             bundle_bytes += p.stat().st_size
             n_site += 1
@@ -922,9 +940,15 @@ def main() -> None:
         )
         sts_stage = mint_fresh_sts(session_name=f"sf-stage-{cycle.replace(':', '')}")
         staging_key = f"{S3_PREFIX}/staging/{cycle}Z/{arc.name}"
-        s3_client_from_sts(sts_stage).upload_file(
-            str(arc), S3_BUCKET, staging_key,
-            ExtraArgs={"ContentType": "application/gzip", "CacheControl": "no-cache"},
+        xfer_stage = _s3_transfer_config()
+        _s3_call_with_retry(
+            f"upload staging {arc.name}",
+            lambda: s3_client_from_sts(sts_stage).upload_file(
+                str(arc), S3_BUCKET, staging_key,
+                ExtraArgs={"ContentType": "application/gzip", "CacheControl": "no-cache"},
+                Config=xfer_stage,
+            ),
+            backoff_s=(5, 15, 30, 60),
         )
         prep_bundle_url = f"https://data.source.coop/{S3_BUCKET}/{staging_key}"
         log(f"Staged CPU-prepared bundle -> {prep_bundle_url}")

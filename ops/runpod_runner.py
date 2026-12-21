@@ -502,11 +502,7 @@ def run_forecast_on_runpod(
             raise RuntimeError(f"RunPod live_job failed:\n{tail}")
 
         # Fresh post-sim 1-h STS token #2 passed ONLY via SSH stdin (never in argv or disk!)
-        sts_pub = mint_fresh_sts_fn(f"sf-rp-pub-{cycle.replace(':', '')}")
         hc = os.environ.get("SF_WOOF_HEALTHCHECK_URL")
-        env_inject = dict(sts_pub)
-        if hc:
-            env_inject["SF_WOOF_HEALTHCHECK_URL"] = hc
         pub_cmd = [
             f"{REMOTE_ROOT}/woof-env/bin/python", f"{REMOTE_ROOT}/live_job.py",
             "--publish-only", "--mode", "live",
@@ -523,15 +519,26 @@ def run_forecast_on_runpod(
             "    print('ERR:', r.stderr[-600:])\n"
             "    raise SystemExit(r.returncode)\n"
         )
-        rp = _ssh_run(
-            host, port, key_path,
-            f"python3 -c {shlex.quote(pub_py)}",
-            stdin_text=json.dumps(env_inject) + "\n",
-            timeout_s=180,
-        )
-        _log(rp.stdout.strip()[-500:])
-        if rp.returncode != 0 or "PUBLISH_ONLY COMPLETE" not in rp.stdout:
-            raise RuntimeError(f"RunPod post-sim publish failed: {rp.stdout[-400:]} {rp.stderr[-400:]}")
+        rp = None
+        for pub_att in range(1, 4):
+            sts_pub = mint_fresh_sts_fn(f"sf-rp-pub-{cycle.replace(':', '')}-a{pub_att}")
+            env_inject = dict(sts_pub)
+            if hc:
+                env_inject["SF_WOOF_HEALTHCHECK_URL"] = hc
+            rp = _ssh_run(
+                host, port, key_path,
+                f"python3 -c {shlex.quote(pub_py)}",
+                stdin_text=json.dumps(env_inject) + "\n",
+                timeout_s=300,
+            )
+            _log(rp.stdout.strip()[-500:])
+            if rp.returncode == 0 and "PUBLISH_ONLY COMPLETE" in rp.stdout:
+                break
+            _log(f"Post-sim publish attempt {pub_att}/3 failed (rc={rp.returncode}): {(rp.stderr or rp.stdout).strip()[-300:]}")
+            if pub_att < 3:
+                time.sleep(15 * pub_att)
+        if rp is None or rp.returncode != 0 or "PUBLISH_ONLY COMPLETE" not in rp.stdout:
+            raise RuntimeError(f"RunPod post-sim publish failed: {(rp.stdout if rp else '')[-400:]} {(rp.stderr if rp else '')[-400:]}")
         est_usd = ((time.time() - t0) / 3600.0) * price
         _log(f"RunPod cycle complete ({gpu_id}, {cloud}, est ~${est_usd:.2f})")
     finally:

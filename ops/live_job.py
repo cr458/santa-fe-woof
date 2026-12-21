@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import gzip
 import hashlib
 import json
 import os
@@ -471,31 +472,109 @@ def qa_and_extract(run_dir: Path, out_dir: Path, expected_hours: int, keep_low: 
     return qa
 
 
-def s3_upload_dir(local_dir: Path, s3_prefix: str, cache_control: str = "public, max-age=31536000, immutable") -> int:
+def _s3_client():
     import boto3
+    from botocore.config import Config
 
-    client = boto3.client(
+    return boto3.client(
         "s3",
         endpoint_url=os.environ.get("AWS_ENDPOINT_URL_S3", "https://data.source.coop"),
         region_name=os.environ.get("AWS_REGION", "us-west-2"),
+        config=Config(
+            retries={"max_attempts": 5, "mode": "standard"},
+            connect_timeout=30,
+            read_timeout=180,
+        ),
     )
-    n = 0
-    files = [p for p in local_dir.rglob("*") if p.is_file()]
-    files.sort(key=lambda p: (p.stat().st_size, p.relative_to(local_dir).as_posix()))
-    for p in files:
-        rel = p.relative_to(local_dir).as_posix()
-        key = f"{s3_prefix.rstrip('/')}/{rel}"
+
+
+def _s3_transfer_config():
+    from boto3.s3.transfer import TransferConfig
+
+    return TransferConfig(
+        multipart_threshold=32 * 1024 * 1024,
+        multipart_chunksize=16 * 1024 * 1024,
+        max_concurrency=2,
+    )
+
+
+def _s3_retry(desc: str, fn, backoff_s: tuple[int, ...] = (2, 4, 8, 16, 32)):
+    """Retry transient Cloudflare/Source Coop S3 errors (including HTTP 520)."""
+    for attempt in range(1 + len(backoff_s)):
+        try:
+            return fn()
+        except Exception as e:
+            if attempt >= len(backoff_s):
+                raise
+            wait = backoff_s[attempt]
+            log(f"[S3 retry {attempt + 1}/{len(backoff_s)}] {desc} failed ({str(e)[:180]}); sleeping {wait}s...")
+            time.sleep(wait)
+
+
+def s3_upload_dir(
+    local_dir: Path,
+    s3_prefix: str,
+    cache_control: str = "public, max-age=31536000, immutable",
+    *,
+    exclude_dirs: tuple[str, ...] = (),
+    best_effort_names: tuple[str, ...] = (),
+) -> int:
+    client = _s3_client()
+    xfer = _s3_transfer_config()
+    excl = set(exclude_dirs)
+    optional_set = set(best_effort_names)
+    required: list[tuple[int, str, Path]] = []
+    optional: list[tuple[int, str, Path]] = []
+    for p in local_dir.rglob("*"):
+        if not p.is_file():
+            continue
+        rel_path = p.relative_to(local_dir)
+        if excl and any(part in excl for part in rel_path.parts[:-1]):
+            continue
+        rel = rel_path.as_posix()
+        entry = (p.stat().st_size, rel, p)
+        if p.name in optional_set:
+            optional.append(entry)
+        else:
+            required.append(entry)
+    required.sort(key=lambda t: (t[0], t[1]))
+    optional.sort(key=lambda t: (t[0], t[1]))
+
+    def _extra_for(p: Path) -> dict[str, str]:
         extra = {"CacheControl": cache_control}
-        if p.suffix == ".json":
+        if p.suffix in (".json", ".geojson"):
             extra["ContentType"] = "application/json"
         elif p.suffix == ".png":
             extra["ContentType"] = "image/png"
         elif p.suffix == ".bin":
             extra["ContentType"] = "application/octet-stream"
-        elif p.suffix == ".log" or p.suffix == ".txt":
+        elif p.suffix == ".gz":
+            extra["ContentType"] = "application/gzip"
+        elif p.suffix in (".log", ".txt"):
             extra["ContentType"] = "text/plain; charset=utf-8"
-        client.upload_file(str(p), S3_BUCKET, key, ExtraArgs=extra)
+        return extra
+
+    n = 0
+    for _, rel, p in required:
+        key = f"{s3_prefix.rstrip('/')}/{rel}"
+        extra = _extra_for(p)
+        _s3_retry(
+            f"upload {rel}",
+            lambda p=p, key=key, extra=extra: client.upload_file(str(p), S3_BUCKET, key, ExtraArgs=extra, Config=xfer),
+        )
         n += 1
+    for _, rel, p in optional:
+        key = f"{s3_prefix.rstrip('/')}/{rel}"
+        extra = _extra_for(p)
+        try:
+            _s3_retry(
+                f"upload optional {rel}",
+                lambda p=p, key=key, extra=extra: client.upload_file(str(p), S3_BUCKET, key, ExtraArgs=extra, Config=xfer),
+                backoff_s=(2, 5, 10),
+            )
+            n += 1
+        except Exception as e:
+            log(f"WARNING: optional upload failed for {rel}: {e}")
     return n
 
 
@@ -519,17 +598,20 @@ def publish_outputs(
     flip_latest: bool,
 ) -> dict:
     """Upload immutable run outputs (+ nested web bundle) using fresh post-sim STS env."""
-    import boto3
     from zoneinfo import ZoneInfo
 
     cyc_z = cycle if cycle.endswith("Z") else f"{cycle}Z"
     site_dir = out_dir / "site"
     sub_prefix = f"{S3_PREFIX}/{mode}/runs/{cyc_z}"
-    n_up = s3_upload_dir(out_dir, sub_prefix)
-    # If site/ exists, also upload sprites at run root so manifest.json & nest/manifest.json match sf-woof-latest-v1!
     n_site = 0
     if site_dir.exists():
         n_site = s3_upload_dir(site_dir, sub_prefix)
+    n_up = s3_upload_dir(
+        out_dir,
+        sub_prefix,
+        exclude_dirs=("site",),
+        best_effort_names=("go.log", "go.log.gz", "launch.log", "live_job.log"),
+    )
     log(f"Uploaded {n_up} artifact files + {n_site} site files to s3://{S3_BUCKET}/{sub_prefix}")
 
     if flip_latest and mode == "live":
@@ -553,17 +635,16 @@ def publish_outputs(
             "bundle_bytes": int(bundle_bytes),
             "updated_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
         }
-        client = boto3.client(
-            "s3",
-            endpoint_url=os.environ.get("AWS_ENDPOINT_URL_S3", "https://data.source.coop"),
-            region_name=os.environ.get("AWS_REGION", "us-west-2"),
-        )
-        client.put_object(
-            Bucket=S3_BUCKET,
-            Key=f"{S3_PREFIX}/live/latest.json",
-            Body=(json.dumps(latest, indent=2) + "\n").encode("utf-8"),
-            ContentType="application/json",
-            CacheControl="public, max-age=60",
+        client = _s3_client()
+        _s3_retry(
+            f"put live/latest.json -> {cyc_z}",
+            lambda: client.put_object(
+                Bucket=S3_BUCKET,
+                Key=f"{S3_PREFIX}/live/latest.json",
+                Body=(json.dumps(latest, indent=2) + "\n").encode("utf-8"),
+                ContentType="application/json",
+                CacheControl="public, max-age=60",
+            ),
         )
         log(f"Flipped live/latest.json -> {cyc_z}")
     return {"uploaded_artifacts": n_up, "uploaded_site": n_site, "prefix": sub_prefix}
@@ -823,7 +904,6 @@ def main() -> None:
 
     out_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(toml, out_dir / "sf_run.toml")
-    shutil.copy2(go_log, out_dir / "go.log")
     if run_dir is None:
         runs = sorted((args.work_dir / "sf_run-go").glob("run-*")) if (args.work_dir / "sf_run-go").exists() else []
         run_dir = runs[-1] if runs else None
@@ -866,6 +946,8 @@ def main() -> None:
 
     cyc_z = cyc_clean + "Z"
     if p.returncode != 0 or run_dir is None:
+        if go_log.is_file():
+            shutil.copy2(go_log, out_dir / "go.log")
         if run_dir:
             cks = sorted(run_dir.rglob("gpuwmrst_*"))
             if cks:
@@ -883,6 +965,11 @@ def main() -> None:
             s3_upload_dir(out_dir, f"{S3_PREFIX}/{args.mode}/failed/{cyc_z}", cache_control="no-cache")
         ping_healthcheck(hc, fail=True)
         sys.exit(p.returncode or 1)
+
+    if go_log.is_file():
+        (out_dir / "go.log").unlink(missing_ok=True)
+        with go_log.open("rb") as src_f, gzip.open(out_dir / "go.log.gz", "wb", compresslevel=3) as dst_f:
+            shutil.copyfileobj(src_f, dst_f, length=1024 * 1024)
 
     try:
         import netCDF4 as _  # noqa: F401
