@@ -4,8 +4,8 @@
     python3 -I scripts/make_palette_nws.py
 
 NWS tables: temperature and wind chill (NDFD, 5 F bands), snowfall and snow depth (NOHRSC), precipitation (WPC QPF),
-wind and gust (NDFD graphical). Snow depth keeps NOHRSC's colours; its metric class edges (1, 5, 10, 25, 50 cm ...,
-labelled 0.39, 2.0, 3.9, 9.8, 20 in) are rounded to 0.4, 2, 4, 10, 20, 40, 60, 100 ... in for the key.
+wind and gust (NDFD graphical). Snow depth refines NOHRSC's coarse CONUS metric steps (0.4..400 in) into 18 finer
+Santa Fe bins (0.5..120 in, matching the 0.5 in sprite quantization) while keeping NOHRSC's cyan-blue-indigo-violet-magenta-crimson family.
 No NWS convention exists for snow level, humidity or WOOF-minus-HRRR differences, so those keep the house scales
 (viridis; diverging centred at 0).
 """
@@ -17,10 +17,30 @@ def steps(name, min_lo=None):
     return {"bounds": [c["lo"] for c in cl], "colors": [c["color"] for c in cl], "source": t[name]["source"]}
 t2 = steps("t2"); t2["under"] = t2["colors"][0]; t2["emphasis"] = {"value": 32, "label": "32 °F"}
 snow = steps("snow", min_lo=0.1)       # NOHRSC's 0-0.1 in trace class is left unfilled
-snowd = steps("snowd")                 # NOHRSC's 0-0.39 in class is transparent and not in the table
-ROUND_IN = {0.39: 0.4, 3.9: 4, 9.8: 10, 39: 40, 59: 60, 98: 100, 197: 200, 295: 300, 394: 400}
-snowd["bounds"] = [ROUND_IN.get(b, b) for b in snowd["bounds"]]
-snowd["bounds"] = [int(b) if b == int(b) else b for b in snowd["bounds"]]
+snowd = {
+    "bounds": [0.5, 1, 2, 3, 4, 6, 8, 10, 12, 16, 20, 24, 30, 36, 48, 60, 84, 120],
+    "colors": [
+        "#dcebe9",  # 0.5-1 in   pale ice mist
+        "#b4d9d8",  # 1-2 in     light glacier
+        "#86ccd0",  # 2-3 in     soft aqua
+        "#62bec7",  # 3-4 in     NOHRSC aqua
+        "#5cb0cf",  # 4-6 in     light sky
+        "#5799d0",  # 6-8 in     NOHRSC sky blue
+        "#4e80cb",  # 8-10 in    cornflower
+        "#4365c6",  # 10-12 in   royal blue
+        "#3b48c1",  # 12-16 in   NOHRSC cobalt
+        "#4a30c2",  # 16-20 in   deep cobalt-indigo
+        "#5f1fc1",  # 20-24 in   NOHRSC indigo
+        "#7a09bc",  # 24-30 in   NOHRSC violet
+        "#9904b7",  # 30-36 in   bright violet-magenta
+        "#b404b1",  # 36-48 in   NOHRSC magenta
+        "#af0e8f",  # 48-60 in   deep magenta-berry
+        "#a51b6c",  # 60-84 in   NOHRSC berry
+        "#962c4e",  # 84-120 in  NOHRSC crimson
+        "#782f35",  # 120+ in    deep burgundy
+    ],
+    "source": t["snowd"]["source"],
+}
 pal = {
     "id": "nws-v1", "name": "Classic NWS colour tables",
     "retrieved": json.load(open(root / "web/v2/nws_colors.json"))["retrieved"],

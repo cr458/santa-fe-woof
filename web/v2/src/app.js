@@ -490,7 +490,7 @@ boot().then(D => {
     lastKeyF = f;
     const u = D.m.fields[f].units;
     const src = f === 'dt2' || f === 'dsnow' ? 'blue: lower than HRRR' : '';
-    const note = f === 'snow' || f === 'snowtot' ? 'Under 0.1 in: no fill.' : f === 'snowd' ? 'Under 0.4 in: no fill. Colours of the NOAA snow analysis (NOHRSC).' : f === 'snowlvl' ? 'No fill: the snow level is at the ground, so anything falling there is snow.' : f === 'precip' ? 'Under 0.01 in: no fill.' : f === 'gust' && !D.m.sample ? 'The strongest 10 m wind in the past hour; none at the start of the run.' : f === 'dt2' && !D.m.sample ? 'HRRR moved to this model’s ground (3.6 °F per 1,000 ft) before subtracting.' : '';
+    const note = f === 'snow' || f === 'snowtot' ? 'Under 0.1 in: no fill.' : f === 'snowd' ? 'Under 0.5 in: no fill. Finer bins using NOAA snow-depth (NOHRSC) colours.' : f === 'snowlvl' ? 'No fill: the snow level is at the ground, so anything falling there is snow.' : f === 'precip' ? 'Under 0.01 in: no fill.' : f === 'gust' && !D.m.sample ? 'The strongest 10 m wind in the past hour; none at the start of the run.' : f === 'dt2' && !D.m.sample ? 'HRRR moved to this model’s ground (3.6 °F per 1,000 ft) before subtracting.' : '';
     const nm = (D.m.fields[f] && D.m.fields[f].label) || NAME(f);
     const name = { dt2: 'Temperature, this model minus HRRR', dsnow: 'New snow, this model minus HRRR' }[f] || nm;
     if (f === 'freeze') {
