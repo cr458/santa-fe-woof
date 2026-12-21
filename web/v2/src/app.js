@@ -39,20 +39,28 @@ async function boot() {
   }
   if (!live) throw err;
   const x = live.extra || {};
-  const f0 = new URLSearchParams(location.search).get('f');
-  const hrs0 = live.d01.frame_hours || [], step0 = (hrs0[1] - hrs0[0]) || 1;
-  const firstFrame = Math.max(0, Math.min(hrs0.length - 1, Math.round((Date.now() - Date.parse(live.d01.init)) / 3600e3 / step0)));
-  live.d01.default_frame = firstFrame;
+  const sq0 = new URLSearchParams(location.search);
+  const f0 = sq0.get('f');
+  const hrs0 = live.d01.frame_hours || [], step0 = (hrs0[1] - hrs0[0]) || 1, initMs0 = Date.parse(live.d01.init);
+  const nowFrame0 = Math.max(0, Math.min(hrs0.length - 1, Math.round((Date.now() - initMs0) / 3600e3 / step0)));
+  live.d01.default_frame = nowFrame0;
+  const urlFrame = SF.parseTimeParam(sq0, initMs0, hrs0);
+  const rawFirst = !f0 || f0 === 'freeze' ? 't2' : f0 === 'snowtot' ? 'snow' : f0;
+  const first = live.d01.fields && live.d01.fields[rawFirst] ? rawFirst : 't2';
+  const firstFrame = f0 === 'snowtot' && hrs0.length ? hrs0.length - 1 : (urlFrame >= 0 ? urlFrame : nowFrame0);
   const D = SF.fromLive(live, {
     towns: (x['towns.json'] && x['towns.json'].towns) || [],
     ver: x['verify.json'] || { rows: [] },
     rivers: (x['rivers.json'] && x['rivers.json'].rivers) || [],
-    first: !f0 || f0 === 'freeze' ? 't2' : f0 === 'snowtot' ? 'snow' : f0,
+    first,
     firstFrame,
   });
+  D.initField = f0;
+  D.initFrame = urlFrame >= 0 ? urlFrame : null;
+  D.initView = SF.parseViewParam(sq0);
   D.alertsP = withZones(window.SF_ALERTS || null);
   // Resolve any saved non-named grid spot early so its <head>-prefetched point.bin + dem_*.bin resolve before first paint!
-  const sq0 = new URLSearchParams(location.search), at0 = (sq0.get('at') || '').split(',').map(Number), p0 = sq0.get('p') && SF.bySlug(D, sq0.get('p'));
+  const at0 = (sq0.get('at') || '').split(',').map(Number), p0 = sq0.get('p') && SF.bySlug(D, sq0.get('p'));
   let iSel = null, iSpot = false;
   if (p0 || (at0.length === 2 && at0.every(Number.isFinite))) {
     if (p0) iSel = p0;
@@ -137,8 +145,10 @@ boot().then(D => {
   const WET = [D.m.fields.precip, D.live && D.live.d02 && D.live.d02.fields && D.live.d02.fields.precip].some(f => f && !(f.max < 0.01));
   // the map's fields; snow level is left off the map (13 Dec: total snow instead) but stays on the card
   const ORDER = SF.FIELD_ORDER.flatMap(k => (k === 't2' ? ['t2', 'freeze'] : k === 'snow' ? ['snow', 'snowtot'] : [k])).filter(HAS).filter(k => SHOW_HRRR || (k !== 'dt2' && k !== 'dsnow')).filter(k => k !== 'snowlvl');
-  // open on the hour nearest now, inside the run
+  // open on the hour nearest now, inside the run (while keeping any valid shared ?f= / ?t= / ?h=)
   D.m.default_frame = Math.max(0, Math.min(D.m.frame_hours.length - 1, Math.round((Date.now() - Date.parse(D.m.init)) / 3600e3 / ((D.m.frame_hours[1] - D.m.frame_hours[0]) || 1))));
+  const initField = D.initField && ORDER.includes(D.initField) ? D.initField : 't2';
+  const initFrame = Number.isInteger(D.initFrame) ? D.initFrame : D.m.default_frame;
   const opt = v => Number.isFinite(v);
 
   // ---------------------------------------------------------------- map style: NWS colour fill over the shaded terrain
@@ -229,7 +239,7 @@ boot().then(D => {
 
   // time
   const SC = SF.scrubber($('scrub'), D, i => A.setFrame(i));
-  $('play').addEventListener('click', () => { const on = SC.play(); $('play').textContent = on ? '❚❚ pause' : '▶ play'; });
+  $('play').addEventListener('click', () => { const on = SC.play(); $('play').textContent = on ? '❚❚ pause' : '▶ play'; if (!on) syncUrl(false); });
   const hrs = D.m.frame_hours, last = hrs[hrs.length - 1];
   const seenDay = new Set();
   $('days').innerHTML = hrs.filter(h => { const c = SF.clock(D, h); if ((c.hr !== 11 && c.hr !== 12) || seenDay.has(c.day)) return false; seenDay.add(c.day); return true; }).map(h => `<span style="left:${(h / last * 100).toFixed(2)}%">${SF.clock(D, h).dShort}</span>`).join('');
@@ -659,13 +669,16 @@ boot().then(D => {
     const sd = snowDepthAt(s, ro);
     R = R || hourly(s);
     const W = wx(R, R.H.indexOf(ro.h), s.lat, s.lon), cond = icon(W) ? `<br><span class="cond">${icon(W)} ${SF.esc(word(W))}</span>` : '';
-    // snow still to fall: from the hour shown to the end of the run
+    // snow still to fall: from the hour shown to the end of the run (hide remaining row once already at the final hour)
     const acc = (R.snow_acc || []).map(v => (v == null ? NaN : v)), hEnd = hrs[hrs.length - 1], iH = R.H.indexOf(ro.h);
     const ahead = iH >= 0 && Number.isFinite(acc[acc.length - 1]) && Number.isFinite(acc[iH]) ? Math.max(0, acc[acc.length - 1] - acc[iH]) : NaN;
-    const byEnd = SF.tShort(D, hEnd), snowLine = ahead >= 0.1 ? `<br><span class="snowx">Snow: ${SF.esc(fmt.inch(ahead))} by ${SF.esc(byEnd)}</span>` : '';
+    const byEnd = SF.tShort(D, hEnd), atNow = ro.frame === D.m.default_frame, atEnd = ro.h >= hEnd, hasFallen = ro.snow >= 0.05;
+    const snowLine = !atEnd && ahead >= 0.1 ? `<br><span class="snowx">${hasFallen ? 'More snow' : 'Snow'}: ${SF.esc(fmt.inch(ahead))} ${hasFallen ? 'to' : 'by'} ${SF.esc(byEnd)}</span>` : '';
     const rows = [
       ['temperature', fmt.temp(ro.t2)], ['wind', `${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}`], ['wind chill', fmt.temp(ro.wchill)],
-      [`snow expected by ${SF.esc(byEnd)}`, fmt.inch(ahead)], ['new snow so far', ro.snow >= 0.05 ? fmt.inch(ro.snow) : null], ['snow on the ground', sd === null || !Number.isFinite(sd) ? null : fmt.inch(sd)],
+      [!atEnd ? (hasFallen ? `more snow to ${SF.esc(byEnd)}` : `snow expected by ${SF.esc(byEnd)}`) : '', !atEnd ? fmt.inch(ahead) : null],
+      [atNow && !atEnd ? 'new snow so far' : `new snow by ${SF.esc(SF.tShort(D, ro.h))}`, hasFallen || atEnd ? fmt.inch(ro.snow) : null],
+      ['snow on the ground', sd === null || !Number.isFinite(sd) ? null : fmt.inch(sd)],
       ['snow level', HAS('snowlvl') && WET && Number.isFinite(ro.snowlvl) ? (Number.isFinite(ro.model) && ro.snowlvl <= ro.model + SNOW_GROUND_FT ? 'below this spot' : fmt.ft(Math.round(ro.snowlvl / 50) * 50)) : null], ['humidity', fmt.pct(ro.rh)],
       ['NWS alerts', AL.ok && !here.length ? 'none in effect' : null],
       ['official forecast', `<a href="${SF.nwsLink(s.lat, s.lon)}">weather.gov<span class="ar"> ↗</span></a>`],
@@ -678,7 +691,8 @@ boot().then(D => {
       <div class="acts"><button class="lk" type="button" id="save" aria-label="${saved ? 'remove from your places' : 'save to your places'}">${saved ? 'remove<span class="lg"> from your places</span>' : 'save<span class="lg"> to your places</span>'}</button><button class="lk" type="button" id="share">share</button>${REP.on ? '<button class="lk" type="button" data-rep>report a problem</button>' : ''}</div>`;
     $('save').onclick = () => a.toggleSave();
     const say = [opt(ro.t2) ? fmt.temp(ro.t2) : null, word(W) ? word(W).toLowerCase() : null, opt(ro.wspd) ? `wind ${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}` : null].filter(Boolean).join(', ');
-    $('share').onclick = () => ensureBelow().then(b => b.shareSpot(s, `${s.name === 'Your location' ? 'Here' : own}, ${ro.frame === D.m.default_frame ? 'now' : SF.tShort(D, ro.h)}: ${say}`));
+    const shareMsg = `${s.name === 'Your location' ? 'Here' : own}, ${ro.frame === D.m.default_frame ? 'now' : SF.tShort(D, ro.h)}: ${say}`;
+    $('share').onclick = () => { if (belowMod) belowMod.shareSpot(s, shareMsg); else ensureBelow().then(b => b.shareSpot(s, shareMsg)); };
   }
 
   // your places, in the panel: one place a row, the one shown in bold. "edit" turns each row into its name, to rename
@@ -765,9 +779,37 @@ boot().then(D => {
     if (!D.isPreview && D.initSpotP && D.spotCacheKey) setTimeout(() => { try { localStorage.setItem('sfwx.r2.sk', D.spotCacheKey); localStorage.setItem('sfwx.r2.sp', JSON.stringify(D.initSpotFc)); } catch (e) {} }, 0);
   }
 
+  let urlSyncT = 0;
+  function syncUrl(dropSpot = false) {
+    if (!A || SC.playing()) return;
+    clearTimeout(urlSyncT);
+    try {
+      const q = new URLSearchParams(location.search);
+      if (dropSpot) { q.delete('p'); q.delete('at'); q.delete('n'); }
+      q.delete('h');
+      if (A.st.field !== 't2') q.set('f', A.st.field); else q.delete('f');
+      if (A.st.field !== 'snowtot' && A.st.frame !== D.m.default_frame) q.set('t', new Date(INIT + hrs[A.st.frame] * 3600e3).toISOString().slice(0, 13) + 'Z');
+      else q.delete('t');
+      const vp = SF.formatViewParam(A.M.getView());
+      if (vp) q.set('v', vp); else q.delete('v');
+      const qs = q.toString().replace(/%2C/g, ',');
+      const next = location.pathname + (qs ? '?' + qs : '') + location.hash;
+      if (next !== location.pathname + location.search + location.hash) history.replaceState(null, '', next);
+    } catch (e) {}
+  }
+  const scheduleSyncUrl = () => {
+    if (SC.playing()) return;
+    clearTimeout(urlSyncT);
+    urlSyncT = setTimeout(() => syncUrl(false), 250);
+  };
+
   A = SF.app(D, { mapEl: $('map'), mapStyle: style, render, defaultSlug: 'santa-fe-plaza', initialSel: initSel,
+    initialField: initField, initialFrame: initFrame, initialView: D.initView,
     mapFrame: (f, fr) => (f === 'snowtot' ? hrs.length - 1 : fr),
-    onSelect: sel => savedLocations.setLast({ ...sel, point: sel.point && !String(sel.point).startsWith('_') ? sel.point : null }) });
+    onField: () => scheduleSyncUrl(),
+    onFrame: () => scheduleSyncUrl(),
+    onView: () => scheduleSyncUrl(),
+    onSelect: sel => { savedLocations.setLast({ ...sel, point: sel.point && !String(sel.point).startsWith('_') ? sel.point : null }); syncUrl(true); } });
   if (initSel && D.initSpotP && D.initSpotFc === undefined) {
     D.initSpotP.then(fc => {
       if (!D.isPreview && fc && fc.inside && D.spotCacheKey) setTimeout(() => { try { localStorage.setItem('sfwx.r2.sk', D.spotCacheKey); localStorage.setItem('sfwx.r2.sp', JSON.stringify(fc)); } catch (e) {} }, 0);
@@ -789,15 +831,8 @@ boot().then(D => {
     $('ro').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
   };
 
-  // Initial selection & saved grid spot were already started inside boot() to reuse <head> prefetches cleanly.
-  const SQ = new URLSearchParams(location.search), sAt = (SQ.get('at') || '').split(',').map(Number), sP = SQ.get('p') && SF.bySlug(D, SQ.get('p'));
-  if (sP || (sAt.length === 2 && sAt.every(Number.isFinite))) {
-    const f = SQ.get('f'), t = Date.parse((SQ.get('t') || '').replace(/Z$/, ':00Z')), i = hrs.findIndex(h => INIT + h * 3600e3 === t);
-    if (f && F1.includes(f)) A.setField(f);
-    if (i >= nowFrame()) A.setFrame(i);
-    try { history.replaceState(null, '', location.pathname + (A.st.sel && A.st.sel.slug ? '#' + A.st.sel.slug : '')); } catch (e) {}
-  }
-
+  // Initial field, time, viewport and selection were already hydrated inside boot() and SF.app().
+  $('share-map').onclick = () => { if (belowMod) belowMod.shareMap(); else ensureBelow().then(b => b.shareMap()); };
   $('agent-copy').onclick = () => ensureBelow().then(b => b.copyAgent());
 
   // °F / °C, remembered

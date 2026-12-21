@@ -297,7 +297,7 @@ export async function initBelow(ctx) {
       D.places = arr;
       if (A.st.sel?.slug && !A.st.sel.point) {
         const match = SF.bySlug(D, A.st.sel.slug);
-        if (match) A.select(match);
+        if (match) A.select(match, false, true);
       }
       A.M.placeLabels();
     }
@@ -687,8 +687,18 @@ export async function initBelow(ctx) {
       q.set('at', `${s.lat.toFixed(dp)},${s.lon.toFixed(dp)}`);
       if (s.name && !own && !/^(Near |[\d.]+ mi )/.test(s.name)) q.set('n', cleanName(s.name)); // the page makes these labels itself
     }
-    if (A.st.frame !== D.m.default_frame) q.set('t', new Date(INIT + hrs[A.st.frame] * 3600e3).toISOString().slice(0, 13) + 'Z');
+    if (A.st.field !== 'snowtot' && A.st.frame !== D.m.default_frame) q.set('t', new Date(INIT + hrs[A.st.frame] * 3600e3).toISOString().slice(0, 13) + 'Z');
     if (A.st.field !== 't2') q.set('f', A.st.field);
+    const vp = SF.formatViewParam(A.M.getView());
+    if (vp) q.set('v', vp);
+    return location.origin + location.pathname.replace(/(index|plain)\.html$/, '') + '?' + q.toString().replace(/%2C/g, ',');
+  }
+  function mapLink() {
+    const q = new URLSearchParams();
+    q.set('f', A.st.field);
+    if (A.st.field !== 'snowtot') q.set('t', new Date(INIT + hrs[A.st.frame] * 3600e3).toISOString().slice(0, 13) + 'Z');
+    const vp = SF.formatViewParam(A.M.getView());
+    if (vp) q.set('v', vp);
     return location.origin + location.pathname.replace(/(index|plain)\.html$/, '') + '?' + q.toString().replace(/%2C/g, ',');
   }
   async function shareSpot(s, text) {
@@ -701,12 +711,25 @@ export async function initBelow(ctx) {
     if (!ok) { window.prompt('Copy this link', url); return; }
     if (b) { b.textContent = 'link copied'; setTimeout(() => { if (b.isConnected) b.textContent = 'share'; }, 2000); }
   }
+  async function shareMap() {
+    const url = mapLink(), label = NAME(A.st.field);
+    const title = `${label.charAt(0).toUpperCase() + label.slice(1)} · Santa Fe 333 m forecast`;
+    const text = A.st.field === 'snowtot' ? `${label} map` : `${label} map, ${SF.tShort(D, hrs[A.st.frame])} ${D.m.tz.name}`;
+    const b = $('share-map');
+    if (navigator.share) {
+      try { await navigator.share({ title, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    let ok = false;
+    try { await navigator.clipboard.writeText(url); ok = true; } catch (e) {}
+    if (!ok) { window.prompt('Copy this link', url); return; }
+    if (b) { b.textContent = 'link copied'; setTimeout(() => { if (b.isConnected) b.textContent = 'share view'; }, 2000); }
+  }
   // ---------------------------------------------------------------- instructions for an AI agent: a short brief to paste into
   // an assistant (ChatGPT, Claude, ...): how to ask /api/forecast, the guide, and a ready query for the spot on screen
   const SITE_URL = 'https://santa-fe-woof.pages.dev';
   function agentBrief() {
     const s = A.st.sel, q = s ? new URLSearchParams(shareLink(s).split('?')[1] || '') : null;
-    if (q) { q.delete('f'); if (q.has('p')) { q.set('place', q.get('p')); q.delete('p'); } }
+    if (q) { q.delete('f'); q.delete('v'); if (q.has('p')) { q.set('place', q.get('p')); q.delete('p'); } }
     const here = s && q ? `${s.name === MINE ? 'my location' : s.name}: ${SITE_URL}/api/forecast?${q.toString().replace(/%2C/g, ',')}` : null;
     return [
       'For weather in and around Santa Fe, New Mexico (Sangre de Cristo, Jemez, Rio Grande valley), use the Santa Fe 333 m forecast.',
@@ -838,6 +861,7 @@ export async function initBelow(ctx) {
     renderStatic,
     copyAgent,
     shareSpot,
+    shareMap,
     check,
     loadSkiRuns,
     locateClick,

@@ -57,7 +57,7 @@ The forecast area is 35.31–36.39° N and 105.07–107.00° W (Santa Fe, Españ
 
 ## Links for people
 
-The site opens any spot from its address: `https://santa-fe-woof.pages.dev/?p=<slug>` or `?at=<lat>,<lon>&n=<name>`, with optional `&t=<hour in UTC, e.g. 2026-12-10T01Z>` and `&f=<map: t2, freeze, snow, wspd, precip, wchill, snowlvl, rh>`.
+The site opens any map view, time, or spot from its address: `https://santa-fe-woof.pages.dev/?f=<map>&t=<hour in UTC, e.g. 2026-12-22T18Z>&v=<lat>,<lon>,<zoom>` (where `f` is one of `t2, freeze, snow, snowtot, snowd, gust, wspd, precip, wchill, rh`, and `v` sets the map center and zoom from 1 to 16), and optionally `p=<slug>` or `at=<lat>,<lon>&n=<name>` for a specific spot. All parameters work independently.
 
 ## Bulk data
 

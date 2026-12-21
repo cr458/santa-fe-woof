@@ -172,6 +172,50 @@ const SF = (() => {
   }
   const tShort = (D, h) => { const c = clock(D, h); return `${c.dShort} ${c.h12}${TS}${c.am ? 'am' : 'pm'}`; };
   const tProse = (D, h) => { const c = clock(D, h); return c.hr === 12 ? 'noon' : c.hr === 0 ? 'midnight' : `${c.h12}${TS}${c.am ? 'a.m.' : 'p.m.'}`; };
+  function parseTimeParam(sq, initMs, hrs) {
+    if (!sq || !hrs || !hrs.length || !Number.isFinite(initMs)) return -1;
+    const tRaw = (sq.get('t') || '').trim();
+    if (tRaw) {
+      const norm = /^\d{4}-\d{2}-\d{2}T\d{2}Z$/i.test(tRaw) ? tRaw.slice(0, 13) + ':00Z' : tRaw;
+      const ms = Date.parse(norm);
+      if (Number.isFinite(ms)) {
+        const exact = hrs.findIndex(h => initMs + h * 3600e3 === ms);
+        if (exact >= 0) return exact;
+        const firstMs = initMs + hrs[0] * 3600e3, lastMs = initMs + hrs[hrs.length - 1] * 3600e3;
+        if (ms >= firstMs - 1800e3 && ms <= lastMs + 1800e3) {
+          let best = 0, bestD = Infinity;
+          for (let i = 0; i < hrs.length; i++) {
+            const d = Math.abs(initMs + hrs[i] * 3600e3 - ms);
+            if (d < bestD) { bestD = d; best = i; }
+          }
+          return best;
+        }
+      }
+    }
+    const hRaw = (sq.get('h') || '').trim();
+    if (hRaw) {
+      const hv = Number(hRaw);
+      if (Number.isFinite(hv)) {
+        const idx = hrs.indexOf(hv);
+        if (idx >= 0) return idx;
+      }
+    }
+    return -1;
+  }
+  function parseViewParam(sq) {
+    const raw = (sq && sq.get('v')) || '';
+    if (!raw) return null;
+    const parts = raw.split(',').map(Number);
+    if (parts.length !== 3 || !parts.every(Number.isFinite)) return null;
+    const [lat, lon, zoom] = parts;
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180 || zoom < 1) return null;
+    return { lat, lon, zoom: Math.min(16, zoom) };
+  }
+  function formatViewParam(v) {
+    if (!v || !Number.isFinite(v.lat) || !Number.isFinite(v.lon) || !(v.zoom > 1.01)) return null;
+    const z = clamp(v.zoom, 1, 16);
+    return `${v.lat.toFixed(4)},${v.lon.toFixed(4)},${+z.toFixed(2)}`;
+  }
 
   // ------------------------------------------------------------------ readout & series
   // ------------------------------------------------------------------ readout for a selection
@@ -269,6 +313,7 @@ const SF = (() => {
       this.ui = host.querySelector('.zm-ui'); this.hintEl = host.querySelector('.zm-hint');
       this.GW = D.g.nx; this.GH = D.g.ny; this.s = 0; this.X0 = 0; this.Y0 = 0;
       this.terrain = null; this.field = 't2'; this.frame = D.m.default_frame; this.sel = null; this.onPick = null;
+      this.onView = null; this._pendingView = null; this._viewTimer = 0;
       this.cells = new Map(); this.placed = []; this.raf = 0; this.anim = null; this.labelTimer = 0; this._lblInit = false;
       this._ro = new ResizeObserver(() => this.layout()); this._ro.observe(host);
       if (document.fonts) {
@@ -294,6 +339,29 @@ const SF = (() => {
       const g = this.D.g, X = this.X0 + x / this.s, Y = this.Y0 + y / this.s;
       return [g.lat1 - Y / this.GH * (g.lat1 - g.lat0), g.lon0 + X / this.GW * (g.lon1 - g.lon0)];
     }
+    getView() {
+      if (!this.W || !this.H || !this.s) {
+        return this._pendingView
+          ? { ...this._pendingView }
+          : { lat: (this.D.g.lat0 + this.D.g.lat1) / 2, lon: (this.D.g.lon0 + this.D.g.lon1) / 2, zoom: 1 };
+      }
+      const [lat, lon] = this.unproject(this.W / 2, this.H / 2);
+      return { lat, lon, zoom: this.zoom };
+    }
+    setView(lat, lon, zoom) {
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || !Number.isFinite(zoom)) return;
+      const z = clamp(zoom, 1, 16);
+      if (!this.W || !this.H || !this.sFit) { this._pendingView = { lat, lon, zoom: z }; return; }
+      cancelAnimationFrame(this.anim);
+      const g = this.D.g, cx = (lon - g.lon0) / (g.lon1 - g.lon0) * this.GW, cy = (g.lat1 - lat) / (g.lat1 - g.lat0) * this.GH;
+      this.s = this.sFit * z; this.X0 = cx - this.W / this.s / 2; this.Y0 = cy - this.H / this.s / 2;
+      this.clampView(); this.draw(); this.placeLabels();
+    }
+    viewSoon(ms = 220) {
+      if (!this.onView) return;
+      clearTimeout(this._viewTimer);
+      this._viewTimer = setTimeout(() => { if (this.onView) this.onView(); }, ms);
+    }
     clampView() {
       const W = this.W, H = this.H;
       this.s = Math.min(this.sFit * 16, Math.max(this.sFit, this.s));
@@ -315,7 +383,14 @@ const SF = (() => {
       const H = Math.round(W * this.GH / this.GW);
       if (!W || !H || (W === this.W && H === this.H)) return;
       // keep the middle of the view and the zoom across a resize
-      const z = this.zoom, cx = this.W ? this.X0 + this.W / this.s / 2 : this.GW / 2, cy = this.W ? this.Y0 + this.H / this.s / 2 : this.GH / 2;
+      const hadW = Boolean(this.W);
+      let z = this.zoom, cx = hadW ? this.X0 + this.W / this.s / 2 : this.GW / 2, cy = hadW ? this.Y0 + this.H / this.s / 2 : this.GH / 2;
+      if (!hadW && this._pendingView) {
+        const pv = this._pendingView, g = this.D.g; this._pendingView = null;
+        z = clamp(pv.zoom, 1, 16);
+        cx = (pv.lon - g.lon0) / (g.lon1 - g.lon0) * this.GW;
+        cy = (g.lat1 - pv.lat) / (g.lat1 - g.lat0) * this.GH;
+      }
       this.W = W; this.H = H; this.host.style.height = H + 'px';
       this.dpr = Math.min(2, window.devicePixelRatio || 1);
       this.cv.width = Math.round(W * this.dpr); this.cv.height = Math.round(H * this.dpr);
@@ -443,13 +518,15 @@ const SF = (() => {
       for (const p of this.placed) { p.el.style.left = ((p.ax - this.X0) * this.s + p.dx) + 'px'; p.el.style.top = ((p.ay - this.Y0) * this.s + p.dy) + 'px'; }
     }
     labelsSoon(ms = 140) { clearTimeout(this.labelTimer); this.labelTimer = setTimeout(() => this.placeLabels(), ms); }
-    select(sel) {
+    select(sel, keepView) {
       this.sel = sel;
       // zoomed in, a spot picked elsewhere (search, a saved place) that is out of view comes to the middle
-      if (sel && this.W && this.zoom > 1.01 && inGrid(this.D, sel.lat, sel.lon)) {
+      if (!keepView && sel && this.W && this.zoom > 1.01 && inGrid(this.D, sel.lat, sel.lon)) {
         const [x, y] = this.project(sel.lat, sel.lon);
         if (x < 24 || y < 24 || x > this.W - 24 || y > this.H - 24) {
-          this.X0 += (x - this.W / 2) / this.s; this.Y0 += (y - this.H / 2) / this.s; this.clampView(); this.draw(); this.placeLabels(); return;
+          this.X0 += (x - this.W / 2) / this.s; this.Y0 += (y - this.H / 2) / this.s; this.clampView(); this.draw(); this.placeLabels();
+          if (this.onView) this.onView();
+          return;
         }
       }
       this.showSel();
@@ -474,7 +551,7 @@ const SF = (() => {
         if (recenter) { const vw = this.W / s1, vh = this.H / s1, tx = (this.GW - vw) / 2, ty = (this.GH - vh) / 2; this.s = s; this.X0 = X0 + (tx - X0) * e; this.Y0 = Y0 + (ty - Y0) * e; }
         else { this.s = s; this.X0 = wx - px / s; this.Y0 = wy - py / s; }
         this.clampView(); this.draw();
-        if (k < 1) this.anim = requestAnimationFrame(step); else this.placeLabels();
+        if (k < 1) this.anim = requestAnimationFrame(step); else { this.placeLabels(); if (this.onView) this.onView(); }
       };
       this.anim = requestAnimationFrame(step);
     }
@@ -535,11 +612,11 @@ const SF = (() => {
         if (!moved) return;
         // a fling keeps going for a moment
         let vx = vel.x, vy = vel.y, t = performance.now();
-        if (performance.now() - vel.t > 80 || Math.hypot(vx, vy) < 0.25) { this.placeLabels(); return; }
+        if (performance.now() - vel.t > 80 || Math.hypot(vx, vy) < 0.25) { this.placeLabels(); if (this.onView) this.onView(); return; }
         const glide = n => {
           const dtt = n - t; t = n; vx *= Math.pow(0.94, dtt / 16); vy *= Math.pow(0.94, dtt / 16);
           this.X0 -= vx * dtt / this.s; this.Y0 -= vy * dtt / this.s; this.clampView(); this.draw();
-          if (Math.hypot(vx, vy) > 0.03) inertia = requestAnimationFrame(glide); else this.placeLabels();
+          if (Math.hypot(vx, vy) > 0.03) inertia = requestAnimationFrame(glide); else { this.placeLabels(); if (this.onView) this.onView(); }
         };
         inertia = requestAnimationFrame(glide);
       };
@@ -550,7 +627,7 @@ const SF = (() => {
         e.preventDefault();
         const [x, y] = local(e);
         this.zoomAt(x, y, this.s * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0022)));
-        this.requestDraw(); this.labelsSoon();
+        this.requestDraw(); this.labelsSoon(); this.viewSoon();
       }, { passive: false });
       host.addEventListener('dblclick', e => e.preventDefault());
     }
@@ -569,12 +646,18 @@ const SF = (() => {
   // ------------------------------------------------------------------ the shared app shell
   // A page supplies: map style, and render functions for readout/lists; this wires state, controls and the finder.
   function app(D, P) {
-    const st = { field: 't2', frame: D.m.default_frame, sel: null, saved: store.get(), msg: '' };
+    const st = {
+      field: P.initialField || 't2',
+      frame: Number.isInteger(P.initialFrame) ? clamp(P.initialFrame, 0, D.m.frame_hours.length - 1) : D.m.default_frame,
+      sel: null, saved: store.get(), msg: '',
+    };
     const M = new MapView(P.mapEl, D, P.mapStyle);
+    if (P.initialView) M.setView(P.initialView.lat, P.initialView.lon, P.initialView.zoom);
+    if (P.onView) M.onView = () => P.onView(M.getView());
     // the hour the map draws: the time chosen, unless the page pins a field to one hour (a whole-run total)
     const mf = () => (P.mapFrame ? P.mapFrame(st.field, st.frame) : st.frame);
     M.onPick = (lat, lon) => select({ name: null, lat, lon }, true);
-    function select(sel, fromMap) {
+    function select(sel, fromMap, silent) {
       if (!sel) return;
       if (!sel.name && !sel.slug) {
         // a tapped spot: name it after the nearest named place if very close
@@ -583,12 +666,18 @@ const SF = (() => {
         if (best && bd < 0.6) sel = { name: best.name, lat: best.lat, lon: best.lon, slug: best.slug, point: best.point, kind: best.kind };
       }
       st.sel = sel; st.msg = '';
-      try { if (sel.slug && location.hash !== '#' + sel.slug) history.replaceState(null, '', '#' + sel.slug); else if (!sel.slug && location.hash) history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* sandbox */ }
-      M.select(sel); render();
-      if (P.onSelect) P.onSelect(sel, fromMap);
+      if (!silent) {
+        try {
+          if (sel.slug && location.hash !== '#' + sel.slug) history.replaceState(null, '', location.pathname + location.search + '#' + sel.slug);
+          else if (!sel.slug && location.hash && location.hash !== '#accuracy') history.replaceState(null, '', location.pathname + location.search);
+        } catch (e) { /* sandbox */ }
+      }
+      M.select(sel, Boolean(silent)); render();
+      if (!silent && P.onSelect) P.onSelect(sel, fromMap);
     }
     function setField(f) {
       st.field = f; const fr = mf(); M.set(st.field, fr); render();
+      if (P.onField) P.onField(st.field);
       const hasF = D.fields[f] && D.fields[f][fr];
       if (!hasF && D.needFrame) {
         D.needFrame(f, fr, 'high').then(() => { if (st.field === f) { M.set(st.field, mf()); render(); } });
@@ -599,6 +688,7 @@ const SF = (() => {
     }
     function setFrame(i) {
       st.frame = clamp(i, 0, D.m.frame_hours.length - 1); const fr = mf(); M.set(st.field, fr); render();
+      if (P.onFrame) P.onFrame(st.frame);
       if (D.needFrame && D.m.fields[st.field] && !(D.fields[st.field] && D.fields[st.field][fr])) {
         const want = st.frame, fld = st.field;
         D.needFrame(fld, fr, 'high').then(() => { if (st.field === fld && st.frame === want) { M.set(st.field, mf()); render(); } });
@@ -631,7 +721,7 @@ const SF = (() => {
     const needInit = !(D.fields[st.field] && D.fields[st.field][mf()]);
     M.set(st.field, mf());
     const initial = P.initialSel || (location.hash && bySlug(D, decodeURIComponent(location.hash.slice(1)))) || bySlug(D, P.defaultSlug || 'deception-peak');
-    st.sel = initial; M.select(initial);
+    st.sel = initial; M.select(initial, Boolean(P.initialView));
     if (!needInit) paintMapNow();
     render();
     const onFirst = () => {
@@ -746,7 +836,7 @@ const SF = (() => {
 
   return {
     sample, readout, series, fieldName, hasField, keyStrip, palette: PAL, inGrid, realGround, windChill, classes, classOf, colorOf, colorLut,
-    fmt, FIELD_ORDER, dir16, dir8w, clock, tShort, tProse, MapView, riverLines, along, chaikin, lineLength, store, selKey, bySlug, nwsLink,
+    fmt, FIELD_ORDER, dir16, dir8w, clock, tShort, tProse, parseTimeParam, parseViewParam, formatViewParam, MapView, riverLines, along, chaikin, lineLength, store, selKey, bySlug, nwsLink,
     resetColors: () => { CLASS_CACHE.clear(); LUT_CACHE.clear(); },
     app, scrubber, esc, TS, MINUS, neg, clamp, fromLive, setUnit, unit: () => UNIT, tconv, dconv, tu, tdeg,
   };
