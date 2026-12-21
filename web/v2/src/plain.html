@@ -306,6 +306,9 @@ h1 b{font-weight:600}
 .ks-l span.b0{transform:none}
 .ks-l span.bn{transform:translateX(-100%)}
 .key-n{margin-top:4px;color:var(--soft)}
+.alkey{margin-top:10px;font-size:12px;line-height:1.7;color:var(--mid)}
+.alkey .ak{white-space:nowrap;color:var(--ink);margin-right:10px}
+.ak-c{display:inline-block;width:13px;height:9px;margin:0 6px 0 1px;vertical-align:-1px;border:2px solid var(--c);box-shadow:0 0 0 1px rgba(25,25,25,.85);background:repeating-linear-gradient(var(--a,-45deg),var(--c) 0 1.5px,transparent 1.5px 5px)}
 aside{font-size:13px}
 .find{position:relative}
 .find input{width:100%;font:inherit;font-size:16px;padding:8px 0;border:0;border-bottom:1px solid var(--ink);border-radius:0;background:transparent;color:var(--ink);outline:none}
@@ -632,6 +635,7 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
   <div class="top">
     <div>
       <div class="mapbox ld" id="mapbox"><div class="mapscroll" id="mapscroll"><div id="map" role="img" aria-label="Forecast map; tap anywhere for a reading; pinch, double-tap or use the plus and minus buttons to zoom"></div></div></div>
+      <div class="alkey" id="alkey" hidden></div>
       <div class="pick" id="pick" aria-live="polite"></div>
       <div class="ctl">
         <ul class="fields" id="fields" aria-label="Map field"></ul>
