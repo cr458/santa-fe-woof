@@ -506,8 +506,10 @@ boot().then(D => {
     // "Near Stewart Lake (3.4 mi N)" and "6.2 mi NE of Pecos" read as "Near Stewart Lake", "Near Pecos" here
     const s = ro.sel, nm = shortName(s.name || `${fmt.lat(s.lat)}, ${fmt.lon(s.lon)}`);
     const sd = st.field === 'snowd' && ro.inside ? snowDepthAt(s, ro) : null;
+    const snObs = st.field === 'snowd' && st.frame === D.m.default_frame && ro.inside ? snotelFor(s, ro.real) : null;
+    const sdShow = snObs && snObs.exact ? snObs.st.snow_depth_in : sd;
     const val = !ro.inside ? 'outside our grid' : st.field === 'snowtot' ? `${fmt.inch(snowTotalAt(s))} new snow in the run`
-      : st.field === 'snowd' ? (sd == null || !Number.isFinite(sd) ? 'snow depth not available' : sd < 0.05 ? 'no snow on the ground' : `${fmt.inch(sd)} of snow on the ground`)
+      : st.field === 'snowd' ? (sdShow == null || !Number.isFinite(sdShow) ? 'snow depth not available' : sdShow < 0.05 ? 'no snow on the ground' : `${fmt.inch(sdShow)} of snow on the ground`)
       : `${fmt.temp(ro.t2)} · ${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}`;
     el.innerHTML = `<span class="pk-n">${SF.esc(nm)}</span><span class="pk-v">${SF.esc(val)}</span>`;
   }
@@ -694,13 +696,13 @@ boot().then(D => {
     const ahead = iH >= 0 && Number.isFinite(acc[acc.length - 1]) && Number.isFinite(acc[iH]) ? Math.max(0, acc[acc.length - 1] - acc[iH]) : NaN;
     const byEnd = SF.tShort(D, hEnd), atNow = ro.frame === D.m.default_frame, atEnd = ro.h >= hEnd, hasFallen = ro.snow >= 0.05;
     const snObs = snotelFor(s, ro.real);
+    const sdNow = atNow && snObs && snObs.exact ? snObs.st.snow_depth_in : sd;
     const snowLine = !atEnd && ahead >= 0.1 ? `<br><span class="snowx">${hasFallen ? 'More snow' : 'Snow'}: ${SF.esc(fmt.inch(ahead))} ${hasFallen ? 'to' : 'by'} ${SF.esc(byEnd)}</span>` : '';
     const rows = [
       ['temperature', fmt.temp(ro.t2)], ['wind', `${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}`], ['wind chill', fmt.temp(ro.wchill)],
       [!atEnd ? (hasFallen ? `more snow to ${SF.esc(byEnd)}` : `snow expected by ${SF.esc(byEnd)}`) : '', !atEnd ? fmt.inch(ahead) : null],
       [atNow && !atEnd ? 'new snow so far' : `new snow by ${SF.esc(SF.tShort(D, ro.h))}`, hasFallen || atEnd ? fmt.inch(ro.snow) : null],
-      ['snow on the ground', sd === null || !Number.isFinite(sd) ? null : fmt.inch(sd)],
-      ['SNOTEL gauge now', snObs && snObs.exact ? fmt.inch(snObs.st.snow_depth_in) : null],
+      ['snow on the ground', sdNow === null || !Number.isFinite(sdNow) ? null : fmt.inch(sdNow)],
       ['snow level', HAS('snowlvl') && WET && Number.isFinite(ro.snowlvl) ? (Number.isFinite(ro.model) && ro.snowlvl <= ro.model + SNOW_GROUND_FT ? 'below this spot' : fmt.ft(Math.round(ro.snowlvl / 50) * 50)) : null], ['humidity', fmt.pct(ro.rh)],
       ['NWS alerts', AL.ok && !here.length ? 'none in effect' : null],
       ['official forecast', `<a href="${SF.nwsLink(s.lat, s.lon)}">weather.gov<span class="ar"> ↗</span></a>`],
@@ -710,7 +712,7 @@ boot().then(D => {
       const sweTxt = Number.isFinite(snObs.st.swe_in) ? `, ${snObs.st.swe_in.toFixed(1)}${TS}in SWE` : '';
       const obsT = snObs.st.observed_utc ? ` (${alTime(snObs.st.observed_utc)} ${D.m.tz.name})` : '';
       snNote = snObs.exact
-        ? `<div class="vs">Live NRCS ${SF.esc(snObs.st.name)} SNOTEL${SF.esc(obsT)}: ${SF.esc(fmt.inch(snObs.st.snow_depth_in))} depth${SF.esc(sweTxt)}. Model snow depth starts from NOAA’s 1${TS}km SNODAS grid, which averages slopes and ridges and often reads below sheltered SNOTEL clearings.</div>`
+        ? `<div class="vs">Live NRCS ${SF.esc(snObs.st.name)} SNOTEL${SF.esc(obsT)}: ${SF.esc(fmt.inch(snObs.st.snow_depth_in))} depth${SF.esc(sweTxt)}.${atNow && sd !== null && Number.isFinite(sd) ? ` Model grid shows ${SF.esc(fmt.inch(sd))}.` : ''} Model snow depth starts from NOAA’s 1${TS}km SNODAS grid, which averages slopes and ridges and often reads below sheltered SNOTEL clearings.</div>`
         : `<div class="vs">Nearest SNOTEL: ${SF.esc(snObs.st.name)} (${fmt.ft(snObs.st.elev_ft)}, ${snObs.dist.toFixed(1)}${TS}mi away) reads ${SF.esc(fmt.inch(snObs.st.snow_depth_in))}${SF.esc(sweTxt)}${SF.esc(obsT)}. Model snow depth starts from NOAA’s 1${TS}km SNODAS grid.</div>`;
     }
     const gp = s.point && D.byId[s.point], grid = gp && gp.grid ? (String(gp.grid).startsWith('d02') ? '333 m grid' : '1 km grid') : '1 km grid';
