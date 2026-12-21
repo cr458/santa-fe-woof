@@ -2,7 +2,7 @@
    Lazily loaded after firstReady / map_field so initial load stays ultra-lean. */
 export async function initBelow(ctx) {
   const {
-    D, A, SF, $, hrs, HAS, NAME, SHOW_HRRR, style, WIDE, EDGE_DATA_ROOT,
+    D, A, SF, $, hrs, HAS, NAME, SHOW_HRRR, style, WIDE, EDGE_DATA_ROOT, DEFAULT_ROOT,
     spot, openSaved, shortName, renderStatus, ST, INIT, nowFrame,
     refreshAlerts, onBelowReady,
   } = ctx;
@@ -595,7 +595,7 @@ export async function initBelow(ctx) {
       It is run with WOOF-ArWen, the GPU version of the WRF weather model in <a href="https://github.com/recastsystems/woof">WOOF</a> by <a href="https://www.recastsystems.com">Recast Systems</a>, started from NOAA’s HRRR. This run started ${c0.h12}${TS}${c0.am ? 'am' : 'pm'} ${SF.esc(c0.tz)} ${SF.esc(c0.dShort)} ${c0.date} ${SF.esc(c0.month.slice(0, 3))} and goes ${hrs[hrs.length - 1]} hours ahead, hour by hour.</p>
       <p>Two grids: 1${TS}km over the whole map, and 333${TS}m in the dashed box around Santa Fe and the southern Sangre de Cristo. Spots inside the box are read from the 333${TS}m grid. On the map each square is one model cell, over the terrain lit from the north-west.</p>
       <p>The model’s ground is smoother than the real ground, so temperatures are moved to each spot’s real height at ${lapse}.${spotTxt}</p>
-      <p>Not scored yet: a running score against airport, SNOTEL and citizen weather stations is planned.</p>
+      <p>Scored daily against airport, SNOTEL, highway, citizen weather, and CoCoRaHS stations in a rolling 30-day window (see <a href="#accuracy">Accuracy</a>).</p>
       <p>With thanks to Recast Systems, who make <a href="https://github.com/recastsystems/woof">WOOF</a>.</p>
       <p>Roads and street addresses: US Census TIGER/Line. Shops and buildings in search: OpenStreetMap contributors (ODbL), via Photon. Ski runs: OpenStreetMap contributors (ODbL). Weather icons: Meteocons (MIT licence). Chile: Noto Emoji (Apache 2.0), coloured green. ${(D.m.fields.sky && D.m.fields.sky.source === 'hrrr') || ctx.hasSkyX() ? 'Cloud cover for the icons: HRRR, until this model’s own is in the run. ' : ''}Forecast data served from Source Cooperative.</p>`;
   }
@@ -657,7 +657,10 @@ export async function initBelow(ctx) {
   const scoresGo = () => {
     if (scoresStarted) return;
     scoresStarted = true;
-    import('./scores.js').then(m => { scoresRender = m.initScores({ SF, $ }); scoresRender(); }).catch(() => { scoresStarted = false; });
+    const scoresUrls = D.isPreview
+      ? ['data/scores.json']
+      : [...new Set([`${D.live._root}/live/scores.json`, `${DEFAULT_ROOT}/live/scores.json`, 'data/scores.json'])];
+    import('./scores.js').then(m => { scoresRender = m.initScores({ SF, $, scoresUrls }); scoresRender(); }).catch(() => { scoresStarted = false; });
   };
   function renderScores() {
     if (scoresRender) { scoresRender(); return; }

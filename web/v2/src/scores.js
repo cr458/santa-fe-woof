@@ -1,7 +1,7 @@
 /* The Accuracy section: how close each morning's run came to weather stations, as MAE against HRRR's (the 30-day
    scorecard and each measure day by day). Its own module, loaded by below.js only when the section comes near the
    screen or the header's "Accuracy" link is followed. Data: data/scores.json, built by scripts/build_scores.py. */
-export function initScores({ SF, $ }) {
+export function initScores({ SF, $, scoresUrls = ['data/scores.json'] }) {
   const { fmt, TS, MINUS } = SF;
   if (!document.getElementById('sf-scores-css')) {
     const st = document.createElement('style');
@@ -19,7 +19,15 @@ export function initScores({ SF, $ }) {
     if (!SCORES) {
       if (!scoresAsked) {
         scoresAsked = true;
-        fetch('data/scores.json').then(r => (r.ok ? r.json() : null)).then(j => { if (j && Array.isArray(j.seasons) && j.seasons.length) { SCORES = j; renderScores(); } }).catch(() => {});
+        (async () => {
+          for (const url of scoresUrls) {
+            try {
+              const r = await fetch(url);
+              const j = r.ok ? await r.json() : null;
+              if (j && Array.isArray(j.seasons) && j.seasons.length) { SCORES = j; renderScores(); return; }
+            } catch (e) {}
+          }
+        })();
       }
       return;
     }
@@ -30,9 +38,15 @@ export function initScores({ SF, $ }) {
     if (location.hash === '#accuracy' && !scoresJumped) { scoresJumped = true; requestAnimationFrame(() => $('accuracy').scrollIntoView()); } // arrived by the top link before this was drawn
     const tabs = $('sc-tabs');
     tabs.hidden = SCORES.seasons.length < 2;
-    tabs.innerHTML = tabs.hidden ? '' : SCORES.seasons.map((x, k) => `<button type="button" data-k="${k}" aria-pressed="${k === scoreSeason}">${SF.esc(day(x.first_run))} – ${SF.esc(day(x.last_run))}</button>`).join('');
+    const tabLabel = x => x.rolling
+      ? `${x.label || 'Last 30 days'} (${day(x.first_run)} – ${day(x.last_run)})`
+      : (x.label || `${day(x.first_run)} – ${day(x.last_run)}`);
+    tabs.innerHTML = tabs.hidden ? '' : SCORES.seasons.map((x, k) => `<button type="button" data-k="${k}" aria-pressed="${k === scoreSeason}">${SF.esc(tabLabel(x))}</button>`).join('');
     tabs.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { scoreSeason = +b.dataset.k; renderScores(); });
-    $('scores-lede').textContent = `Mean absolute error (MAE) against weather stations around Santa Fe, ${day(S.first_run)} – ${day(S.last_run)}. Each square: this model’s MAE relative to HRRR, the 3${TS}km model it starts from.`;
+    const span = S.rolling
+      ? `rolling ${S.window_days || 30}-day window, ${day(S.first_run)} – ${day(S.last_run)} (${S.runs} runs, updated daily)`
+      : `${day(S.first_run)} – ${day(S.last_run)} (${S.runs} runs)`;
+    $('scores-lede').textContent = `Mean absolute error (MAE) against weather stations around Santa Fe, ${span}. Each square: this model’s MAE relative to HRRR, the 3${TS}km model it starts from.`;
     // the scorecard (after WeatherBench's): a row per measure and network, a column per lead time and one for all of
     // them; each square is this model's MAE against HRRR's, in per cent. Confidence (p_ahead, build_scores.py): the
     // share of 1,000 block-bootstrap resamples in which this model's MAE comes out lower. Solid: the 95% interval of
@@ -185,8 +199,9 @@ export function initScores({ SF, $ }) {
     $('sc-notes').innerHTML = [
       `Confidence: block bootstrap over the ${S.runs} run days, 1,000 resamples. 95% CI: one model’s MAE is lower in at least 975 of them; 80% CI: at least 900. Differences under ${SF.unit() === 'C' ? '0.1' : '0.2'}${TS}${SF.tu()}, 0.3${TS}mph, 0.2${TS}in of snow depth or 0.02${TS}in of rain count as no difference.`,
       'This model is scored where this page reads it: the 333 m grid near Santa Fe, the 1 km grid elsewhere.',
-      home ? `Home stations often sit low and sheltered, so both models are biased windy there: HRRR by ${home.hrrr_bias.toFixed(1)}${TS}mph, this model by ${home.woof_bias.toFixed(1)}.` : '',
+      home && Number.isFinite(home.hrrr_bias) && Number.isFinite(home.woof_bias) ? `Home stations often sit low and sheltered, so both models are biased windy there: HRRR by ${home.hrrr_bias.toFixed(1)}${TS}mph, this model by ${home.woof_bias.toFixed(1)}.` : '',
       ...few.map(m => `${SF.esc(m.what)} is not scored yet: only ${m.days} of the ${S.runs} days had any.`),
+      S.rolling && S.scored_utc ? `Last updated ${day(S.scored_utc)}.` : '',
       `Setup scored: ${SF.esc(S.physics)}, as live.`,
     ].filter(Boolean).map(t => `<span>${t}</span>`).join(' ');
   }

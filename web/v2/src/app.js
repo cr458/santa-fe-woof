@@ -208,7 +208,6 @@ boot().then(D => {
     skipOnly: 'snowlvl',
     fill: { alpha: 1, raw: true, stepped: ['freeze'] },
     after: () => {},
-    overlay: (ctx, M) => drawAlertAreas(ctx, M),
     afterFill: (ctx, M) => drawNest(ctx, M),
     drawTerrain: () => {},
     labels: () => [],
@@ -552,7 +551,7 @@ boot().then(D => {
     const j = await withZones(fetch(window.SF_ALERTS_URL, { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null));
     const before = JSON.stringify(AL.list.map(a => a.id)) + AL.ok;
     takeAlerts(j);
-    if (JSON.stringify(AL.list.map(a => a.id)) + AL.ok !== before) { if (belowMod) belowMod.resetSel(); A.render(); A.M.draw(); }
+    if (JSON.stringify(AL.list.map(a => a.id)) + AL.ok !== before) { if (belowMod) belowMod.resetSel(); A.render(); }
   }
   const alertsHere = s => (AL.ok && AL.list.length && Number.isFinite(s.lat) ? alertsAt(AL.list, ZONES, s.lat, s.lon) : []);
   let AL_FMT = null;
@@ -563,95 +562,7 @@ boot().then(D => {
     const p = Object.fromEntries(AL_FMT.formatToParts(d).map(x => [x.type, x.value]));
     return `${p.weekday} ${p.hour}${p.minute !== '00' ? ':' + p.minute : ''}${TS}${String(p.dayPeriod || '').toLowerCase()}`;
   };
-  // the alerts at a map hour: in effect at any time in the hour around it (a frame is the top of an hour)
-  const alertsAtHour = h => {
-    const t = INIT + h * 3600e3;
-    return AL.ok ? AL.list.filter(a => { const on = Date.parse(a.onset || a.sent), end = Date.parse(a.ends || a.expires); return !(on > t + 30 * 60e3) && !(end <= t - 30 * 60e3); }) : [];
-  };
-  // the alerts for the whole-run snow map: in effect now or starting before the run ends
-  const alertsInRun = () => {
-    const tEnd = INIT + hrs[hrs.length - 1] * 3600e3, now = Date.now();
-    return AL.ok ? AL.list.filter(a => { const on = Date.parse(a.onset || a.sent), end = Date.parse(a.ends || a.expires); return !(on > tEnd) && !(end <= now); }) : [];
-  };
   const alColor = a => (/^#[0-9a-f]{6}$/i.test(a.color || '') ? a.color : '#111111');
-  // right under the map (13 Dec), above the place line, the map list, the time bar and the key: the alerts drawn on
-  // the map at this hour, and those that start later
-  function renderAlertKey(st) {
-    const el = $('alkey'), t = INIT + hrs[st.frame] * 3600e3, uniq = l => [...new Map(l.map(a => [a.event + a.color, a])).values()];
-    if (st.field === 'snowtot') {
-      const run = uniq(alertsInRun()), lean = a => (run.indexOf(a) % 2 ? '45deg' : '-45deg');
-      el.hidden = !run.length;
-      el.innerHTML = el.hidden ? '' : 'NWS alerts now or later in this run, outlined on the map: ' + run.map(a => `<span class="ak"><i class="ak-c" style="--c:${alColor(a)};--a:${lean(a)}"></i>${SF.esc(a.event)}</span>`).join(' ');
-      return;
-    }
-    const all = alertsAtHour(hrs[st.frame]), lean = a => (all.indexOf(a) % 2 ? '45deg' : '-45deg'), on = uniq(all), later = uniq(AL.ok ? AL.list.filter(a => Date.parse(a.onset || a.sent) > t + 30 * 60e3) : []);
-    el.hidden = !on.length && !later.length;
-    el.innerHTML = el.hidden ? '' : (on.length ? 'NWS alerts at this hour, outlined on the map: ' + on.map(a => `<span class="ak"><i class="ak-c" style="--c:${alColor(a)};--a:${lean(a)}"></i>${SF.esc(a.event)}</span>`).join(' ') : 'NWS alerts: none at this hour.') +
-      (later.length ? ` Later: ${later.map(a => `${SF.esc(a.event)} from ${SF.esc(alTime(a.onset))}`).join('; ')}.` : '');
-  }
-  // NWS alert areas at the hour shown (alertsAtHour), over everything else and under the labels: a dark line on the
-  // area's edge, a line in the alert's hazard-map colour just inside it, then a hatched band a few px wide, so even an
-  // area as big as the map leaves the forecast clear. Storm-based warnings by their own outline; the others by the
-  // zones they name, whose shared borders drop out (neighbouring zones share their border points exactly:
-  // scripts/build_nws_zones.py), leaving the edge of the whole area. The most important is drawn last, on top; a
-  // second alert's hatching leans the other way. Drawn by the map's overlay hook (core.js), so it is there from the
-  // first frame, before below.js and its roads arrive.
-  const AREAS = { k: '', list: [] };
-  let OFF = null;
-  const ringsPath = (c, rings) => { c.beginPath(); for (const P of rings) { c.moveTo(P[0], P[1]); for (let i = 2; i < P.length; i += 2) c.lineTo(P[i], P[i + 1]); c.closePath(); } };
-  const segPath = (c, S) => { c.beginPath(); for (let i = 0; i < S.length; i += 4) { c.moveTo(S[i], S[i + 1]); c.lineTo(S[i + 2], S[i + 3]); } };
-  // [lon, lat] -> model-cell coordinates (the map's drawing space)
-  const cellXY = (M, lon, lat) => { const g = D.g; return [(lon - g.lon0) / (g.lon1 - g.lon0) * M.GW, (g.lat1 - lat) / (g.lat1 - g.lat0) * M.GH]; };
-  const ringCells = (M, r) => { const P = new Float32Array(r.length * 2); r.forEach(([lon, lat], i) => { const [x, y] = cellXY(M, lon, lat); P[2 * i] = x; P[2 * i + 1] = y; }); return P; };
-  // [lon, lat] rings -> the edge of their union: the segments no two rings share, in cell coordinates
-  const edgeOf = (M, rings) => {
-    const n = new Map(), out = [];
-    for (const r of rings) for (let i = 1; i < r.length; i++) {
-      const u = r[i - 1], v = r[i];
-      if (u[0] === v[0] && u[1] === v[1]) continue;
-      const k = u[0] < v[0] || (u[0] === v[0] && u[1] < v[1]) ? `${u[0]},${u[1]},${v[0]},${v[1]}` : `${v[0]},${v[1]},${u[0]},${u[1]}`;
-      const e = n.get(k);
-      if (e) e.c++; else n.set(k, { u, v, c: 1 });
-    }
-    for (const e of n.values()) if (e.c === 1) out.push(...cellXY(M, e.u[0], e.u[1]), ...cellXY(M, e.v[0], e.v[1]));
-    return new Float32Array(out);
-  };
-  function drawAlertAreas(ctx, M) {
-    const on = M.field === 'snowtot' ? alertsInRun() : alertsAtHour(hrs[M.frame]), k = on.map(a => a.id).join('|') + '#' + (ZONES ? ZONES.length : 0);
-    if (k !== AREAS.k) {
-      AREAS.k = k;
-      AREAS.list = on.slice().reverse().map(a => {
-        const rr = a.polygons && a.polygons.length ? a.polygons : (ZONES || []).filter(z => (a.zones || []).includes(z.id)).flatMap(z => z.rings);
-        return { a, rings: rr.map(r => ringCells(M, r)), edge: edgeOf(M, rr) };
-      }).filter(x => x.rings.length);
-    }
-    if (!AREAS.list.length) return;
-    const s = M.s, d = M.dpr, T = [d * s, 0, 0, d * s, -M.X0 * s * d, -M.Y0 * s * d], W = M.W, H = M.H, BAND = 11;
-    if (!OFF) OFF = document.createElement('canvas');
-    if (OFF.width !== M.cv.width || OFF.height !== M.cv.height) { OFF.width = M.cv.width; OFF.height = M.cv.height; }
-    const o = OFF.getContext('2d');
-    AREAS.list.forEach(({ a, rings, edge }, n) => {
-      const back = (AREAS.list.length - 1 - n) % 2;
-      o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, OFF.width, OFF.height);
-      o.setTransform(...T); o.lineCap = o.lineJoin = 'round'; o.lineWidth = 2 * BAND / s; o.strokeStyle = '#000';
-      segPath(o, edge); o.stroke();                                                  // a band on both sides of the edge,
-      o.globalCompositeOperation = 'destination-in'; ringsPath(o, rings); o.fill();   // its inside half,
-      o.globalCompositeOperation = 'source-in'; o.setTransform(d, 0, 0, d, 0, 0);    // hatched
-      o.strokeStyle = alColor(a); o.lineWidth = 1.4; o.beginPath();
-      for (let x = -H; x < W + H; x += 6) { o.moveTo(x, back ? 0 : H); o.lineTo(x + H, back ? H : 0); }
-      o.stroke();
-      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.85; ctx.drawImage(OFF, 0, 0); ctx.restore();
-    });
-    ctx.save(); ctx.setTransform(...T); ctx.lineCap = ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#222'; ctx.lineWidth = 2.2 / s;
-    for (const { edge } of AREAS.list) { segPath(ctx, edge); ctx.stroke(); }
-    for (const { a, rings, edge } of AREAS.list) {
-      ctx.save(); ringsPath(ctx, rings); ctx.clip();
-      segPath(ctx, edge); ctx.lineWidth = 2 * 3 / s; ctx.strokeStyle = alColor(a); ctx.stroke();
-      ctx.restore();
-    }
-    ctx.restore();
-  }
   const alWhen = a => {
     const on = Date.parse(a.onset), end = a.ends ? `until ${alTime(a.ends)}` : a.expires ? `expires ${alTime(a.expires)}` : '';
     return [Number.isFinite(on) && on > Date.now() + 5 * 60e3 ? `from ${alTime(a.onset)}` : '', end].filter(Boolean).join(' ');
@@ -783,7 +694,6 @@ boot().then(D => {
     $('now').textContent = tot ? `${SF.tShort(D, hrs[0])} – ${SF.tShort(D, hrs[hrs.length - 1])}` : SF.tShort(D, h);
     SC.set(st.frame);
     renderKey(st.field, keyW);
-    renderAlertKey(st);
     $('msg').hidden = !st.msg; $('msg').textContent = st.msg;
     renderSaved(st);
     const R = ro && ro.inside ? hourly(ro.sel) : null;
@@ -851,7 +761,7 @@ boot().then(D => {
   }
   document.documentElement.classList.remove('boot');
   (D.firstReady || Promise.resolve()).then(() => requestAnimationFrame(() => $('mapbox').classList.remove('ld')));
-  if (D.alerts0 === undefined) D.alertsP.then(j => { takeAlerts(j); if (belowMod) belowMod.resetSel(); A.render(); A.M.draw(); });
+  if (D.alerts0 === undefined) D.alertsP.then(j => { takeAlerts(j); if (belowMod) belowMod.resetSel(); A.render(); });
 
   // a tap on the map opens that spot in the card. On phones and tablets the card is above the map, so always scroll
   // back up to it; no position check, because inside a frame as tall as the page (the Claude app) the card always
@@ -882,7 +792,7 @@ boot().then(D => {
   function ensureBelow() {
     if (belowP) return belowP;
     belowP = import('./below.js').then(m => m.initBelow({
-      D, A, SF, $, hrs, HAS, NAME, SHOW_HRRR, ORDER, style, WIDE, EDGE_DATA_ROOT,
+      D, A, SF, $, hrs, HAS, NAME, SHOW_HRRR, ORDER, style, WIDE, EDGE_DATA_ROOT, DEFAULT_ROOT,
       spot, openSaved, shortName, renderStatus, ST, INIT, nowFrame,
       alertsHere, refreshAlerts, AL, REP,
       markFinderBound: () => { finderBound = true; },

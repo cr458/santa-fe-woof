@@ -5,6 +5,7 @@
  * Santa Fe WOOF forecast prefix. Source Coop sends `Cache-Control: private, no-cache`
  * (`cf-cache-status: DYNAMIC`); proxying through Cloudflare Pages adds:
  *   - `live/latest.json`, `live/boot.json` and `live/boot-min.json`: 60 s edge cache + 5 min stale-while-revalidate (~20 ms TTFB)
+ *   - `live/scores.json`: 15 min edge cache + 5 min stale-while-revalidate (updated daily by verify_rolling.yml)
  *   - `live/runs/<cycle>/*`: 1 year immutable edge + browser cache (0 ms repeat loads!)
  *   - a run's `point.bin` and `dem_*.bin` are read in byte ranges (one spot's rows, about 1 KB): those pass straight
  *     through to Source Cooperative and back (206), not cached here and not logged, so a spot's forecast never needs
@@ -17,9 +18,9 @@
 const UPSTREAM_ROOT =
   "https://data.source.coop/geovibes/aeromancy/forecasts/santa-fe-woof";
 
-// Strict allow-list: only live/latest.json, live/boot*.json, and immutable live/runs/<cycle>/... files
+// Strict allow-list: only live/latest.json, live/scores.json, live/boot*.json, and immutable live/runs/<cycle>/... files
 const ALLOWED_PATH_RE =
-  /^live\/(?:latest\.json|boot(?:-(?:min|extra))?\.json|runs\/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}Z\/[A-Za-z0-9_./-]+\.(?:json|geojson|png|bin))$/;
+  /^live\/(?:latest\.json|scores\.json|boot(?:-(?:min|extra))?\.json|runs\/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}Z\/[A-Za-z0-9_./-]+\.(?:json|geojson|png|bin))$/;
 // point.bin is only served in ranges: one simple range of at most this many bytes
 const RANGE_RE = /^bytes=(\d{1,9})-(\d{1,9})$/;
 const MAX_RANGE = 65536;
@@ -47,10 +48,11 @@ export async function onRequest(context) {
   }
 
   const isBoot = /^live\/boot(?:-(?:min|extra))?\.json$/.test(relPath);
+  const isScores = relPath === "live/scores.json";
   const isLatest = relPath === "live/latest.json" || isBoot;
   const reqUrl = new URL(context.request.url);
   const rawV = reqUrl.searchParams.get("v");
-  const rev = !isLatest && rawV && /^[A-Za-z0-9._-]{1,32}$/.test(rawV) ? rawV : "";
+  const rev = !isLatest && !isScores && rawV && /^[A-Za-z0-9._-]{1,32}$/.test(rawV) ? rawV : "";
   const canonicalBase = `${reqUrl.origin}${reqUrl.pathname}${rev ? `?v=${rev}` : ""}`;
 
   if (relPath.endsWith(".bin")) {
@@ -102,7 +104,9 @@ export async function onRequest(context) {
 
   const cacheControl = isLatest
     ? "public, max-age=30, s-maxage=60, stale-while-revalidate=60"
-    : "public, max-age=31536000, s-maxage=31536000, immutable";
+    : isScores
+      ? "public, max-age=300, s-maxage=900, stale-while-revalidate=300"
+      : "public, max-age=31536000, s-maxage=31536000, immutable";
 
   const cache = caches.default;
   const cacheKey = new Request(canonicalBase, { method: "GET" });
