@@ -25,6 +25,7 @@ import argparse
 import datetime as dt
 import gzip
 import hashlib
+import http.client
 import json
 import os
 import shutil
@@ -32,6 +33,7 @@ import subprocess
 import sys
 import tarfile
 import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -68,22 +70,38 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def download_file(url: str, dest: Path, expected_sha256: str | None = None) -> float:
+def download_file(
+    url: str,
+    dest: Path,
+    expected_sha256: str | None = None,
+    retries: int = 3,
+    backoff_s: tuple[int, ...] = (3, 10, 25),
+) -> float:
     t0 = time.time()
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.exists() and expected_sha256 and sha256_file(dest) == expected_sha256:
         return 0.0
     tmp = dest.with_suffix(dest.suffix + ".part")
-    req = urllib.request.Request(url, headers={"User-Agent": "sf-woof-live/1.0"})
-    with urllib.request.urlopen(req, timeout=600) as r, tmp.open("wb") as f:
-        shutil.copyfileobj(r, f, length=4 << 20)
-    if expected_sha256:
-        got = sha256_file(tmp)
-        if got != expected_sha256:
+    max_attempts = max(1, 1 + retries)
+    for attempt in range(max_attempts):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "sf-woof-live/1.0"})
+            with urllib.request.urlopen(req, timeout=600) as r, tmp.open("wb") as f:
+                shutil.copyfileobj(r, f, length=4 << 20)
+            if expected_sha256:
+                got = sha256_file(tmp)
+                if got != expected_sha256:
+                    raise RuntimeError(f"SHA-256 mismatch for {url}: got {got}, expected {expected_sha256}")
+            tmp.replace(dest)
+            return time.time() - t0
+        except (urllib.error.URLError, urllib.error.HTTPError, http.client.IncompleteRead, TimeoutError, OSError, RuntimeError) as e:
             tmp.unlink(missing_ok=True)
-            raise RuntimeError(f"SHA-256 mismatch for {url}: got {got}, expected {expected_sha256}")
-    tmp.replace(dest)
-    return time.time() - t0
+            if attempt + 1 >= max_attempts:
+                raise
+            wait = backoff_s[min(attempt, len(backoff_s) - 1)]
+            log(f"[download retry {attempt + 1}/{max_attempts - 1}] {url} failed ({str(e)[:160]}); sleeping {wait}s...")
+            time.sleep(wait)
+    raise RuntimeError(f"Download failed for {url}")
 
 
 def restore_cache(
@@ -200,16 +218,37 @@ def cpu_quota() -> int:
 def install_woof_venv(venv: Path) -> dict:
     """Install uv + pinned WOOF venv only (safe to overlap in parallel with restore_cache)."""
     t0 = time.time()
+    backoff_s = (5, 15)
     if not shutil.which("uv"):
-        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "uv"], check=True)
+        for attempt in range(3):
+            try:
+                subprocess.run([sys.executable, "-m", "pip", "install", "-q", "uv"], check=True)
+                break
+            except Exception as e:
+                if attempt >= len(backoff_s):
+                    raise
+                wait = backoff_s[attempt]
+                log(f"[install retry {attempt + 1}/2] pip install uv failed ({e}); sleeping {wait}s...")
+                time.sleep(wait)
     woof_bin = venv / "bin" / "woof"
     if not woof_bin.exists():
-        subprocess.run(["uv", "venv", "-q", str(venv), "--python", "3.13"], check=True)
-        subprocess.run(
-            ["uv", "pip", "install", "-q", "--python", str(venv / "bin" / "python"),
-             f"recast-woof[all-cu12]=={WOOF_VERSION}", "boto3", "pillow", "scipy"],
-            check=True,
-        )
+        for attempt in range(3):
+            try:
+                if attempt > 0:
+                    shutil.rmtree(venv, ignore_errors=True)
+                subprocess.run(["uv", "venv", "-q", str(venv), "--python", "3.13"], check=True)
+                subprocess.run(
+                    ["uv", "pip", "install", "-q", "--python", str(venv / "bin" / "python"),
+                     f"recast-woof[all-cu12]=={WOOF_VERSION}", "boto3", "pillow", "scipy"],
+                    check=True,
+                )
+                break
+            except Exception as e:
+                if attempt >= len(backoff_s):
+                    raise
+                wait = backoff_s[attempt]
+                log(f"[install retry {attempt + 1}/2] woof venv install failed ({e}); sleeping {wait}s...")
+                time.sleep(wait)
     return {"install_s": round(time.time() - t0, 1)}
 
 
@@ -981,6 +1020,15 @@ def main() -> None:
             "--work-dir", str(args.work_dir), "--extract-run-dir", str(run_dir),
         ], env=env, check=True)
         qa = json.loads((out_dir / "qa.json").read_text())
+    # Reclaim raw wrfout/checkpoint disk (~33 GiB) once QA passes and slim .npz files exist
+    if (
+        qa["pass"]
+        and run_dir == args.work_dir / "sim_out"
+        and (out_dir / "d01_sfc.npz").is_file()
+        and (out_dir / "d02_sfc.npz").is_file()
+    ):
+        shutil.rmtree(run_dir, ignore_errors=True)
+        log("Reclaimed raw sim_out directory after QA pass")
     site_ok = False
     if qa["pass"] and args.site_converter and args.site_converter.exists() and (out_dir / "d01_sfc.npz").exists() and (out_dir / "d02_sfc.npz").exists():
         t_site = time.time()

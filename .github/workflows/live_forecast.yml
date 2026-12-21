@@ -47,9 +47,18 @@ on:
         description: "Update live/latest.json after QA + Icechunk commit"
         type: boolean
         default: true
-  # Automated 2x/day 00Z + 12Z runs (01:20Z & 13:20Z = 6:20 am & 6:20 pm MST):
+      force_recompute:
+        description: "Re-run CPU prep and GPU sim even if QA-passed outputs already exist for this cycle"
+        type: boolean
+        default: false
+      postprocess_only:
+        description: "Skip CPU prep and GPU sim; rebuild web bundle + Icechunk from already-published .npz"
+        type: boolean
+        default: false
+  # Automated 2x/day 00Z + 12Z runs with staggered backup triggers (01:25Z/02:15Z & 13:25Z/14:15Z UTC):
   schedule:
-    - cron: "20 1,13 * * *"
+    - cron: "25 1,13 * * *"
+    - cron: "15 2,14 * * *"
 
 permissions:
   id-token: write   # Native GitHub OIDC -> Source Cooperative STS (refreshed automatically post-sim!)
@@ -115,12 +124,17 @@ jobs:
       - name: Install uv, Colab CLI, CPU WOOF 1.2.2, and Icechunk/Zarr env
         if: ${{ steps.window_check.outputs.skip != 'true' }}
         run: |
-          curl -LsSf https://astral.sh/uv/install.sh | sh
+          curl -LsSf --retry 3 --retry-delay 5 https://astral.sh/uv/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/uv" tool install google-colab-cli
           "$HOME/.local/bin/uv" venv /tmp/woof-ops-env --python 3.13
-          "$HOME/.local/bin/uv" pip install --python /tmp/woof-ops-env/bin/python \
-            "recast-woof[geog]==1.2.2" "icechunk>=2.0" "zarr>=3.0" boto3 netCDF4 numpy scipy pillow
+          for i in 1 2 3; do
+            "$HOME/.local/bin/uv" pip install --python /tmp/woof-ops-env/bin/python \
+              "recast-woof[geog]==1.2.2" "icechunk>=2.0" "zarr>=3.0" boto3 netCDF4 numpy scipy pillow && break
+            echo "uv pip install attempt $i failed; retrying in 10s..."
+            if [ "$i" -eq 3 ]; then exit 1; fi
+            sleep 10
+          done
 
       - name: Configure headless Colab CLI OAuth token from repo secret
         if: ${{ steps.window_check.outputs.skip != 'true' && inputs.compute != 'runpod' }}
@@ -152,8 +166,17 @@ jobs:
             FLIP_FLAG="--flip-latest"
           fi
           SKIP_LIVE_FLAG=""
+          WAIT_FLAG=""
           if [ "${{ github.event_name == 'schedule' }}" = "true" ]; then
             SKIP_LIVE_FLAG="--skip-if-live"
+            WAIT_FLAG="--wait-for-synoptic"
+          fi
+          EXTRA_FLAGS=""
+          if [ "${{ inputs.force_recompute }}" = "true" ]; then
+            EXTRA_FLAGS="$EXTRA_FLAGS --force-recompute"
+          fi
+          if [ "${{ inputs.postprocess_only }}" = "true" ]; then
+            EXTRA_FLAGS="$EXTRA_FLAGS --postprocess-only"
           fi
           /tmp/woof-ops-env/bin/python -u ops/run_live_scheduler.py \
             --cycle "${{ inputs.cycle || 'latest' }}" \
@@ -167,4 +190,22 @@ jobs:
             --gpu "${{ inputs.gpu || 'L4' }}" --allow-fallback \
             --min-cu-balance 4.0 \
             --runpod-max-price 0.95 \
-            $FLIP_FLAG $SKIP_LIVE_FLAG
+            $FLIP_FLAG $SKIP_LIVE_FLAG $WAIT_FLAG $EXTRA_FLAGS
+
+      - name: Sweep any stale RunPod forecast pods (> 3.5 h old)
+        if: always() && steps.window_check.outputs.skip != 'true'
+        env:
+          RUNPOD_API_KEY: ${{ secrets.RUNPOD_API_KEY }}
+        run: |
+          if [ -n "$RUNPOD_API_KEY" ]; then
+            python3 ops/runpod_runner.py --sweep-stale || true
+          fi
+
+      - name: Ping failure healthcheck if job failed
+        if: failure() && steps.window_check.outputs.skip != 'true'
+        env:
+          SF_WOOF_HEALTHCHECK_URL: ${{ secrets.SF_WOOF_HEALTHCHECK_URL }}
+        run: |
+          if [ -n "$SF_WOOF_HEALTHCHECK_URL" ]; then
+            curl -fsS --max-time 10 "${SF_WOOF_HEALTHCHECK_URL%/}/fail" || true
+          fi

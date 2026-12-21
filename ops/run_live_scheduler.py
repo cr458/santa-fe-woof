@@ -27,11 +27,13 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
 import tempfile
 import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -60,6 +62,19 @@ NEST_POLYGON_GEOJSON = {
 
 def log(msg: str) -> None:
     print(f"[{dt.datetime.now(dt.timezone.utc):%H:%M:%S}Z] {msg}", flush=True)
+
+
+def _s3_call_with_retry(desc: str, fn, backoff_s: tuple[int, ...] = (5, 15, 30)):
+    """Retry transient Source Coop S3 / STS / HTTP 5xx / timeout errors."""
+    for attempt in range(1 + len(backoff_s)):
+        try:
+            return fn()
+        except Exception as e:
+            if attempt >= len(backoff_s):
+                raise
+            wait = backoff_s[attempt]
+            log(f"[S3 retry {attempt + 1}/{len(backoff_s)}] {desc} failed ({str(e)[:160]}); sleeping {wait}s...")
+            time.sleep(wait)
 
 
 def log_alloc(entry: dict) -> None:
@@ -91,23 +106,31 @@ def mint_fresh_sts(session_name: str = "sf-woof-live") -> dict[str, str]:
         "sts",
         endpoint_url="https://data.source.coop/.sts",
         region_name="us-west-2",
-        config=Config(signature_version=UNSIGNED),
+        config=Config(
+            signature_version=UNSIGNED,
+            retries={"max_attempts": 3, "mode": "standard"},
+            connect_timeout=15,
+            read_timeout=30,
+        ),
     )
 
     oidc_url = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL")
     oidc_tok = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
     if oidc_url and oidc_tok:
         try:
-            req = urllib.request.Request(
-                f"{oidc_url}&audience=https://data.source.coop",
-                headers={"Authorization": f"bearer {oidc_tok}"},
-            )
-            jwt_tok = json.loads(urllib.request.urlopen(req, timeout=20).read())["value"]
-            resp = sts_client.assume_role_with_web_identity(
-                RoleArn=DEFAULT_ROLE_ARN,
-                RoleSessionName=safe_name,
-                WebIdentityToken=jwt_tok,
-            )["Credentials"]
+            def _mint_oidc():
+                req = urllib.request.Request(
+                    f"{oidc_url}&audience=https://data.source.coop",
+                    headers={"Authorization": f"bearer {oidc_tok}"},
+                )
+                jwt_tok = json.loads(urllib.request.urlopen(req, timeout=20).read())["value"]
+                return sts_client.assume_role_with_web_identity(
+                    RoleArn=DEFAULT_ROLE_ARN,
+                    RoleSessionName=safe_name,
+                    WebIdentityToken=jwt_tok,
+                )["Credentials"]
+
+            resp = _s3_call_with_retry(f"STS OIDC mint ({safe_name})", _mint_oidc, backoff_s=(3, 8, 20))
             log(f"Minted fresh 1-h STS token via GitHub OIDC ({safe_name})")
             return {
                 "AWS_ACCESS_KEY_ID": resp["AccessKeyId"],
@@ -121,11 +144,15 @@ def mint_fresh_sts(session_name: str = "sf-woof-live") -> dict[str, str]:
 
     sa_tok = os.environ.get("SOURCE_COOP_SA_TOKEN", "").strip()
     if sa_tok:
-        resp = sts_client.assume_role_with_web_identity(
-            RoleArn=DEFAULT_ROLE_ARN,
-            RoleSessionName=safe_name,
-            WebIdentityToken=sa_tok,
-        )["Credentials"]
+        resp = _s3_call_with_retry(
+            f"STS SA mint ({safe_name})",
+            lambda: sts_client.assume_role_with_web_identity(
+                RoleArn=DEFAULT_ROLE_ARN,
+                RoleSessionName=safe_name,
+                WebIdentityToken=sa_tok,
+            )["Credentials"],
+            backoff_s=(3, 8, 20),
+        )
         log(f"Minted fresh 1-h STS token via scoped SA secret ({safe_name})")
         return {
             "AWS_ACCESS_KEY_ID": resp["AccessKeyId"],
@@ -179,9 +206,63 @@ def resolve_latest_hrrr_cycle(hours: int = 48) -> str:
     raise RuntimeError(f"Could not find a recent HRRR cycle with f{hours:02d} posted on AWS S3.")
 
 
+def _hrrr_cycle_ready(cycle: str, hours: int) -> bool:
+    cand = dt.datetime.strptime(cycle.rstrip("Z"), "%Y-%m-%dT%H").replace(tzinfo=dt.timezone.utc)
+    url = f"https://noaa-hrrr-bdp-pds.s3.amazonaws.com/hrrr.{cand:%Y%m%d}/conus/hrrr.t{cand:%H}z.wrfnatf{hours:02d}.grib2"
+    try:
+        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "sf-woof/1.0"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
+def wait_for_synoptic_hrrr_cycle(hours: int = 48, max_wait_s: int = 1500, poll_s: int = 60) -> str:
+    """Inside 00Z (01:00-03:30Z) or 12Z (13:00-15:30Z) windows, wait for that synoptic HRRR f<hours>."""
+    now = dt.datetime.now(dt.timezone.utc)
+    hm = now.hour * 100 + now.minute
+    if 100 <= hm <= 330:
+        target = now.replace(hour=0, minute=0, second=0, microsecond=0).strftime("%Y-%m-%dT%H")
+    elif 1300 <= hm <= 1530:
+        target = now.replace(hour=12, minute=0, second=0, microsecond=0).strftime("%Y-%m-%dT%H")
+    else:
+        return resolve_latest_hrrr_cycle(hours)
+
+    t0 = time.time()
+    while True:
+        if _hrrr_cycle_ready(target, hours):
+            return target
+        elapsed = time.time() - t0
+        if elapsed >= max_wait_s:
+            log(f"WARNING: HRRR {target}Z f{hours:02d} still unavailable after {int(elapsed)}s; falling back to latest posted cycle.")
+            return resolve_latest_hrrr_cycle(hours)
+        log(f"Waiting for HRRR {target}Z f{hours:02d} (elapsed {int(elapsed)}s/{max_wait_s}s); retrying in {poll_s}s...")
+        time.sleep(poll_s)
+
+
+def _download_atomic_retry(url: str, dest: Path, backoff_s: tuple[int, ...] = (5, 15, 30)) -> None:
+    tmp = dest.with_suffix(dest.suffix + ".part")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+
+    def _one():
+        try:
+            with urllib.request.urlopen(url, timeout=600) as r, tmp.open("wb") as f:
+                shutil.copyfileobj(r, f, 4 << 20)
+            tmp.replace(dest)
+        except Exception:
+            tmp.unlink(missing_ok=True)
+            raise
+
+    _s3_call_with_retry(f"download {dest.name}", _one, backoff_s=backoff_s)
+
+
 def ensure_cpu_prep_cache() -> None:
     """Restore open-licensed static assets locally for free CPU prep (idempotent)."""
-    manifest = json.loads(urllib.request.urlopen(f"{CACHE_URL}/manifest.json", timeout=30).read())
+    manifest = _s3_call_with_retry(
+        "fetch cache manifest.json",
+        lambda: json.loads(urllib.request.urlopen(f"{CACHE_URL}/manifest.json", timeout=30).read()),
+        backoff_s=(3, 10, 25),
+    )
     home = Path.home()
     staging = Path(tempfile.mkdtemp(prefix="sf_prep_cache_"))
     try:
@@ -197,9 +278,7 @@ def ensure_cpu_prep_cache() -> None:
                 dest = home / info["restore_path"].removeprefix("/root/")
                 if dest.exists() and dest.stat().st_size == info["bytes"]:
                     return
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                with urllib.request.urlopen(url, timeout=600) as r, dest.open("wb") as f:
-                    shutil.copyfileobj(r, f, 4 << 20)
+                _download_atomic_retry(url, dest)
             else:
                 rdir = home / info["restore_dir"].removeprefix("/root/")
                 markers = {
@@ -213,8 +292,7 @@ def ensure_cpu_prep_cache() -> None:
                     return
                 rdir.mkdir(parents=True, exist_ok=True)
                 arc = staging / fname
-                with urllib.request.urlopen(url, timeout=600) as r, arc.open("wb") as f:
-                    shutil.copyfileobj(r, f, 4 << 20)
+                _download_atomic_retry(url, arc)
                 with tarfile.open(arc, "r:*") as tf:
                     tf.extractall(rdir, filter="data")
                 arc.unlink(missing_ok=True)
@@ -298,12 +376,17 @@ def run_free_cpu_prep(
 
     # Stage 1: fetch actual .idx-subset HRRR files (~21 GiB for 48 h)
     log(f"Stage 1/3: woof fetch HRRR idx-subset cycle={cyc_clean} hours={hours} ncpu={ncpu}")
-    subprocess.run([
+    fetch_cmd = [
         woof_cpu_bin, "fetch", "--source", "hrrr",
         "--cycle", cyc_clean, "--hours", str(hours),
         "--transport", "s3", "--mode", "idx-subset",
         "--out", str(downloads),
-    ], env=env, check=True)
+    ]
+    _s3_call_with_retry(
+        f"woof fetch HRRR {cyc_clean}",
+        lambda: subprocess.run(fetch_cmd, env=env, check=True),
+        backoff_s=(10, 30),
+    )
 
     manifest_src = downloads / "SHA256SUMS"
     manifest_copy = work_dir / "hrrr-source-SHA256SUMS"
@@ -629,17 +712,26 @@ def collect_colab_failure_diagnostics(
         log(f"WARNING: failed-run crash bundle upload error ({e})")
 
 
-def _s3_call_with_retry(desc: str, fn, backoff_s: tuple[int, ...] = (5, 15, 30)):
-    """Retry transient Source Coop S3 5xx / timeout errors."""
-    for attempt in range(1 + len(backoff_s)):
-        try:
-            return fn()
-        except Exception as e:
-            if attempt >= len(backoff_s):
-                raise
-            wait = backoff_s[attempt]
-            log(f"[S3 retry {attempt + 1}/{len(backoff_s)}] {desc} failed ({str(e)[:160]}); sleeping {wait}s...")
-            time.sleep(wait)
+def _has_published_sim(cycle: str) -> bool:
+    """Return True if provenance.json (qa.pass=True) and all 4 slim .npz files already exist on Source Coop."""
+    cyc_z = cycle if cycle.endswith("Z") else f"{cycle}Z"
+    base_url = f"{PUBLIC_BASE}/live/runs/{cyc_z}"
+    try:
+        req = urllib.request.Request(f"{base_url}/provenance.json", headers={"User-Agent": "sf-woof/1.0"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            if r.status != 200:
+                return False
+            prov = json.loads(r.read())
+        if prov.get("qa", {}).get("pass") is not True:
+            return False
+        for fn in ("d01_sfc.npz", "d02_sfc.npz", "d01_static.npz", "d02_static.npz"):
+            hreq = urllib.request.Request(f"{base_url}/{fn}", method="HEAD", headers={"User-Agent": "sf-woof/1.0"})
+            with urllib.request.urlopen(hreq, timeout=15) as hr:
+                if hr.status != 200:
+                    return False
+        return True
+    except Exception:
+        return False
 
 
 def flip_latest_manifest(
@@ -855,16 +947,31 @@ def main() -> None:
     ap.add_argument("--flip-latest", action="store_true")
     ap.add_argument("--skip-if-live", action="store_true",
                     help="Skip cleanly (rc=0) if live/latest.json already has cycle >= resolved cycle")
+    ap.add_argument("--wait-for-synoptic", action="store_true",
+                    help="Inside 00Z/12Z cron windows, wait up to 25 min for that synoptic HRRR cycle")
+    ap.add_argument("--force-recompute", action="store_true",
+                    help="Re-run CPU prep and GPU sim even if QA-passed .npz outputs already exist")
+    ap.add_argument("--postprocess-only", action="store_true",
+                    help="Skip CPU prep and GPU sim; run postprocess_site_and_icechunk from published .npz")
     ap.add_argument("--skip-icechunk", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
     if args.physics_choices is None:
         args.physics_choices = DEFAULT_PHYSICS_CHOICES if args.profile == DEFAULT_PROFILE else ""
 
-    colab_bin = find_colab_bin()
-    cycle = resolve_latest_hrrr_cycle(args.hours) if args.cycle == "latest" else args.cycle.rstrip("Z")
+    def _on_sigterm(_signum, _frame):
+        log("Received SIGTERM; running cleanup handlers...")
+        raise SystemExit(143)
 
-    if args.skip_if_live:
+    signal.signal(signal.SIGTERM, _on_sigterm)
+
+    colab_bin = find_colab_bin()
+    if args.cycle == "latest":
+        cycle = wait_for_synoptic_hrrr_cycle(args.hours) if args.wait_for_synoptic else resolve_latest_hrrr_cycle(args.hours)
+    else:
+        cycle = args.cycle.rstrip("Z")
+
+    if args.skip_if_live and not args.force_recompute and not args.postprocess_only:
         try:
             cur_latest = json.loads(urllib.request.urlopen(f"{PUBLIC_BASE}/live/latest.json", timeout=15).read())
             live_cyc = str(cur_latest.get("cycle", "")).rstrip("Z")
@@ -873,6 +980,40 @@ def main() -> None:
                 return
         except Exception as e:
             log(f"Warning: could not check live/latest.json for --skip-if-live ({e}); proceeding.")
+
+    if args.postprocess_only:
+        if not _has_published_sim(cycle):
+            log(f"ERROR: --postprocess-only requested for {cycle}Z, but QA-passed .npz outputs are missing.")
+            sys.exit(2)
+        sts_final = mint_fresh_sts(session_name=f"sf-ic-{cycle.replace(':', '')}")
+        bundle_bytes, icechunk_ok = postprocess_site_and_icechunk(
+            cycle, sts_final, args.icechunk_python,
+            skip_icechunk=args.skip_icechunk,
+            flip_latest=args.flip_latest,
+            hours=args.hours,
+            profile=args.profile,
+        )
+        if not icechunk_ok:
+            log(f"LIVE FORECAST FLIPPED ({cycle}Z), BUT ICECHUNK APPEND FAILED AFTER RETRIES — catch-up needed!")
+            sys.exit(1)
+        log(f"END-TO-END POSTPROCESS-ONLY COMPLETE: {cycle}Z ({bundle_bytes/1e6:.2f} MB)")
+        return
+
+    if not args.force_recompute and _has_published_sim(cycle):
+        log(f"Found QA-passed published sim outputs for {cycle}Z; skipping CPU prep & GPU ($0 reuse) and running postprocess only!")
+        sts_final = mint_fresh_sts(session_name=f"sf-ic-{cycle.replace(':', '')}")
+        bundle_bytes, icechunk_ok = postprocess_site_and_icechunk(
+            cycle, sts_final, args.icechunk_python,
+            skip_icechunk=args.skip_icechunk,
+            flip_latest=args.flip_latest,
+            hours=args.hours,
+            profile=args.profile,
+        )
+        if not icechunk_ok:
+            log(f"LIVE FORECAST FLIPPED ({cycle}Z), BUT ICECHUNK APPEND FAILED AFTER RETRIES — catch-up needed!")
+            sys.exit(1)
+        log(f"END-TO-END RESUMED LIVE FORECAST COMPLETE: {cycle}Z ({bundle_bytes/1e6:.2f} MB)")
+        return
 
     sys.path.insert(0, str(ROOT / "ops"))
     import runpod_runner

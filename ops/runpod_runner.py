@@ -37,6 +37,9 @@ DEFAULT_GPU_LADDER: list[tuple[str, str]] = [
     ("NVIDIA RTX A5000", "COMMUNITY"),
     ("NVIDIA RTX 4000 Ada Generation", "COMMUNITY"),
     ("NVIDIA GeForce RTX 4090", "COMMUNITY"),
+    ("NVIDIA RTX 3090", "COMMUNITY"),
+    ("NVIDIA RTX A6000", "COMMUNITY"),
+    ("NVIDIA RTX A6000", "SECURE"),
     ("NVIDIA L4", "SECURE"),
     ("NVIDIA GeForce RTX 4090", "SECURE"),
 ]
@@ -63,6 +66,9 @@ class _RunPodHTTPError(RuntimeError):
         self.status = status
 
 
+RETRYABLE_HTTP_STATUS = frozenset({429, 500, 502, 503, 504, 520, 522, 524})
+
+
 def rest_request(
     api_key: str,
     method: str,
@@ -70,7 +76,9 @@ def rest_request(
     body: dict | None = None,
     *,
     timeout: int = 30,
-) -> dict | None:
+    retries: int = 3,
+    backoff_s: tuple[int, ...] = (2, 5, 10),
+) -> dict | list | None:
     url = f"{RUNPOD_REST}/{path.lstrip('/')}"
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -81,16 +89,30 @@ def rest_request(
     if body is not None:
         headers["Content-Type"] = "application/json"
         data = json.dumps(body).encode("utf-8")
-    req = urllib.request.Request(url, data=data, headers=headers, method=method)
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            raw = r.read()
-            if r.status == 204 or not raw:
-                return None
-            return json.loads(raw)
-    except urllib.error.HTTPError as e:
-        err_body = e.read().decode("utf-8", errors="replace")[:400]
-        raise _RunPodHTTPError(e.code, f"RunPod REST {method} {path} HTTP {e.code}: {err_body}") from e
+    max_attempts = max(1, 1 + retries)
+    for attempt in range(max_attempts):
+        req = urllib.request.Request(url, data=data, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                raw = r.read()
+                if r.status == 204 or not raw:
+                    return None
+                return json.loads(raw)
+        except urllib.error.HTTPError as e:
+            err_body = e.read().decode("utf-8", errors="replace")[:400]
+            err = _RunPodHTTPError(e.code, f"RunPod REST {method} {path} HTTP {e.code}: {err_body}")
+            if e.code not in RETRYABLE_HTTP_STATUS or attempt + 1 >= max_attempts:
+                raise err from e
+            wait = backoff_s[min(attempt, len(backoff_s) - 1)]
+            _log(f"REST {method} {path} HTTP {e.code}; retry {attempt + 1}/{max_attempts - 1} in {wait}s")
+            time.sleep(wait)
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            if attempt + 1 >= max_attempts:
+                raise
+            wait = backoff_s[min(attempt, len(backoff_s) - 1)]
+            _log(f"REST {method} {path} error ({str(e)[:120]}); retry {attempt + 1}/{max_attempts - 1} in {wait}s")
+            time.sleep(wait)
+    return None
 
 
 def get_account_balance(api_key: str) -> float:
@@ -111,16 +133,74 @@ def get_gpu_prices(api_key: str) -> dict[str, dict[str, float]]:
 
 
 def terminate_pod(api_key: str, pod_id: str) -> None:
-    try:
-        rest_request(api_key, "DELETE", f"/pods/{pod_id}", timeout=30)
-        _log(f"Terminated pod {pod_id}")
-    except _RunPodHTTPError as e:
-        if e.status == 404:
-            _log(f"Pod {pod_id} already terminated (404)")
-        else:
-            _log(f"WARNING: terminate pod {pod_id} error: {e}")
-    except Exception as e:
-        _log(f"WARNING: terminate pod {pod_id} error: {e}")
+    backoff_s = (2, 5, 10, 20)
+    for attempt in range(5):
+        try:
+            rest_request(api_key, "DELETE", f"/pods/{pod_id}", timeout=30, retries=0)
+            _log(f"Terminated pod {pod_id}")
+            return
+        except _RunPodHTTPError as e:
+            if e.status == 404:
+                _log(f"Pod {pod_id} already terminated (404)")
+                return
+            if attempt >= len(backoff_s):
+                _log(f"WARNING: terminate pod {pod_id} failed after 5 attempts: {e}")
+                return
+            wait = backoff_s[attempt]
+            _log(f"terminate pod {pod_id} attempt {attempt + 1}/5 failed ({e}); sleeping {wait}s...")
+            time.sleep(wait)
+        except Exception as e:
+            if attempt >= len(backoff_s):
+                _log(f"WARNING: terminate pod {pod_id} failed after 5 attempts: {e}")
+                return
+            wait = backoff_s[attempt]
+            _log(f"terminate pod {pod_id} attempt {attempt + 1}/5 failed ({e}); sleeping {wait}s...")
+            time.sleep(wait)
+
+
+def _pod_age_seconds(pod: dict, now_ts: float) -> float | None:
+    up = pod.get("uptimeSeconds")
+    if isinstance(up, (int, float)) and up >= 0:
+        return float(up)
+    for key in ("createdAt", "lastStatusChange"):
+        raw = pod.get(key)
+        if not raw or not isinstance(raw, str):
+            continue
+        try:
+            ts = dt.datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=dt.timezone.utc)
+            return max(0.0, now_ts - ts.timestamp())
+        except Exception:
+            continue
+    return None
+
+
+def sweep_stale_pods(
+    api_key: str,
+    *,
+    max_age_s: int = 12600,
+    name_prefix: str = "sf-woof-",
+) -> list[str]:
+    """Terminate orphaned RunPod pods matching `name_prefix` older than `max_age_s` (default 3.5 h)."""
+    resp = rest_request(api_key, "GET", "/pods", timeout=30)
+    pods = resp if isinstance(resp, list) else (resp or {}).get("pods") or []
+    now_ts = time.time()
+    swept: list[str] = []
+    for pod in pods:
+        if not isinstance(pod, dict):
+            continue
+        pid = str(pod.get("id") or "")
+        pname = str(pod.get("name") or "")
+        status = str(pod.get("status") or "").upper()
+        if not pid or not pname.startswith(name_prefix) or status in ("TERMINATED", "EXITED"):
+            continue
+        age_s = _pod_age_seconds(pod, now_ts)
+        if age_s is not None and age_s > max_age_s:
+            _log(f"Sweeping stale pod {pid} ({pname}, status={status}, age={age_s/3600:.2f}h > {max_age_s/3600:.2f}h)")
+            terminate_pod(api_key, pid)
+            swept.append(pid)
+    return swept
 
 
 def deploy_pod(
@@ -131,10 +211,15 @@ def deploy_pod(
     gpu_ladder: list[tuple[str, str]] | None = None,
     max_price_usd: float = 0.95,
     image: str = DEFAULT_IMAGE,
+    exclude_tiers: set[tuple[str, str]] | None = None,
 ) -> tuple[str, str, str, float]:
     """Try each (gpu_id, cloud_type) within `max_price_usd`; return (pod_id, gpu_id, cloud_type, price)."""
     prices = get_gpu_prices(api_key)
     ladder = gpu_ladder or DEFAULT_GPU_LADDER
+    if exclude_tiers:
+        filtered = [t for t in ladder if t not in exclude_tiers]
+        if filtered:
+            ladder = filtered
     for gpu_id, cloud in ladder:
         price = prices.get(gpu_id, {}).get(cloud, 999.0)
         if price > max_price_usd:
@@ -149,15 +234,15 @@ def deploy_pod(
                 "count": 1,
                 "minCudaVersion": "12.4",
             },
-            "disk": 60,
+            "disk": 75,
             "ports": ["22/tcp"],
             "env": {"PUBLIC_KEY": pub_key},
             "startSsh": True,
             "startJupyter": False,
         }
         try:
-            pod = rest_request(api_key, "POST", "/pods", payload, timeout=45)
-            if pod and pod.get("id"):
+            pod = rest_request(api_key, "POST", "/pods", payload, timeout=45, retries=2)
+            if isinstance(pod, dict) and pod.get("id"):
                 pod_id = str(pod["id"])
                 real_price = float(pod["cost"]) if pod.get("cost") is not None else price
                 _log(f"Deployed pod {pod_id} ({gpu_id}, {cloud}, ${real_price:.2f}/hr, dc={pod.get('dataCenterId')})")
@@ -186,7 +271,7 @@ def wait_for_ssh(api_key: str, pod_id: str, key_path: Path, timeout_s: int = 240
                         host, port = str(p["ip"]), int(p["public"])
                         break
         if host and port:
-            r = _ssh_run(host, port, key_path, "echo SSH_READY", timeout_s=20)
+            r = _ssh_run(host, port, key_path, "echo SSH_READY", timeout_s=20, catch_timeout=True)
             if r.returncode == 0 and "SSH_READY" in r.stdout:
                 _log(f"SSH ready on {host}:{port} ({time.time()-t0:.1f}s)")
                 return host, port
@@ -214,27 +299,41 @@ def _ssh_run(
     *,
     stdin_text: str | None = None,
     timeout_s: int = 60,
+    catch_timeout: bool = False,
 ) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        _ssh_base(port, key_path) + [f"root@{host}", remote_cmd],
-        input=stdin_text, capture_output=True, text=True, timeout=timeout_s,
-    )
+    try:
+        return subprocess.run(
+            _ssh_base(port, key_path) + [f"root@{host}", remote_cmd],
+            input=stdin_text, capture_output=True, text=True, timeout=timeout_s,
+        )
+    except subprocess.TimeoutExpired:
+        if not catch_timeout:
+            raise
+        return subprocess.CompletedProcess([], 124, "", f"SSH timeout after {timeout_s}s")
 
 
 def _scp_file(host: str, port: int, key_path: Path, local_path: Path, remote_path: str) -> None:
-    subprocess.run(
-        [
-            "scp",
-            "-o", "StrictHostKeyChecking=no",
-            "-o", "UserKnownHostsFile=/dev/null",
-            "-o", "ConnectTimeout=15",
-            "-P", str(port),
-            "-i", str(key_path),
-            str(local_path),
-            f"root@{host}:{remote_path}",
-        ],
-        check=True, capture_output=True, text=True, timeout=60,
-    )
+    cmd = [
+        "scp",
+        "-o", "StrictHostKeyChecking=no",
+        "-o", "UserKnownHostsFile=/dev/null",
+        "-o", "ConnectTimeout=15",
+        "-P", str(port),
+        "-i", str(key_path),
+        str(local_path),
+        f"root@{host}:{remote_path}",
+    ]
+    backoff_s = (3, 8)
+    for attempt in range(3):
+        try:
+            subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=60)
+            return
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
+            if attempt >= len(backoff_s):
+                raise
+            wait = backoff_s[attempt]
+            _log(f"SCP {local_path.name} attempt {attempt + 1}/3 failed ({e}); sleeping {wait}s...")
+            time.sleep(wait)
 
 
 def _build_fs_preflight_py() -> str:
@@ -244,8 +343,8 @@ def _build_fs_preflight_py() -> str:
         f"root = pathlib.Path({REMOTE_ROOT!r})\n"
         "root.mkdir(parents=True, exist_ok=True)\n"
         "free_gb = shutil.disk_usage(root).free / (1024 ** 3)\n"
-        "if free_gb < 20.0:\n"
-        "    raise SystemExit(f'FS_PREFLIGHT_FAIL: insufficient free disk {free_gb:.1f} GB < 20.0 GB on {root}')\n"
+        "if free_gb < 42.0:\n"
+        "    raise SystemExit(f'FS_PREFLIGHT_FAIL: insufficient free disk {free_gb:.1f} GB < 42.0 GB on {root}')\n"
         "src = root / '.woof_fs_preflight_src'\n"
         "dst = root / '.woof_fs_preflight_dst'\n"
         "try:\n"
@@ -397,6 +496,11 @@ def run_forecast_on_runpod(
     if bal < min_balance_usd:
         raise RuntimeError(f"RunPod balance ${bal:.2f} below floor ${min_balance_usd:.2f}")
 
+    try:
+        sweep_stale_pods(api_key)
+    except Exception as e:
+        _log(f"WARNING: stale pod sweep failed: {e}")
+
     key_dir = Path(tempfile.mkdtemp(prefix="sf_rp_ssh_"))
     pod_id = None
     try:
@@ -407,53 +511,74 @@ def run_forecast_on_runpod(
         )
         pub_key = (key_dir / "id_ed25519.pub").read_text().strip()
 
-        pod_id, gpu_id, cloud, price = deploy_pod(
-            api_key,
-            name=f"sf-woof-{cycle.replace(':', '')}",
-            pub_key=pub_key,
-            gpu_ladder=gpu_ladder,
-            max_price_usd=max_price_usd,
-        )
-        host, port = wait_for_ssh(api_key, pod_id, key_path)
+        # Retry pod startup once on a fresh pod if SSH, FS preflight, SCP, or launch fails
+        bad_tiers: set[tuple[str, str]] = set()
+        gpu_id = cloud = host = ""
+        port = 0
+        price = 0.0
+        for start_att in range(1, 3):
+            pod_id = None
+            tier: tuple[str, str] | None = None
+            try:
+                pod_id, gpu_id, cloud, price = deploy_pod(
+                    api_key,
+                    name=f"sf-woof-{cycle.replace(':', '')}",
+                    pub_key=pub_key,
+                    gpu_ladder=gpu_ladder,
+                    max_price_usd=max_price_usd,
+                    exclude_tiers=bad_tiers or None,
+                )
+                tier = (gpu_id, cloud)
+                host, port = wait_for_ssh(api_key, pod_id, key_path)
 
-        # Preflight check: verify REMOTE_ROOT keeps POSIX rename identity (avoids OutputChangedError)
-        pf = _ssh_run(host, port, key_path, "python3 -", stdin_text=_build_fs_preflight_py(), timeout_s=30)
-        if pf.returncode != 0 or "FS_PREFLIGHT_OK" not in pf.stdout:
-            raise RuntimeError(f"RunPod filesystem preflight failed: {pf.stdout.strip()} {pf.stderr.strip()}")
-        _log(pf.stdout.strip().splitlines()[-1])
+                # Preflight check: verify REMOTE_ROOT keeps POSIX rename identity (avoids OutputChangedError)
+                pf = _ssh_run(host, port, key_path, "python3 -", stdin_text=_build_fs_preflight_py(), timeout_s=30)
+                if pf.returncode != 0 or "FS_PREFLIGHT_OK" not in pf.stdout:
+                    raise RuntimeError(f"RunPod filesystem preflight failed: {pf.stdout.strip()} {pf.stderr.strip()}")
+                _log(pf.stdout.strip().splitlines()[-1])
 
-        # Upload live_job.py + apply_woof_speed_patches.py cleanly via ephemeral SSH
-        _scp_file(host, port, key_path, root_dir / "ops" / "live_job.py", f"{REMOTE_ROOT}/live_job.py")
-        _scp_file(host, port, key_path, root_dir / "patches" / "apply_woof_speed_patches.py", f"{REMOTE_ROOT}/apply_woof_speed_patches.py")
-        _log("Uploaded live_job.py + apply_woof_speed_patches.py")
+                # Upload live_job.py + apply_woof_speed_patches.py cleanly via ephemeral SSH
+                _scp_file(host, port, key_path, root_dir / "ops" / "live_job.py", f"{REMOTE_ROOT}/live_job.py")
+                _scp_file(host, port, key_path, root_dir / "patches" / "apply_woof_speed_patches.py", f"{REMOTE_ROOT}/apply_woof_speed_patches.py")
+                _log("Uploaded live_job.py + apply_woof_speed_patches.py")
 
-        # Launch detached sim_only run on local container disk (no STS secrets on pod during compute!)
-        cmd = [
-            "python3", "-u", f"{REMOTE_ROOT}/live_job.py",
-            "--mode", "live", "--cycle", cycle, "--hours", str(hours),
-            "--profile", profile, "--pbl", pbl,
-            "--clock", clock, "--restart-interval-s", str(restart_interval_s),
-            "--speed-tier", speed_tier,
-            "--buffer-km", buffer_km,
-            "--work-dir", f"{REMOTE_ROOT}/sf_live",
-            "--venv-dir", f"{REMOTE_ROOT}/woof-env",
-            "--patch-script", f"{REMOTE_ROOT}/apply_woof_speed_patches.py",
-        ]
-        if physics_choices:
-            cmd += ["--physics-choices", physics_choices]
-        if prep_bundle_url:
-            cmd += ["--prepared-bundle-url", prep_bundle_url]
-        launch_py = (
-            "import subprocess\n"
-            f"lf = open('{REMOTE_ROOT}/live_job.log', 'w')\n"
-            f"p = subprocess.Popen({cmd!r}, stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT, start_new_session=True, close_fds=True)\n"
-            f"open('{REMOTE_ROOT}/.live_pid', 'w').write(str(p.pid))\n"
-            "print('LAUNCH_PID', p.pid)\n"
-        )
-        rl = _ssh_run(host, port, key_path, "python3 -", stdin_text=launch_py, timeout_s=45)
-        if rl.returncode != 0 or "LAUNCH_PID" not in rl.stdout:
-            raise RuntimeError(f"RunPod launch failed: {rl.stdout[-300:]} {rl.stderr[-300:]}")
-        _log(rl.stdout.strip().splitlines()[-1])
+                # Launch detached sim_only run on local container disk (no STS secrets on pod during compute!)
+                cmd = [
+                    "python3", "-u", f"{REMOTE_ROOT}/live_job.py",
+                    "--mode", "live", "--cycle", cycle, "--hours", str(hours),
+                    "--profile", profile, "--pbl", pbl,
+                    "--clock", clock, "--restart-interval-s", str(restart_interval_s),
+                    "--speed-tier", speed_tier,
+                    "--buffer-km", buffer_km,
+                    "--work-dir", f"{REMOTE_ROOT}/sf_live",
+                    "--venv-dir", f"{REMOTE_ROOT}/woof-env",
+                    "--patch-script", f"{REMOTE_ROOT}/apply_woof_speed_patches.py",
+                ]
+                if physics_choices:
+                    cmd += ["--physics-choices", physics_choices]
+                if prep_bundle_url:
+                    cmd += ["--prepared-bundle-url", prep_bundle_url]
+                launch_py = (
+                    "import subprocess\n"
+                    f"lf = open('{REMOTE_ROOT}/live_job.log', 'w')\n"
+                    f"p = subprocess.Popen({cmd!r}, stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT, start_new_session=True, close_fds=True)\n"
+                    f"open('{REMOTE_ROOT}/.live_pid', 'w').write(str(p.pid))\n"
+                    "print('LAUNCH_PID', p.pid)\n"
+                )
+                rl = _ssh_run(host, port, key_path, "python3 -", stdin_text=launch_py, timeout_s=45)
+                if rl.returncode != 0 or "LAUNCH_PID" not in rl.stdout:
+                    raise RuntimeError(f"RunPod launch failed: {rl.stdout[-300:]} {rl.stderr[-300:]}")
+                _log(rl.stdout.strip().splitlines()[-1])
+                break
+            except Exception as e:
+                if pod_id:
+                    terminate_pod(api_key, pod_id)
+                    pod_id = None
+                if tier is not None:
+                    bad_tiers.add(tier)
+                if start_att >= 2:
+                    raise
+                _log(f"Startup attempt {start_att}/2 failed ({e}); retrying with a fresh pod...")
 
         # Poll until completion
         t0 = time.time()
@@ -477,10 +602,23 @@ def run_forecast_on_runpod(
                 "    glines=[x.strip() for x in gf.read().decode('utf-8', errors='replace').splitlines() if x.strip()]\n"
                 "    if glines: print('GO:', glines[-1][:180])\n"
             )
-            pr = _ssh_run(host, port, key_path, "python3 -", stdin_text=poll_py, timeout_s=45)
+            pr = _ssh_run(host, port, key_path, "python3 -", stdin_text=poll_py, timeout_s=45, catch_timeout=True)
             if pr.returncode != 0:
                 consec_fail += 1
                 _log(f"Poll warning #{consec_fail}: {pr.stderr.strip()[-140:]}")
+                if consec_fail >= 2 and pod_id:
+                    try:
+                        pinfo = rest_request(api_key, "GET", f"/pods/{pod_id}", timeout=20, retries=1) or {}
+                        pstatus = str((pinfo if isinstance(pinfo, dict) else {}).get("status") or "").upper()
+                        if pstatus in ("TERMINATED", "EXITED", "ERROR"):
+                            raise RuntimeError(f"RunPod pod {pod_id} died mid-run with status={pstatus}")
+                    except _RunPodHTTPError as e:
+                        if e.status == 404:
+                            raise RuntimeError(f"RunPod pod {pod_id} vanished (404) mid-run") from e
+                    except RuntimeError:
+                        raise
+                    except Exception as e:
+                        _log(f"Pod status check warning: {e}")
                 if consec_fail >= 5:
                     raise RuntimeError("Lost SSH connectivity to RunPod pod")
                 continue
@@ -545,3 +683,19 @@ def run_forecast_on_runpod(
         if pod_id:
             terminate_pod(api_key, pod_id)
         shutil.rmtree(key_dir, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    import argparse
+
+    ap = argparse.ArgumentParser(description="RunPod runner utilities")
+    ap.add_argument("--sweep-stale", action="store_true", help="Terminate sf-woof-* pods older than --max-age-s")
+    ap.add_argument("--max-age-s", type=int, default=12600)
+    args = ap.parse_args()
+    if args.sweep_stale:
+        key = get_api_key()
+        if not key:
+            _log("No RUNPOD_API_KEY configured; skipping stale pod sweep.")
+        else:
+            swept = sweep_stale_pods(key, max_age_s=args.max_age_s)
+            _log(f"Stale pod sweep complete: terminated={len(swept)} {swept}")
