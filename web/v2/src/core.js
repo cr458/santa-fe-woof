@@ -231,8 +231,10 @@ const SF = (() => {
     o.adjust = Number.isFinite(o.real) && Number.isFinite(o.model) ? (o.model - o.real) * LAPSE : 0;
     if (p) {
       const s = p.series;
+      const sl = s.snowlvl && s.snowlvl.length ? s.snowlvl[h] : sample(D, 'snowlvl', frame, sel.lat, sel.lon);
+      const rh = s.rh && s.rh.length ? s.rh[h] : sample(D, 'rh', frame, sel.lat, sel.lon);
       Object.assign(o, { t2: s.t[h], wspd: s.wspd[h], gust: s.gust[h], wdir: s.wdir[h], snow: s.snow_acc[h], precip: s.precip_acc[h],
-        snowlvl: s.snowlvl[h], rh: s.rh[h], wchill: s.wchill[h], hrrr_t: s.hrrr_t[h], hrrr_snow: s.hrrr_snow_acc[h], wx: s.wx[h] });
+        snowlvl: sl, rh, wchill: s.wchill[h], hrrr_t: s.hrrr_t[h], hrrr_snow: s.hrrr_snow_acc[h], wx: s.wx[h] });
     } else {
       for (const k of ['t2', 'wspd', 'gust', 'wdir', 'snow', 'precip', 'snowlvl', 'rh']) o[k] = sample(D, k, frame, sel.lat, sel.lon);
       o.t2 += o.adjust;

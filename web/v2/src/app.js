@@ -83,7 +83,7 @@ async function boot() {
   }
   D.initSel = iSel;
   D.isPreview = Boolean(meta);
-  const spotCacheKey = iSpot ? `${live.runKey || live.latest.cycle}|${iSel.lat.toFixed(5)}|${iSel.lon.toFixed(5)}|${live.d01.fields?.sky ? 1 : 0}` : '';
+  const spotCacheKey = iSpot ? `${live.runKey || live.latest.cycle}|${iSel.lat.toFixed(5)}|${iSel.lon.toFixed(5)}|${live.d01.fields?.sky ? 1 : 0}|sl1` : '';
   D.spotCacheKey = spotCacheKey;
   let syncSpotFc;
   if (iSpot && !meta) {
@@ -96,7 +96,7 @@ async function boot() {
   }
   D.initSpotFc = syncSpotFc;
   D.initSpotP = iSpot && syncSpotFc === undefined
-    ? live.forecastAt(iSel.lat, iSel.lon, { fields: ['t2', 'wspd', 'gust', 'wdir', 'snow', 'precip', 'rh', 'snowd'].concat(live.d01.fields?.sky ? ['sky'] : []) }).catch(e => { console.warn(e); return null; })
+    ? live.forecastAt(iSel.lat, iSel.lon, { fields: ['t2', 'wspd', 'gust', 'wdir', 'snow', 'precip', 'rh', 'snowd'].concat(live.d01.fields?.snowlvl ? ['snowlvl'] : [], live.d01.fields?.sky ? ['sky'] : []) }).catch(e => { console.warn(e); return null; })
     : null;
   D.alerts0 = window.SF_ALERTS_SYNC !== undefined
     ? window.SF_ALERTS_SYNC
@@ -259,14 +259,14 @@ boot().then(D => {
     const sel = { name: name || np.label, near: near || null, lat, lon };
     A.select(sel);
     // cloud cover too, so the spot's weather icons come with the rest of its forecast
-    D.live.forecastAt(lat, lon, { fields: ['t2', 'wspd', 'gust', 'wdir', 'snow', 'precip', 'rh', 'snowd'].concat(SHOW_HRRR ? ['dt2', 'dsnow'] : [], HAS('sky') ? ['sky'] : []) }).then(fc => {
+    D.live.forecastAt(lat, lon, { fields: ['t2', 'wspd', 'gust', 'wdir', 'snow', 'precip', 'rh', 'snowd'].concat(HAS('snowlvl') ? ['snowlvl'] : [], SHOW_HRRR ? ['dt2', 'dsnow'] : [], HAS('sky') ? ['sky'] : []) }).then(fc => {
       if (A.st.sel !== sel || !fc.inside) return;
       if (spotId) delete D.byId[spotId];
       spotId = '_spot' + (++spotN);
       const f = fc.series;
       D.byId[spotId] = { id: spotId, name: sel.name, lat, lon, elev_ft: fc.real_ground_ft, model_ground_ft: fc.model_ground_ft, grid: fc.grid,
         series: { t: f.t, wspd: f.wspd, gust: f.gust, wdir: f.wdir, snow_acc: f.snow_acc, snow_hr: f.snow_hr, precip_acc: f.precip_acc, rh: f.rh,
-          wchill: f.wchill, hrrr_t: f.hrrr_t, hrrr_snow_acc: f.hrrr_snow_acc, hrrr_gust: [], snowlvl: [], sky: f.sky || [], wx: [],
+          wchill: f.wchill, hrrr_t: f.hrrr_t, hrrr_snow_acc: f.hrrr_snow_acc, hrrr_gust: [], snowlvl: f.snowlvl || [], sky: f.sky || [], wx: [],
           snow_depth: f.snow_depth && f.snow_depth.some(v => v != null) ? f.snow_depth : undefined } };
       sel.point = spotId;
       if (belowMod) belowMod.resetSel(); A.render();
@@ -316,6 +316,16 @@ boot().then(D => {
     const p = s.point && D.byId[s.point];
     if (p && p.series.snow_depth && p.series.snow_depth.some(v => v != null)) { const v = p.series.snow_depth[ro.h]; return v == null ? NaN : v; }
     return HAS('snowd') ? SF.sample(D, 'snowd', ro.frame, s.lat, s.lon) : null;
+  }
+  function spotDetails(s, ro) {
+    const atNow = ro.frame === D.m.default_frame;
+    const sd = snowDepthAt(s, ro);
+    const snObs = snotelFor(s, ro.real);
+    const sdNow = atNow && snObs && snObs.exact ? snObs.st.snow_depth_in : sd;
+    const snowLvlTxt = HAS('snowlvl') && WET && Number.isFinite(ro.snowlvl)
+      ? (Number.isFinite(ro.model) && ro.snowlvl <= ro.model + SNOW_GROUND_FT ? 'below this spot' : fmt.ft(Math.round(ro.snowlvl / 50) * 50))
+      : null;
+    return { atNow, sd, snObs, sdNow, snowLvlTxt };
   }
   // sun elevation (deg), low-precision solar position (USNO approximate formulas; ~0.1° near 2026)
   function sunElev(lat, lon, ms) {
@@ -369,7 +379,11 @@ boot().then(D => {
     const yT = v => yT1 - (v - lo) / Math.max(6, hi - lo) * (yT1 - yT0);
     const sel = items.findIndex(o => o.fi === st.frame);
     let g = `<svg class="hs" viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="Hour by hour, next ${n - 1} hours">`;
-    if (sel >= 0) g += `<rect class="hs-sel" x="${sel * COL + 2}" y="${yTime - 17}" width="${COL - 4}" height="${Hh - yTime + 15}" rx="8"/>`;
+    g += `<rect class="hs-hov" x="0" y="${yTime - 17}" width="${COL - 4}" height="${Hh - yTime + 15}" rx="8" style="display:none"/>`;
+    if (sel >= 0) {
+      g += `<rect class="hs-sel" x="${sel * COL + 2}" y="${yTime - 17}" width="${COL - 4}" height="${Hh - yTime + 15}" rx="8"/>`;
+      g += `<rect class="hs-sel-bar" x="${sel * COL + 4}" y="${yTime - 17}" width="${COL - 8}" height="3" rx="1.5"/>`;
+    }
     items.forEach((o, k) => {
       if (k > 0 && o.c.hr !== 0) return;
       if (k > 0) g += `<line class="hs-mid" x1="${k * COL}" x2="${k * COL}" y1="2" y2="${Hh - 2}"/>`;
@@ -402,8 +416,19 @@ boot().then(D => {
     });
     return `<div class="hs-in" style="width:${W}px">${g}</svg>${GI.join('')}</div>`;
   }
-  let stripKey = null;
-  function renderHours(st, a, R) {
+  let stripKey = null, stripScroll = 0, fromStrip = false, stripDrag = false, stripCtx = null;
+  window.addEventListener('pointermove', e => {
+    if (!stripDrag || !stripCtx) return;
+    const hsIn = stripCtx.host.querySelector('.hs-in');
+    if (!hsIn) return;
+    const k = Math.floor((e.clientX - hsIn.getBoundingClientRect().left) / stripCtx.COL);
+    const it = stripCtx.items[k];
+    if (it && it.fi !== A.st.frame) { fromStrip = true; stripCtx.a.setFrame(it.fi); }
+  });
+  const endStripDrag = () => { stripDrag = false; };
+  window.addEventListener('pointerup', endStripDrag);
+  window.addEventListener('pointercancel', endStripDrag);
+  function renderHours(st, a, R, ro) {
     const el = $('hours');
     $('band').innerHTML = '';
     if (!el || !st.sel || !SF.inGrid(D, st.sel.lat, st.sel.lon)) return;
@@ -424,17 +449,69 @@ boot().then(D => {
     const wide = WIDE.matches, host = wide ? $('hourly') : el, COL = wide ? 50 : 54;
     if (wide) el.innerHTML = '';
     else $('hourly').innerHTML = '';
-    const key = SF.selKey(st.sel), old = host.querySelector('.hs-sc'), keep = old && stripKey === key ? old.scrollLeft : 0;
-    stripKey = key;
-    const head = `<div class="hh"><h4>Hour by hour<small>${SF.esc(title.replace('Next', 'next'))} · snow or rain in each hour, inches · wind, mph</small></h4>` +
+    const key = SF.selKey(st.sel), old = host.querySelector('.hs-sc');
+    if (stripKey !== key) { stripScroll = 0; stripKey = key; }
+    else if (old) { stripScroll = old.scrollLeft; }
+    const tip = wide ? 'click or drag an hour' : 'tap an hour';
+    const head = `<div class="hh"><h4>Hour by hour<small>${SF.esc(title.replace('Next', 'next'))} · ${tip} · snow or rain, in · wind, mph</small></h4>` +
       (wide ? '<span class="hs-nav"><button type="button" class="lk" data-d="-1">‹ earlier</button><button type="button" class="lk" data-d="1">later ›</button></span>' : '') + '</div>';
-    host.innerHTML = head + `<div class="hs-sc">${strip(R, items, st, COL)}</div>` + note;
+    let curHtml = '';
+    if (wide && ro && ro.inside) {
+      const { atNow, sdNow, snowLvlTxt } = spotDetails(ro.sel, ro);
+      const parts = [
+        `<b>${atNow ? 'Now' : 'Selected'} (${SF.esc(SF.tShort(D, ro.h))} ${SF.esc(D.m.tz.name)}):</b>`,
+        SF.esc(fmt.temp(ro.t2)),
+        `${SF.esc(SF.dir16(ro.wdir))} ${SF.esc(fmt.mph(ro.wspd))}`,
+        sdNow !== null && Number.isFinite(sdNow) ? `snow on ground ${SF.esc(fmt.inch(sdNow))}` : null,
+        snowLvlTxt ? `snow level ${SF.esc(snowLvlTxt)}` : null,
+        Number.isFinite(ro.rh) ? `humidity ${SF.esc(fmt.pct(ro.rh))}` : null,
+      ].filter(Boolean);
+      curHtml = `<p class="hs-cur" aria-live="polite">${parts.join(' · ')}</p>`;
+    }
+    host.innerHTML = head + `<div class="hs-sc" tabindex="0" aria-label="Hour by hour forecast; use left and right arrow keys or click an hour">${strip(R, items, st, COL)}</div>${curHtml}${note}`;
     const sc = host.querySelector('.hs-sc');
-    sc.scrollLeft = keep;
-    // the hour picked on the map's time bar comes into view
+    sc.scrollLeft = stripScroll;
     const sel = items.findIndex(o => o.fi === st.frame);
-    if (sel >= 0 && (sel * COL < sc.scrollLeft || (sel + 1) * COL > sc.scrollLeft + sc.clientWidth)) sc.scrollLeft = Math.max(0, sel * COL - 2 * COL);
-    sc.onclick = e => { const r = sc.querySelector('.hs-in').getBoundingClientRect(), k = Math.floor((e.clientX - r.left) / COL); if (items[k]) a.setFrame(items[k].fi); };
+    // the hour picked on the map's time bar or arrow keys comes into view (never jump on direct strip tap/click/drag)
+    if (!fromStrip && sel >= 0 && (sel * COL < sc.scrollLeft || (sel + 1) * COL > sc.scrollLeft + sc.clientWidth)) {
+      sc.scrollLeft = Math.max(0, sel * COL - 2 * COL);
+      stripScroll = sc.scrollLeft;
+    }
+    fromStrip = false;
+    sc.addEventListener('scroll', () => { stripScroll = sc.scrollLeft; }, { passive: true });
+    stripCtx = { host, items, COL, a };
+    const colAt = clientX => {
+      const hsIn = sc.querySelector('.hs-in');
+      return hsIn ? Math.floor((clientX - hsIn.getBoundingClientRect().left) / COL) : -1;
+    };
+    const pickCol = k => {
+      if (k >= 0 && k < items.length && items[k].fi !== A.st.frame) { fromStrip = true; a.setFrame(items[k].fi); }
+    };
+    const hov = sc.querySelector('.hs-hov');
+    sc.addEventListener('pointermove', e => {
+      if (!hov || e.pointerType !== 'mouse' || stripDrag) return;
+      const k = colAt(e.clientX);
+      if (k >= 0 && k < items.length && k !== sel) { hov.setAttribute('x', String(k * COL + 2)); hov.style.display = ''; }
+      else hov.style.display = 'none';
+    });
+    sc.addEventListener('pointerleave', () => { if (hov) hov.style.display = 'none'; });
+    sc.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      stripDrag = true;
+      pickCol(colAt(e.clientX));
+    });
+    sc.onclick = e => { pickCol(colAt(e.clientX)); };
+    sc.onkeydown = e => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      const nextIdx = sel + (e.key === 'ArrowRight' ? 1 : -1);
+      if (nextIdx >= 0 && nextIdx < items.length) {
+        e.preventDefault();
+        fromStrip = false;
+        a.setFrame(items[nextIdx].fi);
+        const nextSc = host.querySelector('.hs-sc');
+        if (nextSc) nextSc.focus({ preventScroll: true });
+      }
+    };
     host.querySelectorAll('.hs-nav button').forEach(b => { b.onclick = () => sc.scrollBy({ left: +b.dataset.d * 6 * COL, behavior: 'smooth' }); });
   }
 
@@ -599,22 +676,20 @@ boot().then(D => {
     }
     const saved = a.isSaved(s);
     const here = alertsHere(s);
-    const sd = snowDepthAt(s, ro);
+    const { atNow, sd, snObs, sdNow, snowLvlTxt } = spotDetails(s, ro);
     R = R || hourly(s);
     const W = wx(R, R.H.indexOf(ro.h), s.lat, s.lon), cond = icon(W) ? `<br><span class="cond">${icon(W)} ${SF.esc(word(W))}</span>` : '';
     // snow still to fall: from the hour shown to the end of the run (hide remaining row once already at the final hour)
     const acc = (R.snow_acc || []).map(v => (v == null ? NaN : v)), hEnd = hrs[hrs.length - 1], iH = R.H.indexOf(ro.h);
     const ahead = iH >= 0 && Number.isFinite(acc[acc.length - 1]) && Number.isFinite(acc[iH]) ? Math.max(0, acc[acc.length - 1] - acc[iH]) : NaN;
-    const byEnd = SF.tShort(D, hEnd), atNow = ro.frame === D.m.default_frame, atEnd = ro.h >= hEnd, hasFallen = ro.snow >= 0.05;
-    const snObs = snotelFor(s, ro.real);
-    const sdNow = atNow && snObs && snObs.exact ? snObs.st.snow_depth_in : sd;
+    const byEnd = SF.tShort(D, hEnd), atEnd = ro.h >= hEnd, hasFallen = ro.snow >= 0.05;
     const snowLine = !atEnd && ahead >= 0.1 ? `<br><span class="snowx">${hasFallen ? 'More snow' : 'Snow'}: ${SF.esc(fmt.inch(ahead))} ${hasFallen ? 'to' : 'by'} ${SF.esc(byEnd)}</span>` : '';
     const rows = [
       ['temperature', fmt.temp(ro.t2)], ['wind', `${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}`], ['wind chill', fmt.temp(ro.wchill)],
       [!atEnd ? (hasFallen ? `more snow to ${SF.esc(byEnd)}` : `snow expected by ${SF.esc(byEnd)}`) : '', !atEnd ? fmt.inch(ahead) : null],
       [atNow && !atEnd ? 'new snow so far' : `new snow by ${SF.esc(SF.tShort(D, ro.h))}`, hasFallen || atEnd ? fmt.inch(ro.snow) : null],
       ['snow on the ground', sdNow === null || !Number.isFinite(sdNow) ? null : fmt.inch(sdNow)],
-      ['snow level', HAS('snowlvl') && WET && Number.isFinite(ro.snowlvl) ? (Number.isFinite(ro.model) && ro.snowlvl <= ro.model + SNOW_GROUND_FT ? 'below this spot' : fmt.ft(Math.round(ro.snowlvl / 50) * 50)) : null], ['humidity', fmt.pct(ro.rh)],
+      ['snow level', snowLvlTxt], ['humidity', fmt.pct(ro.rh)],
       ['NWS alerts', AL.ok && !here.length ? 'none in effect' : null],
       ['official forecast', `<a href="${SF.nwsLink(s.lat, s.lon)}">weather.gov<span class="ar"> ↗</span></a>`],
     ].filter(r => r[1] !== null);
@@ -630,6 +705,7 @@ boot().then(D => {
     $('ro').innerHTML = `<h2>${SF.esc(name)}</h2><div class="sub">${name !== own ? SF.esc(own) + '<br>' : ''}${s.near ? SF.esc(s.near) + '<br>' : ''}${Number.isFinite(ro.real) ? fmt.ft(ro.real) + ' · ' : ''}${SF.esc(SF.tShort(D, ro.h))} ${SF.esc(D.m.tz.name)} · ${grid}</div>${alertsHtml(here, s)}
       <div class="hero"><span class="big">${opt(ro.t2) ? SF.neg(Math.round(SF.tconv(ro.t2))) : '–'}<small>${SF.tu()}</small></span><span class="hw">${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}<br><span>feels like</span> ${fmt.temp(ro.wchill)}${cond}${snowLine}</span></div>
       <div class="hours" id="hours"></div>
+      <div class="ro-at">${atNow ? `Now · ${SF.esc(SF.tShort(D, ro.h))} ${SF.esc(D.m.tz.name)}` : `At ${SF.esc(SF.tShort(D, ro.h))} ${SF.esc(D.m.tz.name)}`}</div>
       <dl>${rows.map(([k, v]) => { const hx = k === 'temperature' || k === 'wind' || k === 'wind chill' ? ' class="hx"' : ''; return `<dt${hx}>${k}</dt><dd${hx}>${v}</dd>`; }).join('')}</dl>${snNote}
       <div class="acts"><button class="lk" type="button" id="save" aria-label="${saved ? 'remove from your places' : 'save to your places'}">${saved ? 'remove<span class="lg"> from your places</span>' : 'save<span class="lg"> to your places</span>'}</button><button class="lk" type="button" id="share">share</button>${REP.on ? '<button class="lk" type="button" data-rep>report a problem</button>' : ''}</div>`;
     $('save').onclick = () => a.toggleSave();
@@ -698,7 +774,7 @@ boot().then(D => {
     renderSaved(st);
     const R = ro && ro.inside ? hourly(ro.sel) : null;
     renderReadout(st, ro, a, R);
-    renderHours(st, a, R);
+    renderHours(st, a, R, ro);
     renderPick(st, ro);
     if (belowMod) belowMod.renderBelow(st, ro);
   }
@@ -711,7 +787,7 @@ boot().then(D => {
     const f = fc.series;
     D.byId[spotId] = { id: spotId, name: sel0.name, lat: sel0.lat, lon: sel0.lon, elev_ft: fc.real_ground_ft, model_ground_ft: fc.model_ground_ft, grid: fc.grid,
       series: { t: f.t, wspd: f.wspd, gust: f.gust, wdir: f.wdir, snow_acc: f.snow_acc, snow_hr: f.snow_hr, precip_acc: f.precip_acc, rh: f.rh,
-        wchill: f.wchill, hrrr_t: f.hrrr_t, hrrr_snow_acc: f.hrrr_snow_acc, hrrr_gust: [], snowlvl: [], sky: f.sky || [], wx: [],
+        wchill: f.wchill, hrrr_t: f.hrrr_t, hrrr_snow_acc: f.hrrr_snow_acc, hrrr_gust: [], snowlvl: f.snowlvl || [], sky: f.sky || [], wx: [],
         snow_depth: f.snow_depth && f.snow_depth.some(v => v != null) ? f.snow_depth : undefined } };
     sel0.point = spotId;
     return true;
