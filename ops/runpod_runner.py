@@ -30,17 +30,32 @@ DEFAULT_KEY_FILE = Path.home() / ".config" / "runpod" / "api_key"
 # Use local container disk instead of RunPod's /workspace network volume (whose rename metadata trips woof's OutputChangedError).
 REMOTE_ROOT = "/tmp/sf_runpod"
 
-# Cost-first RunPod GPU ladder: Secure datacenter A5000 ($0.27/hr) first -> fast/cheap fallbacks
+# Cost-first RunPod GPU ladder (verified Ampere/Ada >=16 GB CUDA 12.4+ catalog IDs)
 DEFAULT_GPU_LADDER: list[tuple[str, str]] = [
     ("NVIDIA RTX A5000", "SECURE"),
     ("NVIDIA RTX 4000 Ada Generation", "SECURE"),
+    ("NVIDIA RTX A4500", "SECURE"),
+    ("NVIDIA RTX A4000", "SECURE"),
+    ("NVIDIA RTX 2000 Ada Generation", "SECURE"),
     ("NVIDIA RTX A5000", "COMMUNITY"),
     ("NVIDIA RTX 4000 Ada Generation", "COMMUNITY"),
+    ("NVIDIA RTX A4500", "COMMUNITY"),
+    ("NVIDIA RTX A4000", "COMMUNITY"),
+    ("NVIDIA GeForce RTX 3090", "COMMUNITY"),
+    ("NVIDIA GeForce RTX 3090 Ti", "COMMUNITY"),
+    ("NVIDIA GeForce RTX 4080", "COMMUNITY"),
+    ("NVIDIA GeForce RTX 4080 SUPER", "COMMUNITY"),
     ("NVIDIA GeForce RTX 4090", "COMMUNITY"),
-    ("NVIDIA RTX 3090", "COMMUNITY"),
     ("NVIDIA RTX A6000", "COMMUNITY"),
-    ("NVIDIA RTX A6000", "SECURE"),
+    ("NVIDIA RTX 5000 Ada Generation", "COMMUNITY"),
+    ("NVIDIA GeForce RTX 3090", "SECURE"),
+    ("NVIDIA A40", "SECURE"),
     ("NVIDIA L4", "SECURE"),
+    ("NVIDIA RTX A6000", "SECURE"),
+    ("NVIDIA L40", "COMMUNITY"),
+    ("NVIDIA RTX 6000 Ada Generation", "COMMUNITY"),
+    ("NVIDIA L40S", "COMMUNITY"),
+    ("NVIDIA L40", "SECURE"),
     ("NVIDIA GeForce RTX 4090", "SECURE"),
 ]
 
@@ -120,16 +135,24 @@ def get_account_balance(api_key: str) -> float:
     return float((d or {}).get("balanceAmount") or 0.0)
 
 
-def get_gpu_prices(api_key: str) -> dict[str, dict[str, float]]:
+def get_gpu_catalog(api_key: str) -> dict[str, dict[str, object]]:
     d = rest_request(api_key, "GET", "/catalog/gpus?count=1&include=AVAILABILITY&product=POD")
-    out: dict[str, dict[str, float]] = {}
+    out: dict[str, dict[str, object]] = {}
     for g in (d or {}).get("gpus") or []:
         pr = g.get("price") or {}
         out[g["id"]] = {
             "COMMUNITY": float(pr["community"]) if g.get("community") and pr.get("community") is not None else 999.0,
             "SECURE": float(pr["secure"]) if g.get("secure") and pr.get("secure") is not None else 999.0,
+            "availability": str(g.get("availability") or "UNKNOWN").upper(),
         }
     return out
+
+
+def get_gpu_prices(api_key: str) -> dict[str, dict[str, float]]:
+    return {
+        gid: {"COMMUNITY": float(v["COMMUNITY"]), "SECURE": float(v["SECURE"])}
+        for gid, v in get_gpu_catalog(api_key).items()
+    }
 
 
 def terminate_pod(api_key: str, pod_id: str) -> None:
@@ -212,43 +235,69 @@ def deploy_pod(
     max_price_usd: float = 0.95,
     image: str = DEFAULT_IMAGE,
     exclude_tiers: set[tuple[str, str]] | None = None,
+    wait_timeout_s: int = 300,
+    poll_wait_s: int = 30,
 ) -> tuple[str, str, str, float]:
-    """Try each (gpu_id, cloud_type) within `max_price_usd`; return (pod_id, gpu_id, cloud_type, price)."""
-    prices = get_gpu_prices(api_key)
+    """Try each (gpu_id, cloud_type) within `max_price_usd`, polling for stock up to `wait_timeout_s`."""
     ladder = gpu_ladder or DEFAULT_GPU_LADDER
     if exclude_tiers:
         filtered = [t for t in ladder if t not in exclude_tiers]
         if filtered:
             ladder = filtered
-    for gpu_id, cloud in ladder:
-        price = prices.get(gpu_id, {}).get(cloud, 999.0)
-        if price > max_price_usd:
-            _log(f"Skipping {gpu_id} ({cloud}) at ${price:.2f}/hr > max ${max_price_usd:.2f}/hr")
-            continue
-        payload = {
-            "name": name,
-            "image": image,
-            "cloud": cloud,
-            "gpu": {
-                "id": gpu_id,
-                "count": 1,
-                "minCudaVersion": "12.4",
-            },
-            "disk": 75,
-            "ports": ["22/tcp"],
-            "env": {"PUBLIC_KEY": pub_key},
-            "startSsh": True,
-            "startJupyter": False,
-        }
-        try:
-            pod = rest_request(api_key, "POST", "/pods", payload, timeout=45, retries=2)
-            if isinstance(pod, dict) and pod.get("id"):
-                pod_id = str(pod["id"])
-                real_price = float(pod["cost"]) if pod.get("cost") is not None else price
-                _log(f"Deployed pod {pod_id} ({gpu_id}, {cloud}, ${real_price:.2f}/hr, dc={pod.get('dataCenterId')})")
-                return pod_id, gpu_id, cloud, real_price
-        except Exception as e:
-            _log(f"Deploy {gpu_id} ({cloud}) unavailable: {str(e)[:220]}")
+
+    t0 = time.time()
+    wave = 0
+    while wave == 0 or (time.time() - t0) < wait_timeout_s:
+        wave += 1
+        catalog = get_gpu_catalog(api_key)
+        eligible: list[tuple[str, str, float, str]] = []
+        for gpu_id, cloud in ladder:
+            entry = catalog.get(gpu_id) or {}
+            price = float(entry.get(cloud, 999.0))
+            if price > max_price_usd:
+                if wave == 1:
+                    _log(f"Skipping {gpu_id} ({cloud}) at ${price:.2f}/hr > max ${max_price_usd:.2f}/hr")
+                continue
+            avail = str(entry.get("availability") or "UNKNOWN").upper()
+            eligible.append((gpu_id, cloud, price, avail))
+
+        in_stock = [x for x in eligible if x[3] != "NONE"]
+        oos = [x for x in eligible if x[3] == "NONE"]
+        candidates = in_stock + oos[:6] if wave == 1 else in_stock
+
+        for gpu_id, cloud, price, _avail in candidates:
+            payload = {
+                "name": name,
+                "image": image,
+                "cloud": cloud,
+                "gpu": {
+                    "id": gpu_id,
+                    "count": 1,
+                    "minCudaVersion": "12.4",
+                },
+                "disk": 75,
+                "ports": ["22/tcp"],
+                "env": {"PUBLIC_KEY": pub_key},
+                "startSsh": True,
+                "startJupyter": False,
+            }
+            try:
+                pod = rest_request(api_key, "POST", "/pods", payload, timeout=45, retries=2)
+                if isinstance(pod, dict) and pod.get("id"):
+                    pod_id = str(pod["id"])
+                    real_price = float(pod["cost"]) if pod.get("cost") is not None else price
+                    _log(f"Deployed pod {pod_id} ({gpu_id}, {cloud}, ${real_price:.2f}/hr, dc={pod.get('dataCenterId')})")
+                    return pod_id, gpu_id, cloud, real_price
+            except Exception as e:
+                _log(f"Deploy {gpu_id} ({cloud}) unavailable: {str(e)[:220]}")
+
+        remaining = wait_timeout_s - (time.time() - t0)
+        if remaining <= 0:
+            break
+        sleep_s = min(poll_wait_s, max(1, int(remaining)))
+        _log(f"Wave {wave}: no ladder GPU deployed (in-stock candidates={len(in_stock)}); retrying in {sleep_s}s...")
+        time.sleep(sleep_s)
+
     raise RuntimeError("All RunPod GPU ladder tiers unavailable or above max_price_usd.")
 
 
@@ -576,7 +625,7 @@ def run_forecast_on_runpod(
                     pod_id = None
                 if tier is not None:
                     bad_tiers.add(tier)
-                if start_att >= 2:
+                if tier is None or start_att >= 2:
                     raise
                 _log(f"Startup attempt {start_att}/2 failed ({e}); retrying with a fresh pod...")
 
