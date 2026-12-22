@@ -618,7 +618,7 @@ boot().then(D => {
   // ---------------------------------------------------------------- NWS alerts: the watches, warnings and advisories in effect
   // at the spot, at the top of its card. /api/alerts lists those anywhere in the forecast area; which cover the spot is
   // worked out here from the NWS zone outlines (live_client.js alertsAt), so the spot is never sent anywhere.
-  const AL = { ok: null, list: [], t: 0, open: new Set() };
+  const AL = { ok: null, list: [], t: 0, open: new Set(), hidden: new Set() };
   function takeAlerts(j) {
     // (with zone alerts listed but no zone outlines to place them, nothing can be said about a spot: treated as not loaded)
     if (j && j.ok !== false && Array.isArray(j.alerts) && (j.alerts.every(a => a.polygons && a.polygons.length) || ZONES)) { AL.ok = true; AL.list = j.alerts; AL.t = Date.now(); }
@@ -651,14 +651,30 @@ boot().then(D => {
     return AL.ok ? AL.list.filter(a => { const on = Date.parse(a.onset || a.sent), end = Date.parse(a.ends || a.expires); return !(on > tEnd) && !(end <= now); }) : [];
   };
   const alColor = a => (/^#[0-9a-f]{6}$/i.test(a.color || '') ? a.color : '#111111');
+  const alKey = a => `${a.event || ''}|${alColor(a)}`;
   // compact swatch labels only for alerts outlined on the map at this hour (or in this run for snowtot)
   function renderAlertKey(st) {
-    const el = $('alkey'), uniq = l => [...new Map(l.map(a => [a.event + a.color, a])).values()];
+    const el = $('alkey'), uniq = l => [...new Map(l.map(a => [alKey(a), a])).values()];
     const all = st.field === 'snowtot' ? alertsInRun() : alertsAtHour(hrs[st.frame]);
     const on = uniq(all), lean = a => (all.indexOf(a) % 2 ? '45deg' : '-45deg');
     el.hidden = !on.length;
-    el.innerHTML = el.hidden ? '' : on.map(a => `<span class="ak"><i class="ak-c" style="--c:${alColor(a)};--a:${lean(a)}"></i>${SF.esc(a.event)}</span>`).join(' ');
+    el.innerHTML = el.hidden ? '' : on.map(a => {
+      const ak = alKey(a), off = AL.hidden.has(ak);
+      return `<button type="button" class="ak" data-ak="${SF.esc(ak)}" aria-pressed="${!off}" title="${off ? 'Show on map' : 'Hide from map'}"><i class="ak-c" style="--c:${alColor(a)};--a:${lean(a)}"></i>${SF.esc(a.event)}</button>`;
+    }).join('');
   }
+  $('alkey').addEventListener('click', e => {
+    const b = e.target.closest('button[data-ak]');
+    if (!b) return;
+    const k = b.dataset.ak, hadFocus = document.activeElement === b;
+    if (AL.hidden.has(k)) AL.hidden.delete(k); else AL.hidden.add(k);
+    renderAlertKey(A.st);
+    if (hadFocus) {
+      const nb = [...$('alkey').querySelectorAll('button[data-ak]')].find(x => x.dataset.ak === k);
+      if (nb) nb.focus();
+    }
+    A.M.draw();
+  });
   // NWS alert areas at the hour shown (alertsAtHour), over everything else and under the labels: a dark line on the
   // area's edge, a line in the alert's hazard-map colour just inside it, then a hatched band a few px wide, so even an
   // area as big as the map leaves the forecast clear. Storm-based warnings by their own outline; the others by the
@@ -687,12 +703,14 @@ boot().then(D => {
     return new Float32Array(out);
   };
   function drawAlertAreas(ctx, M) {
-    const on = M.field === 'snowtot' ? alertsInRun() : alertsAtHour(hrs[M.frame]), k = on.map(a => a.id).join('|') + '#' + (ZONES ? ZONES.length : 0);
+    const all = M.field === 'snowtot' ? alertsInRun() : alertsAtHour(hrs[M.frame]);
+    const on = all.filter(a => !AL.hidden.has(alKey(a)));
+    const k = on.map(a => `${a.id}:${all.indexOf(a) % 2}`).join('|') + '#' + (ZONES ? ZONES.length : 0);
     if (k !== AREAS.k) {
       AREAS.k = k;
       AREAS.list = on.slice().reverse().map(a => {
         const rr = a.polygons && a.polygons.length ? a.polygons : (ZONES || []).filter(z => (a.zones || []).includes(z.id)).flatMap(z => z.rings);
-        return { a, rings: rr.map(r => ringCells(M, r)), edge: edgeOf(M, rr) };
+        return { a, back: all.indexOf(a) % 2, rings: rr.map(r => ringCells(M, r)), edge: edgeOf(M, rr) };
       }).filter(x => x.rings.length);
     }
     if (!AREAS.list.length) return;
@@ -700,8 +718,7 @@ boot().then(D => {
     if (!OFF) OFF = document.createElement('canvas');
     if (OFF.width !== M.cv.width || OFF.height !== M.cv.height) { OFF.width = M.cv.width; OFF.height = M.cv.height; }
     const o = OFF.getContext('2d');
-    AREAS.list.forEach(({ a, rings, edge }, n) => {
-      const back = (AREAS.list.length - 1 - n) % 2;
+    AREAS.list.forEach(({ a, back, rings, edge }) => {
       o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, OFF.width, OFF.height);
       o.setTransform(...T); o.lineCap = o.lineJoin = 'round'; o.lineWidth = 2 * BAND / s; o.strokeStyle = '#000';
       segPath(o, edge); o.stroke();                                                  // a band on both sides of the edge,
