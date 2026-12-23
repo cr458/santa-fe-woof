@@ -219,16 +219,54 @@ boot().then(D => {
   $('meta').innerHTML = D.m.sample ? '<span>Sample data, not a forecast</span>' : '';
   $('meta').hidden = !D.m.sample;
 
+  // first-party cookieless feature telemetry -> POST /api/event (Cloudflare Analytics Engine; disabled on local previews)
+  const SID = Math.random().toString(36).slice(2, 10);
+  const REF_HOST = (() => {
+    try {
+      if (!document.referrer) return 'direct';
+      const h = new URL(document.referrer).hostname.replace(/^www\./, '').toLowerCase();
+      return !h || h === location.hostname.replace(/^www\./, '').toLowerCase() ? 'direct' : h.slice(0, 64);
+    } catch (e) { return 'direct'; }
+  })();
+  const TRACK_ON = Boolean(window.SF_TRACK_TEST || (!D.isPreview && location.protocol === 'https:' && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)));
+  const EV_Q = [];
+  let evTimer = 0;
+  function flushTrack() {
+    clearTimeout(evTimer); evTimer = 0;
+    if (!TRACK_ON || !EV_Q.length) return;
+    const batch = EV_Q.splice(0, 16);
+    const body = JSON.stringify({ events: batch });
+    try {
+      if (navigator.sendBeacon) {
+        if (navigator.sendBeacon('/api/event', new Blob([body], { type: 'application/json' }))) return;
+      }
+      fetch('/api/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+    } catch (e) {}
+  }
+  function track(e, p = '', t = '', v = 1) {
+    if (!TRACK_ON) return;
+    const item = { e, p: p || '', t: t || '', d: WIDE.matches ? 'desktop' : 'mobile', r: REF_HOST, s: SID, u: SF.unit(), v };
+    EV_Q.push(item);
+    if (EV_Q.length >= 10) flushTrack();
+    else if (!evTimer) evTimer = setTimeout(flushTrack, 1200);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushTrack(); });
+  window.addEventListener('pagehide', flushTrack);
+  document.addEventListener('click', e => {
+    const a = e.target && e.target.closest ? e.target.closest('a[href*="weather.gov"]') : null;
+    if (a) track('section', 'weather_gov');
+  });
+
   // field list (desktop) and select (phone)
   const F1 = ORDER.filter(k => k !== 'dt2' && k !== 'dsnow');
   $('fields').innerHTML = F1.map(k => `<li><button type="button" data-f="${k}" aria-pressed="false">${NAME(k)}</button></li>`).join('');
   $('fields2').closest('.fl2').hidden = !SHOW_HRRR;
   $('fields2').innerHTML = [['dt2', 'temperature'], ['dsnow', 'snow']].filter(([k]) => SHOW_HRRR && HAS(k)).map(([k, t]) => `<li><button type="button" data-f="${k}" aria-pressed="false">${t}</button></li>`).join('');
-  $('fields2').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (b) A.setField(b.dataset.f); });
+  $('fields2').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (b) { A.setField(b.dataset.f); track('layer', b.dataset.f); } });
   $('fsel').innerHTML = ORDER.map(k => `<option value="${k}">${NAME(k)}</option>`).join('');
-  $('fields').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (b) A.setField(b.dataset.f); });
+  $('fields').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (b) { A.setField(b.dataset.f); track('layer', b.dataset.f); } });
   // after a choice on a touch screen the picker lets go of the focus, so no focus outline lingers on it
-  $('fsel').addEventListener('change', e => { A.setField(e.target.value); if (matchMedia('(pointer: coarse)').matches) e.target.blur(); });
+  $('fsel').addEventListener('change', e => { A.setField(e.target.value); track('layer', e.target.value); if (matchMedia('(pointer: coarse)').matches) e.target.blur(); });
   const fitSel = () => {
     const el = $('fsel'), o = el.options[el.selectedIndex]; if (!o || WIDE.matches) return;
     const c = (fitSel.c = fitSel.c || document.createElement('canvas').getContext('2d'));
@@ -239,7 +277,8 @@ boot().then(D => {
 
   // time
   const SC = SF.scrubber($('scrub'), D, i => A.setFrame(i));
-  $('play').addEventListener('click', () => { const on = SC.play(); $('play').textContent = on ? '❚❚ pause' : '▶ play'; if (!on) syncUrl(false); });
+  $('scrub').addEventListener('change', () => { if (A) track('time_scrub', 'slider', '', hrs[A.st.frame]); });
+  $('play').addEventListener('click', () => { const on = SC.play(); $('play').textContent = on ? '❚❚ pause' : '▶ play'; track('time_play', on ? 'play' : 'pause'); if (!on) syncUrl(false); });
   const hrs = D.m.frame_hours, last = hrs[hrs.length - 1];
   const seenDay = new Set();
   $('days').innerHTML = hrs.filter(h => { const c = SF.clock(D, h); if ((c.hr !== 11 && c.hr !== 12) || seenDay.has(c.day)) return false; seenDay.add(c.day); return true; }).map(h => `<span style="left:${(h / last * 100).toFixed(2)}%">${SF.clock(D, h).dShort}</span>`).join('');
@@ -417,14 +456,18 @@ boot().then(D => {
     });
     return `<div class="hs-in" style="width:${W}px">${g}</svg>${GI.join('')}</div>`;
   }
-  let stripKey = null, stripScroll = 0, fromStrip = false, stripDrag = false, stripCtx = null;
+  let stripKey = null, stripScroll = 0, fromStrip = false, stripDrag = false, stripCtx = null, stripTrkT = 0;
+  const trackStrip = how => {
+    clearTimeout(stripTrkT);
+    stripTrkT = setTimeout(() => { if (A) track('time_scrub', how, '', hrs[A.st.frame]); }, 600);
+  };
   window.addEventListener('pointermove', e => {
     if (!stripDrag || !stripCtx) return;
     const hsIn = stripCtx.host.querySelector('.hs-in');
     if (!hsIn) return;
     const k = Math.floor((e.clientX - hsIn.getBoundingClientRect().left) / stripCtx.COL);
     const it = stripCtx.items[k];
-    if (it && it.fi !== A.st.frame) { fromStrip = true; stripCtx.a.setFrame(it.fi); }
+    if (it && it.fi !== A.st.frame) { fromStrip = true; stripCtx.a.setFrame(it.fi); trackStrip('strip'); }
   });
   const endStripDrag = () => { stripDrag = false; };
   window.addEventListener('pointerup', endStripDrag);
@@ -486,7 +529,7 @@ boot().then(D => {
       return hsIn ? Math.floor((clientX - hsIn.getBoundingClientRect().left) / COL) : -1;
     };
     const pickCol = k => {
-      if (k >= 0 && k < items.length && items[k].fi !== A.st.frame) { fromStrip = true; a.setFrame(items[k].fi); }
+      if (k >= 0 && k < items.length && items[k].fi !== A.st.frame) { fromStrip = true; a.setFrame(items[k].fi); trackStrip('strip'); }
     };
     const hov = sc.querySelector('.hs-hov');
     sc.addEventListener('pointermove', e => {
@@ -509,6 +552,7 @@ boot().then(D => {
         e.preventDefault();
         fromStrip = false;
         a.setFrame(items[nextIdx].fi);
+        trackStrip('strip_key');
         const nextSc = host.querySelector('.hs-sc');
         if (nextSc) nextSc.focus({ preventScroll: true });
       }
@@ -558,6 +602,7 @@ boot().then(D => {
       '<span class="st-g">' + (ST.newer ? '' : `<button type="button" class="st-a" id="st-a" title="Copy instructions for an AI agent (ChatGPT, Claude…)" aria-label="Copy instructions for an AI agent"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="9" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h1" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>agents</button>`) +
       `<button type="button" class="st-r" id="st-r" aria-label="${ST.newer ? 'load the newer forecast' : `check for a newer forecast (${sub})`}">${ST.newer ? 'load it' : '↻<span class="st-rl"> refresh</span>'}</button>` + '</span>';
     $('st-r').onclick = () => {
+      track('section', 'refresh');
       if (!ST.newer) return ensureBelow().then(b => b.check());
       try {
         for (const k of ['sfwx.r2.boot', 'sfwx.r2.al', 'sfwx.r2.fk', 'sfwx.r2.fb', 'sfwx.r2.sk', 'sfwx.r2.sp']) localStorage.removeItem(k);
@@ -668,6 +713,7 @@ boot().then(D => {
     if (!b) return;
     const k = b.dataset.ak, hadFocus = document.activeElement === b;
     if (AL.hidden.has(k)) AL.hidden.delete(k); else AL.hidden.add(k);
+    track('alert_toggle', AL.hidden.has(k) ? 'hide' : 'show', k.split('|')[0]);
     renderAlertKey(A.st);
     if (hadFocus) {
       const nb = [...$('alkey').querySelectorAll('button[data-ak]')].find(x => x.dataset.ak === k);
@@ -756,7 +802,7 @@ boot().then(D => {
     }).join('') + '</div>';
   }
   // an opened alert stays open while the card redraws (the hour changes, the map is tapped)
-  const keepOpen = e => { const d = e.target; if (d.matches && d.matches('details[data-al]')) { if (d.open) AL.open.add(d.dataset.al); else AL.open.delete(d.dataset.al); } };
+  const keepOpen = e => { const d = e.target; if (d.matches && d.matches('details[data-al]')) { if (d.open) { AL.open.add(d.dataset.al); const ev = d.querySelector('.al-e'); track('alert_open', 'open', ev ? ev.textContent : ''); } else AL.open.delete(d.dataset.al); } };
   $('ro').addEventListener('toggle', keepOpen, true);
 
   // ---------------------------------------------------------------- report a problem: a form that the site's /api/report
@@ -807,7 +853,7 @@ boot().then(D => {
       <div class="ro-at">${atNow ? `Now · ${SF.esc(SF.tShort(D, ro.h))} ${SF.esc(D.m.tz.name)}` : `At ${SF.esc(SF.tShort(D, ro.h))} ${SF.esc(D.m.tz.name)}`}</div>
       <dl>${rows.map(([k, v]) => { const hx = k === 'temperature' || k === 'wind' || k === 'wind chill' ? ' class="hx"' : ''; return `<dt${hx}>${k}</dt><dd${hx}>${v}</dd>`; }).join('')}</dl>${snNote}
       <div class="acts"><button class="lk" type="button" id="save" aria-label="${saved ? 'remove from your places' : 'save to your places'}">${saved ? 'remove<span class="lg"> from your places</span>' : 'save<span class="lg"> to your places</span>'}</button><button class="lk" type="button" id="share">share</button>${REP.on ? '<button class="lk" type="button" data-rep>report a problem</button>' : ''}</div>`;
-    $('save').onclick = () => a.toggleSave();
+    $('save').onclick = () => { track('spot_save', saved ? 'remove' : 'save', s.slug || ''); a.toggleSave(); };
     const say = [opt(ro.t2) ? fmt.temp(ro.t2) : null, word(W) ? word(W).toLowerCase() : null, opt(ro.wspd) ? `wind ${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}` : null].filter(Boolean).join(', ');
     const shareMsg = `${s.name === 'Your location' ? 'Here' : own}, ${ro.frame === D.m.default_frame ? 'now' : SF.tShort(D, ro.h)}: ${say}`;
     $('share').onclick = () => { if (belowMod) belowMod.shareSpot(s, shareMsg); else ensureBelow().then(b => b.shareSpot(s, shareMsg)); };
@@ -844,7 +890,7 @@ boot().then(D => {
           ? `<li class="ed"><input class="sv-in" data-i="${i}" value="${nm}" maxlength="40" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Name for ${SF.esc(ownName(sv))}"><button class="lk" type="button" data-rm="${i}" aria-label="Remove ${nm} from your places">remove</button></li>`
           : `<li><button class="lk" type="button" data-s="${i}" title="${nm}"${SF.selKey(sv) === cur ? ' aria-current="true"' : ''}>${nm}</button></li>`;
       }).join('') + '</ul>';
-    el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => openSaved(st.saved[+b.dataset.s]));
+    el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const sv = st.saved[+b.dataset.s]; if (sv) track('spot_pick', 'saved', sv.slug || ''); openSaved(sv); });
     el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { st.saved.splice(+b.dataset.rm, 1); SF.store.put(st.saved); A.render(); });
     el.querySelectorAll('.sv-in').forEach(inp => {
       inp.onchange = () => renameSaved(st, +inp.dataset.i, inp.value);
@@ -921,13 +967,26 @@ boot().then(D => {
     urlSyncT = setTimeout(() => syncUrl(false), 250);
   };
 
+  let zoomTrkT = 0, lastZoomTrk = 0;
+  const trackZoom = () => {
+    clearTimeout(zoomTrkT);
+    zoomTrkT = setTimeout(() => {
+      if (!A || !A.M || !A.M.getView) return;
+      const v = A.M.getView();
+      if (v && v.k > 1.08 && Date.now() - lastZoomTrk > 5000) { lastZoomTrk = Date.now(); track('map_zoom', 'zoom', A.st.field); }
+    }, 1500);
+  };
+  const initQ = new URLSearchParams(location.search);
+  const arriveKind = initQ.has('p') || initQ.has('at') ? 'shared_spot' : (initQ.has('f') || initQ.has('t') || initQ.has('v')) ? 'shared_map' : 'direct';
+
   A = SF.app(D, { mapEl: $('map'), mapStyle: style, render, defaultSlug: 'santa-fe-plaza', initialSel: initSel,
     initialField: initField, initialFrame: initFrame, initialView: D.initView,
     mapFrame: (f, fr) => (f === 'snowtot' ? hrs.length - 1 : fr),
     onField: () => scheduleSyncUrl(),
     onFrame: () => scheduleSyncUrl(),
-    onView: () => scheduleSyncUrl(),
+    onView: () => { scheduleSyncUrl(); trackZoom(); },
     onSelect: sel => { savedLocations.setLast({ ...sel, point: sel.point && !String(sel.point).startsWith('_') ? sel.point : null }); syncUrl(true); } });
+  track('pageview', arriveKind, (initSel && initSel.slug) || (A.st.sel && A.st.sel.slug) || '');
   if (initSel && D.initSpotP && D.initSpotFc === undefined) {
     D.initSpotP.then(fc => {
       if (!D.isPreview && fc && fc.inside && D.spotCacheKey) setTimeout(() => { try { localStorage.setItem('sfwx.r2.sk', D.spotCacheKey); localStorage.setItem('sfwx.r2.sp', JSON.stringify(fc)); } catch (e) {} }, 0);
@@ -943,6 +1002,8 @@ boot().then(D => {
   // back up to it; no position check, because inside a frame as tall as the page (the Claude app) the card always
   // looks "in view" from here. On desktop the card sits beside the map and nothing moves.
   A.M.onPick = (lat, lon) => {
+    const np = D.live.nearestPlace(lat, lon);
+    track('spot_pick', 'map_tap', np && np.place && np.dist_mi < 0.35 ? (np.place.slug || '') : '');
     spot(lat, lon);
     if (WIDE.matches) return;
     const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -958,6 +1019,7 @@ boot().then(D => {
     $('units').innerHTML = ['F', 'C'].map(u => `<button type="button" data-u="${u}" aria-pressed="${SF.unit() === u}">°${u}</button>`).join('');
     $('units').querySelectorAll('[data-u]').forEach(b => b.onclick = () => {
       SF.setUnit(b.dataset.u);
+      track('unit', b.dataset.u);
       try { localStorage.setItem('sfwx.units', b.dataset.u); } catch (e) {}
       renderUnits(); lastKeyF = null; A.M.draw(); A.render();
       if (belowMod) { belowMod.resetSel(); belowMod.renderStatic(); }
@@ -977,6 +1039,7 @@ boot().then(D => {
       setSnotel: list => { SNOTEL = Array.isArray(list) ? list : []; lastKeyF = null; if (A) A.render(); },
       getSnotel922: snotel922,
       alTime,
+      track,
       onBelowReady: api => { belowMod = api; },
     }));
     return belowP;

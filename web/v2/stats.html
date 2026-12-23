@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Usage Stats · Santa Fe 333 m Forecast</title>
+<style>
+  :root{--bg:#fff;--ink:#111;--mid:#555;--soft:#888;--rule:#e6e6e6;--rule2:#ccc;--accent:#1b4f72;--bar:#2b6cb0}
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px 20px 60px;background:var(--bg);color:var(--ink);font:14px/1.55 "IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+  .wrap{max-width:980px;margin:0 auto}
+  header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:1px solid var(--ink);padding-bottom:12px;margin-bottom:20px}
+  h1{font-size:18px;margin:0}
+  .meta{color:var(--mid);font-size:12px}
+  .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:20px}
+  .tabs{display:inline-flex;border:1px solid var(--ink)}
+  .tabs button{font:inherit;font-size:12px;background:#fff;color:var(--ink);border:0;padding:6px 12px;cursor:pointer}
+  .tabs button+button{border-left:1px solid var(--ink)}
+  .tabs button[aria-pressed=true]{background:var(--ink);color:#fff}
+  .btn{font:inherit;font-size:12px;background:#fff;color:var(--ink);border:1px solid var(--ink);padding:6px 12px;cursor:pointer}
+  .auth{border:1px solid var(--ink);padding:16px;max-width:460px;margin:24px 0}
+  .auth input{font:inherit;width:100%;padding:8px;border:1px solid var(--rule2);margin:8px 0 12px}
+  .auth button{font:inherit;font-weight:600;background:var(--ink);color:#fff;border:0;padding:8px 16px;cursor:pointer}
+  .err{color:#b3261e;margin:12px 0;font-size:13px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0 26px}
+  .kpi{border-top:2px solid var(--ink);padding:10px 0}
+  .kpi b{display:block;font-size:24px;line-height:1.15}
+  .kpi span{color:var(--mid);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr));gap:26px 36px;margin-top:24px}
+  section h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mid);margin:0 0 10px;border-bottom:1px solid var(--ink);padding-bottom:6px}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{padding:6px 6px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left;padding-left:0;white-space:normal}
+  th{color:var(--mid);font-weight:500;font-size:11px}
+  .bar-cell{width:64px}
+  .bar{height:8px;background:var(--bar);display:inline-block;vertical-align:middle}
+  .daily{display:flex;align-items:flex-end;gap:4px;height:96px;padding:8px 0 2px;border-bottom:1px solid var(--rule2)}
+  .dcol{flex:1;min-width:6px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+  .dbar{width:100%;background:var(--ink);min-height:2px}
+  .dlbl{font-size:10px;color:var(--mid);margin-top:4px;white-space:nowrap}
+  .empty{color:var(--soft);font-size:12px;padding:8px 0}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Santa Fe 333 m · Usage Stats</h1>
+    <span class="meta" id="meta">Private · Cloudflare Analytics Engine</span>
+  </header>
+
+  <form class="auth" id="auth" hidden>
+    <label for="tok"><b>Stats token</b> (stored in this tab’s sessionStorage only)</label>
+    <input id="tok" type="password" autocomplete="off" placeholder="Enter STATS_TOKEN">
+    <button type="submit">Load stats</button>
+  </form>
+
+  <div class="controls" id="ctl" hidden>
+    <div class="tabs" id="days">
+      <button type="button" data-d="1" aria-pressed="false">24 h</button>
+      <button type="button" data-d="7" aria-pressed="true">7 d</button>
+      <button type="button" data-d="30" aria-pressed="false">30 d</button>
+      <button type="button" data-d="90" aria-pressed="false">90 d</button>
+    </div>
+    <button type="button" class="btn" id="ref">↻ refresh</button>
+    <button type="button" class="btn" id="out">sign out</button>
+  </div>
+
+  <p class="err" id="err" hidden></p>
+
+  <div id="dash" hidden>
+    <div class="kpis" id="kpis"></div>
+    <section>
+      <h2>Daily pageviews</h2>
+      <div class="daily" id="daily"></div>
+    </section>
+    <div class="grid">
+      <section><h2>Most clicked features</h2><div id="t-feat"></div></section>
+      <section><h2>Map layers</h2><div id="t-layer"></div></section>
+      <section><h2>Spot selection methods</h2><div id="t-meth"></div></section>
+      <section><h2>Top named places</h2><div id="t-place"></div></section>
+      <section><h2>Top referrers</h2><div id="t-ref"></div></section>
+      <section><h2>Regions</h2><div id="t-reg"></div></section>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const num = v => Math.round(Number(v) || 0).toLocaleString('en-US');
+  let days = 7;
+
+  // Support #token=... hash once, then strip hash from address bar
+  if (location.hash.startsWith('#token=')) {
+    const t = decodeURIComponent(location.hash.slice(7)).trim();
+    if (t) { try { sessionStorage.setItem('sfwx.stats.tok', t); } catch (e) {} }
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  const getTok = () => { try { return sessionStorage.getItem('sfwx.stats.tok') || ''; } catch (e) { return ''; } };
+  const setTok = t => { try { if (t) sessionStorage.setItem('sfwx.stats.tok', t); else sessionStorage.removeItem('sfwx.stats.tok'); } catch (e) {} };
+
+  function renderTable(host, rows, labelFn, countKey, sessKey, totalSessions) {
+    if (!rows || !rows.length) { host.innerHTML = '<p class="empty">No events in this window yet.</p>'; return; }
+    const maxV = Math.max(1, ...rows.map(r => Number(r[countKey]) || 0));
+    host.innerHTML = `<table><thead><tr><th>Item</th><th class="bar-cell"></th><th>Events</th><th>Visits</th></tr></thead><tbody>` +
+      rows.map(r => {
+        const c = Number(r[countKey]) || 0, s = Number(r[sessKey]) || 0;
+        const pct = totalSessions > 0 ? ` <span style="color:var(--soft)">(${Math.round(s / totalSessions * 100)}%)</span>` : '';
+        return `<tr><td>${esc(labelFn(r))}</td><td class="bar-cell"><span class="bar" style="width:${Math.max(2, Math.round(c / maxV * 58))}px"></span></td><td>${num(c)}</td><td>${num(s)}${pct}</td></tr>`;
+      }).join('') + '</tbody></table>';
+  }
+
+  async function load() {
+    const tok = getTok();
+    if (!tok) { $('auth').hidden = false; $('ctl').hidden = true; $('dash').hidden = true; return; }
+    $('auth').hidden = true; $('ctl').hidden = false; $('err').hidden = true;
+    $('meta').textContent = `Loading last ${days}d…`;
+    try {
+      const r = await fetch(`/api/stats?days=${days}`, { headers: { Authorization: `Bearer ${tok}` }, cache: 'no-store' });
+      const j = await r.json().catch(() => ({ ok: false, error: `HTTP ${r.status}` }));
+      if (r.status === 401) { setTok(''); $('auth').hidden = false; $('ctl').hidden = true; $('dash').hidden = true; throw new Error('Invalid token.'); }
+      if (!r.ok || !j.ok) throw new Error(j.error || `HTTP ${r.status}`);
+
+      const ov = j.overview || {};
+      const pv = Number(ov.pageviews) || 0, ss = Number(ov.sessions) || 0, inter = Number(ov.interactions) || 0;
+      const sh = Number(ov.shared_arrivals) || 0, mob = Number(ov.mobile_views) || 0, dsk = Number(ov.desktop_views) || 0;
+      const mobPct = (mob + dsk) > 0 ? Math.round(mob / (mob + dsk) * 100) + '%' : '–';
+      $('meta').textContent = `Dataset ${j.dataset} · last ${j.days}d · updated ${j.generated_utc.slice(0, 16).replace('T', ' ')}Z`;
+      $('kpis').innerHTML = [
+        [num(pv), 'Pageviews'],
+        [num(ss), 'Unique visits'],
+        [num(inter), 'Feature clicks'],
+        [ss > 0 ? (inter / ss).toFixed(1) : '–', 'Clicks / visit'],
+        [num(sh), 'Shared-link arrivals'],
+        [mobPct, 'Mobile share'],
+      ].map(([v, l]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('');
+
+      const daily = j.daily || [];
+      if (!daily.length) {
+        $('daily').innerHTML = '<p class="empty">No daily pageviews yet.</p>';
+      } else {
+        const mx = Math.max(1, ...daily.map(d => Number(d.pageviews) || 0));
+        $('daily').innerHTML = daily.map(d => {
+          const v = Number(d.pageviews) || 0, lbl = String(d.day || '').slice(5, 10);
+          return `<div class="dcol" title="${esc(lbl)}: ${num(v)} views, ${num(d.sessions)} visits"><div class="dbar" style="height:${Math.max(2, Math.round(v / mx * 72))}px"></div><span class="dlbl">${daily.length <= 14 ? esc(lbl) : ''}</span></div>`;
+        }).join('');
+      }
+
+      renderTable($('t-feat'), j.top_features, r => `${r.event}${r.detail ? ': ' + r.detail : ''}`, 'clicks', 'sessions', ss);
+      renderTable($('t-layer'), j.layers, r => r.layer, 'clicks', 'sessions', ss);
+      renderTable($('t-meth'), j.spot_methods, r => r.method, 'clicks', 'sessions', ss);
+      renderTable($('t-place'), j.top_places, r => r.place, 'clicks', 'sessions', ss);
+      renderTable($('t-ref'), j.referrers, r => r.referrer || 'direct', 'views', 'sessions', ss);
+      renderTable($('t-reg'), j.regions, r => r.region, 'views', 'sessions', ss);
+      $('dash').hidden = false;
+    } catch (e) {
+      $('err').textContent = String(e.message || e);
+      $('err').hidden = false;
+      $('meta').textContent = 'Private · Cloudflare Analytics Engine';
+    }
+  }
+
+  $('auth').addEventListener('submit', e => {
+    e.preventDefault();
+    const t = $('tok').value.trim();
+    if (!t) return;
+    setTok(t); $('tok').value = '';
+    load();
+  });
+  $('days').addEventListener('click', e => {
+    const b = e.target.closest('button[data-d]');
+    if (!b) return;
+    days = +b.dataset.d;
+    $('days').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    load();
+  });
+  $('ref').onclick = load;
+  $('out').onclick = () => { setTok(''); load(); };
+  load();
+})();
+</script>
+</body>
+</html>

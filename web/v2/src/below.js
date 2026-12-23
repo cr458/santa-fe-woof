@@ -7,6 +7,7 @@ export async function initBelow(ctx) {
     refreshAlerts, onBelowReady,
   } = ctx;
   const { fmt, TS, MINUS } = SF;
+  const track = ctx.track || (() => {});
   const opt = v => Number.isFinite(v);
 
   // Inject below-the-fold / dialog CSS once before rendering sections
@@ -252,11 +253,14 @@ export async function initBelow(ctx) {
   document.addEventListener('click', e => { if (!e.target.closest('.find')) { hits = []; showHits(); } });
   function pick(h) {
     hits = []; showHits(); $('q').value = ''; $('q').blur();
+    const kind = h.kind === 'run' ? 'search_run' : h.source === 'remote' ? 'search_remote' : h.kind === 'address' ? 'search_addr' : 'search_place';
+    track('spot_pick', kind, h.slug || (h.kind === 'run' ? h.name : ''));
     if (h.point) A.select({ name: h.name, lat: h.lat, lon: h.lon, slug: h.slug, point: h.point, kind: h.kind });
     else spot(h.lat, h.lon, h.name, h.near);
     if (h.kind === 'run') $('ro').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   async function locateClick() {
+    track('spot_pick', 'locate');
     A.st.msg = 'Finding you…'; A.render();
     if (D.live.loadPlaces) await D.live.loadPlaces().catch(() => null);
     const r = await D.live.locate();
@@ -520,7 +524,7 @@ export async function initBelow(ctx) {
       const vals = skiReady === true ? [fmt.temp(t), `${SF.dir16(d)} ${fmt.mph(w)}`, `feels like ${fmt.temp(SF.windChill(t, w))}`, Number.isFinite(sd) ? `${fmt.inch(sd)} on the ground` : '', ahead >= 0.1 ? `${fmt.inch(ahead)} more by ${SF.tShort(D, hrs[last])}` : ''].filter(Boolean).join(' · ') : 'loading…';
       return `<div class="part"><div class="part-h"><b>${SF.esc(p.label)}</b><span>run tops ${fmt.num(p.top_ft[0])}–${fmt.ft(p.top_ft[1])}</span></div><div class="part-v">${SF.esc(vals)}</div></div>`;
     }).join('') + s9Note + `<p class="ski-key">Looking for one run? <button class="lk" type="button" id="skiq">Search it by name</button> for its own forecast, halfway down the run.</p>`;
-    $('skiq').onclick = () => { const q = $('q'); q.value = ''; q.placeholder = 'ski run, e.g. Gayway'; q.scrollIntoView({ block: 'center' }); q.focus({ preventScroll: true }); };
+    $('skiq').onclick = () => { track('spot_pick', 'ski_search'); const q = $('q'); q.value = ''; q.placeholder = 'ski run, e.g. Gayway'; q.scrollIntoView({ block: 'center' }); q.focus({ preventScroll: true }); };
   }
 
   // places table
@@ -569,8 +573,8 @@ export async function initBelow(ctx) {
     }).join('');
     $('places').innerHTML = head + `<tbody><tr class="grp"><th colspan="${ncol}">Your places${edit}</th></tr>${yours}</tbody><tbody><tr class="grp"><th colspan="${ncol}">Around Santa Fe</th></tr>${body}</tbody>`;
     const top = () => window.scrollTo({ top: 0, behavior: 'smooth' });
-    $('places').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = D.byId[b.dataset.p], pl = D.places.find(q => q.point === p.id); A.select(pl ? SF.bySlug(D, pl.slug) : { name: p.name, lat: p.lat, lon: p.lon, point: p.id }); top(); });
-    $('places').querySelectorAll('[data-y]').forEach(b => b.onclick = () => { openSaved(st.saved[+b.dataset.y]); top(); });
+    $('places').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = D.byId[b.dataset.p], pl = D.places.find(q => q.point === p.id); track('spot_pick', 'table', pl ? pl.slug : p.id); A.select(pl ? SF.bySlug(D, pl.slug) : { name: p.name, lat: p.lat, lon: p.lon, point: p.id }); top(); });
+    $('places').querySelectorAll('[data-y]').forEach(b => b.onclick = () => { const sv = st.saved[+b.dataset.y]; if (sv) track('spot_pick', 'saved', sv.slug || ''); openSaved(sv); top(); });
     $('places').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { st.saved.splice(+b.dataset.rm, 1); SF.store.put(st.saved); A.render(); });
     if ($('yedit')) $('yedit').onclick = () => { YEDIT = !YEDIT; renderPlaces(st); };
   }
@@ -644,7 +648,7 @@ export async function initBelow(ctx) {
         (snowy ? dumbbell(rows.map(r => ({ name: r.name, a: r.sn, b: r.hsn })), { title: `New snow in the ${HL} hours, inches`, w: W, snow: true })
           : `<p class="cmp-none">No new snow in either model in the ${HL} hours.</p>`);
       $('hrrr-more').innerHTML = HAS('dt2') ? '<button class="lk" type="button" id="dt2go">See the temperature difference on the map</button>' : '';
-      if (HAS('dt2')) $('dt2go').onclick = () => { A.setField('dt2'); $('map').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+      if (HAS('dt2')) $('dt2go').onclick = () => { track('layer', 'dt2'); A.setField('dt2'); $('map').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
     }
     renderScores();
   }
@@ -657,6 +661,7 @@ export async function initBelow(ctx) {
   const scoresGo = () => {
     if (scoresStarted) return;
     scoresStarted = true;
+    track('section', 'accuracy');
     const scoresUrls = D.isPreview
       ? ['data/scores.json']
       : [...new Set([`${D.live._root}/live/scores.json`, `${DEFAULT_ROOT}/live/scores.json`, 'data/scores.json'])];
@@ -718,6 +723,7 @@ export async function initBelow(ctx) {
     return location.origin + location.pathname.replace(/(index|plain)\.html$/, '') + '?' + q.toString().replace(/%2C/g, ',');
   }
   async function shareSpot(s, text) {
+    track('share', 'spot', s.slug || '');
     const url = shareLink(s), title = `${s.name && s.name !== MINE ? s.name + ' · ' : ''}Santa Fe 333 m forecast`, b = $('share');
     if (navigator.share) {
       try { await navigator.share({ title, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
@@ -728,6 +734,7 @@ export async function initBelow(ctx) {
     if (b) { b.textContent = 'link copied'; setTimeout(() => { if (b.isConnected) b.textContent = 'share'; }, 2000); }
   }
   async function shareMap() {
+    track('share', 'map', A.st.field);
     const url = mapLink(), label = NAME(A.st.field);
     const title = `${label.charAt(0).toUpperCase() + label.slice(1)} · Santa Fe 333 m forecast`;
     const text = A.st.field === 'snowtot' ? `${label} map` : `${label} map, ${SF.tShort(D, hrs[A.st.frame])} ${D.m.tz.name}`;
@@ -766,6 +773,7 @@ export async function initBelow(ctx) {
   let toastT = 0;
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600); }
   async function copyAgent() {
+    track('share', 'agent');
     const text = agentBrief();
     let ok = false;
     try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {}
@@ -794,6 +802,7 @@ export async function initBelow(ctx) {
     document.head.appendChild(sc);
   }
   function openReport() {
+    track('section', 'report_open');
     REP.ctx = reportContext(); $('rep-ctx').textContent = JSON.stringify(REP.ctx, null, 1); repMsg('');
     $('rep-send').disabled = false; $('rep').showModal(); $('rep-t').focus(); turnstileWidget();
   }
@@ -810,6 +819,7 @@ export async function initBelow(ctx) {
     const res = await fetch('/api/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, contact, context: REP.ctx, turnstile: REP.ts }) })
       .then(r => r.json()).catch(() => null);
     if (res && res.ok) {
+      track('section', 'report_send');
       repMsg('Thank you, sent.'); $('rep-t').value = '';
       setTimeout(() => { if ($('rep').open) $('rep').close(); }, 1600);
     } else {
