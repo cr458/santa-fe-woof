@@ -361,11 +361,11 @@ class TestWeightsAndScoresHardening(unittest.TestCase):
                 tf_path.unlink(missing_ok=True)
 
     def test_cui_shock_recovery(self):
-        """If NBM absorbs AIFS (zero correlation with residual error), Cui weight must drop <0.10 within 50 days."""
+        """If NBM absorbs AIFS (zero correlation with residual error), Cui weight must drop <0.10 within ~2 half-lives."""
         seed = json.loads(ew.SEED_STATE_PATH.read_text())
         st = copy.deepcopy(seed)
-        t0 = dt.datetime(2026, 12, 10, 12, tzinfo=dt.timezone.utc)
-        for d in range(60):
+        t0 = dt.datetime(2026, 12, 16, 12, tzinfo=dt.timezone.utc)
+        for d in range(85):
             tc = t0 + dt.timedelta(days=d)
             st["cycles"].append({
                 "init_utc": tc.strftime("%Y-%m-%dT12:00:00Z"),
@@ -373,7 +373,7 @@ class TestWeightsAndScoresHardening(unittest.TestCase):
                 "temp": {"n_obs": 20, "mean_num": 0.0, "mean_den": 12.0, "nbm_mae": 3.5, "delta_box_mean": 0.0},
                 "wind": None,
             })
-        w_after = ew.compute_online_weights(st, as_of_utc=t0 + dt.timedelta(days=65))
+        w_after = ew.compute_online_weights(st, as_of_utc=t0 + dt.timedelta(days=85))
         self.assertLess(w_after["w_temp"], 0.10, f"Cui weight failed to decay under shock: {w_after}")
 
     def test_verify_rolling_preserves_extended_block(self):

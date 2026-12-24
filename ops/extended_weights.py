@@ -71,6 +71,7 @@ LAPSE_F_PER_M = 0.0065 * 1.8
 MIN_DIFF = {"temp": 0.1, "wind": 0.3}
 RECIPE_TAG = "2026-12-24"
 LEADS_SPEC = [
+    {"key": "2", "label": "2 days", "hours": [48, 60], "total_h": [24, 48]},
     {"key": "3", "label": "3 days", "hours": [72, 84], "total_h": [48, 72]},
     {"key": "5", "label": "5 days", "hours": [120, 132], "total_h": [96, 120]},
     {"key": "7", "label": "7 days", "hours": [168, 180], "total_h": [144, 168]},
@@ -531,7 +532,7 @@ def _pack_mae_measure(
         **_mbb_mae_block(rows, kind, block_len=block_len),
         "leads": {
             str(d): _mbb_mae_block([r for r in rows if r[5] == d], kind, block_len=block_len)
-            for d in (3, 5, 7)
+            for d in (2, 3, 5, 7)
             if any(r[5] == d for r in rows)
         },
     }
@@ -546,7 +547,8 @@ def _pack_mae_measure(
             "all": _daily([[r for r in rows if r[0] == c] for c in runs_order]),
             **{
                 str(d): _daily([[r for r in rows if r[0] == c and r[5] == d] for c in runs_order])
-                for d in (3, 5, 7)
+                for d in (2, 3, 5, 7)
+                if any(r[5] == d for r in rows)
             },
         }
     return m
@@ -587,7 +589,7 @@ def _pack_event_measure(
         }
 
     leads_out = {}
-    for d in (3, 5, 7):
+    for d in (2, 3, 5, 7):
         sub = [r for r in rows if r[5] == d]
         if len(sub) >= min_lead_n:
             leads_out[str(d)] = _one(sub)
@@ -815,10 +817,14 @@ def build_extended_scores_payload(state: dict[str, Any], as_of_utc: dt.datetime 
     }
 
 
-def seed_from_archive(archive_dir: Path, out_state: Path) -> dict[str, Any]:
+def seed_from_archive(
+    archive_dir: Path,
+    out_state: Path,
+    daily_backfill_dir: Path | None = None,
+) -> dict[str, Any]:
     """One-time seed builder converting our verified 33-month archive (Apr 2024 – Dec 2026,
-    197 cycles) into `config/extended_weights_seed.json` with exact `sfwx.scores.extended/v1`
-    benchmark window + station metadata + 6 h latency test."""
+    197 cycles, Days 2/3/5/7) + optional trailing daily 6h-lag backfill into
+    `config/extended_weights_seed.json` with exact `sfwx.scores.extended/v1` benchmark."""
     obs_dir = archive_dir / "multiyear_obs"
     nbm_dir = archive_dir / "multiyear_nbm_cache"
     dyn_dir = archive_dir / "multiyear_dyn_cache"
@@ -895,7 +901,7 @@ def seed_from_archive(archive_dir: Path, out_state: Path) -> dict[str, Any]:
         c_t_obs, c_t_nbm, c_t_da = [], [], []
         c_w_obs, c_w_nbm, c_w_bn, c_w_ba = [], [], [], []
 
-        for fh in (72, 84, 120, 132, 168, 180):
+        for fh in (48, 60, 72, 84, 120, 132, 168, 180):
             sfh = str(fh)
             dk = fh // 24
             tod = "12Z" if fh % 24 == 0 else "00Z"
@@ -918,11 +924,13 @@ def seed_from_archive(archive_dir: Path, out_state: Path) -> dict[str, Any]:
                 al = ar + LAPSE_F_PER_M * float(dz_a_asos[k])
                 if "t2" in os_ and "t2" in nrec:
                     o, n = float(os_["t2"]), float(nrec["t2"])
-                    c_t_obs.append(o); c_t_nbm.append(n); c_t_da.append(da_v)
+                    if dk >= 3:
+                        c_t_obs.append(o); c_t_nbm.append(n); c_t_da.append(da_v)
                     t_rows.append((ymd, t0, dk, tod, "asos", sid, o, n, ar, al, da_v))
                 if "wspd" in os_ and "wspd" in nrec and "wspd" in nb:
                     ow, nw, bn = float(os_["wspd"]), float(nrec["wspd"]), float(nb["wspd"])
-                    c_w_obs.append(ow); c_w_nbm.append(nw); c_w_bn.append(bn); c_w_ba.append(ba_w)
+                    if dk >= 3:
+                        c_w_obs.append(ow); c_w_nbm.append(nw); c_w_bn.append(bn); c_w_ba.append(ba_w)
                     w_rows.append((ymd, t0, dk, sid, ow, nw, float(a_w_asos[k]), bn, ba_w))
 
             v_loc = (t0 + dt.timedelta(hours=fh - 7)).strftime("%Y-%m-%d")
@@ -934,11 +942,11 @@ def seed_from_archive(archive_dir: Path, out_state: Path) -> dict[str, Any]:
                 al = ar + LAPSE_F_PER_M * float(dz_a_sntl[k])
                 if kind_k in nrec and kind_k in so:
                     o, n = float(so[kind_k]), float(nrec[kind_k])
-                    if kind_k == "tmax":
+                    if kind_k == "tmax" and dk >= 3:
                         c_t_obs.append(o); c_t_nbm.append(n); c_t_da.append(da_v)
                     t_rows.append((ymd, t0, dk, tod, f"snotel_{kind_k}", sid, o, n, ar, al, da_v))
 
-        for end_fh in (72, 120, 168):
+        for end_fh in (48, 72, 120, 168):
             sfh = str(end_fh)
             dk = end_fh // 24
             k_end = fhs.get(end_fh)
@@ -962,8 +970,8 @@ def seed_from_archive(archive_dir: Path, out_state: Path) -> dict[str, Any]:
             "wind": _summarize_wind_cycle(np.array(c_w_obs), np.array(c_w_nbm), np.array(c_w_bn), np.array(c_w_ba)) if len(c_w_obs) >= 3 else None,
         })
 
-    # Strictly causal + LOSO 33-month evaluation
-    tr_pool = [r for r in t_rows if r[4] in ("asos", "snotel_tmax")]
+    # Strictly causal + LOSO 33-month evaluation (trained on Days 3/5/7, scored across Days 2/3/5/7!)
+    tr_pool = [r for r in t_rows if r[4] in ("asos", "snotel_tmax") and r[2] >= 3]
     all_sids = sorted(set(r[5] for r in t_rows))
     t_eval: dict[str, list[tuple]] = {"asos": [], "snotel_tmax": [], "snotel_tmin": []}
     for hold in all_sids:
@@ -1003,7 +1011,7 @@ def seed_from_archive(archive_dir: Path, out_state: Path) -> dict[str, Any]:
     for hold in w_sids:
         by_d_w: dict[dt.datetime, list] = {}
         for h in w_rows:
-            if h[3] != hold:
+            if h[3] != hold and h[2] >= 3:
                 by_d_w.setdefault(h[1], []).append(h)
         ds = sorted(by_d_w.keys())
         wc_w: dict[str, tuple[float, float]] = {}
@@ -1115,6 +1123,61 @@ def seed_from_archive(archive_dir: Path, out_state: Path) -> dict[str, Any]:
                 "delta": round(float(lat6["delta_mae"]), 3),
                 "delta_ci": [round(float(x), 3) for x in lat6["mbb15_ci"]],
             }
+
+    # Optional trailing daily 6h-lag backfill (sharpen live Cui online weights up through Dec 15!)
+    if daily_backfill_dir and daily_backfill_dir.exists():
+        aifs_file = daily_backfill_dir / "_aifs_06z_box.json"
+        if aifs_file.exists():
+            aifs_06z = json.loads(aifs_file.read_text())
+            by_init: dict[str, dict[str, Any]] = {r["init_utc"]: r for r in cycle_records}
+            n_daily = 0
+            for dp in sorted(daily_backfill_dir.glob("202*.json")):
+                ymd = dp.stem
+                if ymd not in aifs_06z:
+                    continue
+                nbm = json.loads(dp.read_text())
+                af = aifs_06z[ymd]
+                t0 = dt.datetime.strptime(ymd, "%Y%m%d").replace(hour=12, tzinfo=dt.timezone.utc)
+                init_iso = t0.strftime("%Y-%m-%dT12:00:00Z")
+                c_t_obs, c_t_nbm, c_t_da = [], [], []
+                c_w_obs, c_w_nbm, c_w_bn, c_w_ba = [], [], [], []
+                for fh in (72, 84, 120, 132, 168, 180):
+                    sfh = str(fh)
+                    nb = nbm.get("box", {}).get(sfh, {})
+                    if "t2" not in nb or sfh not in af:
+                        continue
+                    bt_a, bw_a = float(af[sfh][0]), float(af[sfh][1])
+                    da_v = bt_a - float(nb["t2"])
+                    v_iso = (t0 + dt.timedelta(hours=fh)).strftime("%Y-%m-%dT%HZ")
+                    for sid, nrec in nbm.get("asos", {}).get(sfh, {}).items():
+                        os_ = asos_doc["obs"].get(sid, {}).get("synoptic", {}).get(v_iso, {})
+                        if "t2" in os_ and "t2" in nrec:
+                            c_t_obs.append(float(os_["t2"]))
+                            c_t_nbm.append(float(nrec["t2"]))
+                            c_t_da.append(da_v)
+                        if "wspd" in os_ and "wspd" in nrec and "wspd" in nb:
+                            c_w_obs.append(float(os_["wspd"]))
+                            c_w_nbm.append(float(nrec["wspd"]))
+                            c_w_bn.append(float(nb["wspd"]))
+                            c_w_ba.append(bw_a)
+                    if fh % 24 != 0:
+                        v_loc = (t0 + dt.timedelta(hours=fh - 7)).strftime("%Y-%m-%d")
+                        for sid, nrec in nbm.get("snotel", {}).get(sfh, {}).items():
+                            so = sntl_doc["obs"].get(sid, {}).get(v_loc, {})
+                            if "tmax" in nrec and "tmax" in so:
+                                c_t_obs.append(float(so["tmax"]))
+                                c_t_nbm.append(float(nrec["tmax"]))
+                                c_t_da.append(da_v)
+                if len(c_t_obs) >= 3:
+                    by_init[init_iso] = {
+                        "init_utc": init_iso,
+                        "source": "backfill_daily_6h",
+                        "temp": _summarize_temp_cycle(np.array(c_t_obs), np.array(c_t_nbm), np.array(c_t_da)),
+                        "wind": _summarize_wind_cycle(np.array(c_w_obs), np.array(c_w_nbm), np.array(c_w_bn), np.array(c_w_ba)) if len(c_w_obs) >= 3 else None,
+                    }
+                    n_daily += 1
+            cycle_records = [by_init[k] for k in sorted(by_init.keys())]
+            log(f"Merged {n_daily} trailing daily 6h-lag cycles -> total {len(cycle_records)} cycles in state")
 
     state = {
         "schema": "sfwx.extended_state/v2",
@@ -1406,6 +1469,7 @@ def main() -> None:
     p_val.add_argument("path", type=Path)
     p_seed = sub.add_parser("seed", help="Build seed state from 33-month archive")
     p_seed.add_argument("--archive-dir", type=Path, required=True)
+    p_seed.add_argument("--daily-backfill-dir", type=Path, default=None)
     p_seed.add_argument("--out", type=Path, default=SEED_STATE_PATH)
     p_upd = sub.add_parser("update", help="Score newly matured live extended cycles and publish state + scorecard")
     p_upd.add_argument("--upload", action="store_true")
@@ -1425,7 +1489,7 @@ def main() -> None:
             raise SystemExit(1)
         print("extended block: OK")
     elif args.cmd == "seed":
-        seed_from_archive(args.archive_dir, args.out)
+        seed_from_archive(args.archive_dir, args.out, daily_backfill_dir=args.daily_backfill_dir)
     elif args.cmd == "update":
         # Protect live history: when uploading, refuse to overwrite S3 state with seed on non-404 errors!
         state, src = load_live_state(allow_seed_on_error=not args.upload)
