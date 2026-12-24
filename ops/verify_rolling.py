@@ -73,7 +73,7 @@ ECC_LOCK = threading.Lock()
 # Constants aligned verbatim with scripts/build_scores.py (sfwx.scores/v1)
 MIN_DAYS = 8
 MIN_DIFF = {"temp": 0.2, "wind": 0.3, "depth": 0.2, "precip": 0.02, "snow": 0.1}
-MAX_SCORES_BYTES = 153600
+MAX_SCORES_BYTES = 307200
 NAMES = {
     "Santa Fe Regional Airport": "Santa Fe airport",
     "Los Alamos Airport": "Los Alamos airport",
@@ -1593,6 +1593,10 @@ def _rebuild_and_publish(
     }
     prev_raw = store.read_bytes("live/scores.json", allow_public=not bool(store.local_root))
     prev_doc = json.loads(prev_raw) if prev_raw else None
+    if prev_doc and isinstance(prev_doc.get("extended"), dict):
+        # Preserve the existing 3-7 day `extended` block across short-range updates so
+        # live/scores.json never drops `extended` during a daily refresh or transient error.
+        doc["extended"] = prev_doc["extended"]
     raw = validate_scores_publish_gates(
         doc, prev_doc=prev_doc, allow_partial=allow_partial, force_rebuild=force_rebuild
     )

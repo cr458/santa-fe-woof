@@ -753,6 +753,25 @@ def flip_latest_manifest(
     from zoneinfo import ZoneInfo
     t_utc = dt.datetime.strptime(cyc_z, "%Y-%m-%dT%HZ").replace(tzinfo=dt.timezone.utc)
     t_mt = t_utc.astimezone(ZoneInfo("America/Denver"))
+    ext_ref: str | None = f"runs/{cyc_z}/extended_7d.json" if has_extended else None
+    if ext_ref is None:
+        # Carry forward previous live extended_7d.json if <= 36 h old so a transient
+        # NOAA/Dynamical hiccup never causes /api/extended to 404.
+        try:
+            prev_lat = json.loads(
+                urllib.request.urlopen(f"{PUBLIC_BASE}/live/latest.json", timeout=10).read()
+            )
+            prev_ext = prev_lat.get("extended")
+            if isinstance(prev_ext, str) and prev_ext.startswith("runs/"):
+                prev_cyc = prev_ext.split("/")[1]
+                prev_t = dt.datetime.strptime(prev_cyc[:13], "%Y-%m-%dT%H").replace(tzinfo=dt.timezone.utc)
+                age_h = (t_utc - prev_t).total_seconds() / 3600.0
+                if 0.0 <= age_h <= 36.0:
+                    ext_ref = prev_ext
+                    log(f"Carried forward previous extended grid {prev_ext} (age={age_h:.1f} h) into latest.json")
+        except Exception as e:
+            log(f"WARNING: could not inspect previous latest.json for extended carry-forward ({e})")
+
     latest = {
         "schema": "sf-woof-latest-v1",
         "cycle": cyc_z,
@@ -766,7 +785,7 @@ def flip_latest_manifest(
         "base_url": f"{PUBLIC_BASE}/live/runs/{cyc_z}",
         "d01_manifest": f"runs/{cyc_z}/manifest.json",
         "d02_manifest": f"runs/{cyc_z}/nest/manifest.json",
-        **({"extended": f"runs/{cyc_z}/extended_7d.json"} if has_extended else {}),
+        **({"extended": ext_ref} if ext_ref else {}),
         "icechunk_url": f"{PUBLIC_BASE}/store.icechunk",
         "bundle_bytes": int(bundle_bytes),
         "updated_utc": dt.datetime.now(dt.timezone.utc).isoformat(),

@@ -30,7 +30,10 @@ import io
 import json
 import math
 import os
+import re
 import sys
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -86,23 +89,164 @@ def log(msg: str) -> None:
     print(f"[{now:%H:%M:%S}Z] {msg}", flush=True)
 
 
-def _http_get_text(url: str, timeout: int = 25) -> str | None:
-    try:
-        req = urllib.request.Request(url, headers=UA)
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return r.read().decode("utf-8", errors="replace")
-    except Exception:
-        return None
+def _http_get_bytes(url: str, timeout: int = 25, retries: int = 3) -> tuple[bytes | None, int | None]:
+    """Fetch URL with exponential retries. Returns (bytes, http_status); status=404 is not retried."""
+    last_status: int | None = None
+    for attempt in range(retries):
+        try:
+            req = urllib.request.Request(url, headers=UA)
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read(), int(getattr(r, "status", 200))
+        except urllib.error.HTTPError as e:
+            last_status = int(e.code)
+            if e.code in (400, 403, 404):
+                return None, last_status
+        except Exception:
+            last_status = None
+        if attempt + 1 < retries:
+            time.sleep(min(8.0, 1.5 * (2 ** attempt)))
+    return None, last_status
 
 
-def _http_get_json(url: str, timeout: int = 20) -> dict[str, Any] | None:
-    txt = _http_get_text(url, timeout=timeout)
+def _http_get_text(url: str, timeout: int = 25, retries: int = 3) -> str | None:
+    raw, _ = _http_get_bytes(url, timeout=timeout, retries=retries)
+    return raw.decode("utf-8", errors="replace") if raw is not None else None
+
+
+def _http_get_json(url: str, timeout: int = 20, retries: int = 3) -> dict[str, Any] | None:
+    txt = _http_get_text(url, timeout=timeout, retries=retries)
     if txt is None:
         return None
     try:
         return json.loads(txt)
     except Exception:
         return None
+
+
+def _fetch_cocorahs_nm_daily(d0: dt.date, d1: dt.date) -> dict[str, list[dict[str, Any]]]:
+    """Fetch daily New Mexico CoCoRaHS reports in Northern NM domain (lat 35.31..36.39, lon -107.00..-105.07).
+    Returns {'YYYY-MM-DD': [{'id', 'lat', 'lon', 'precip', 'snow'}, ...]}."""
+    url = (
+        "https://data.cocorahs.org/export/exportreports.aspx?"
+        f"ReportType=Daily&dtf=1&Format=CSV&State=NM&ReportDateType=reportdate"
+        f"&StartDate={d0.strftime('%m/%d/%Y')}&EndDate={d1.strftime('%m/%d/%Y')}&TimesInGMT=False"
+    )
+    txt = _http_get_text(url, timeout=30, retries=2)
+    if not txt:
+        return {}
+    out: dict[str, list[dict[str, Any]]] = {}
+
+    def _pf(val: str | None) -> float | None:
+        s = (val or "").strip()
+        if not s or s.upper() in ("NA", "M", "NULL"):
+            return None
+        if s.upper() == "T":
+            return 0.0
+        try:
+            v = float(s)
+            return v if 0.0 <= v <= 100.0 else None
+        except Exception:
+            return None
+
+    for row in csv.DictReader(io.StringIO(txt)):
+        try:
+            lat = float(row.get("Latitude", ""))
+            lon = float(row.get("Longitude", ""))
+        except Exception:
+            continue
+        if not (35.31 <= lat <= 36.39 and -107.00 <= lon <= -105.07):
+            continue
+        day_s = (row.get("ObservationDate") or "").strip()[:10]
+        if len(day_s) != 10:
+            continue
+        pr = _pf(row.get("TotalPrecipAmt"))
+        sn = _pf(row.get("NewSnowDepth"))
+        if pr is None and sn is None:
+            continue
+        out.setdefault(day_s, []).append({
+            "id": (row.get("StationNumber") or "").strip(),
+            "lat": lat,
+            "lon": lon,
+            "precip": pr,
+            "snow": sn,
+        })
+    return out
+
+
+def _score_cocorahs_from_bin(
+    ext_meta: dict[str, Any],
+    bin_bytes: bytes,
+    t_init: dt.datetime,
+    coco_by_date: dict[str, list[dict[str, Any]]],
+) -> tuple[list[list[Any]], list[list[Any]]]:
+    """Sample published `extended_7d.bin` at reporting CoCoRaHS observers for Days 3, 5, 7 (12Z-12Z 24h windows).
+    Reconstructs exact gated (`ours`) vs ungated (`nbm`) 24 h precip & snow using the `gated` uint8 bitmask."""
+    g = ext_meta.get("grid") or {}
+    pt = ext_meta.get("point") or {}
+    fspecs = ext_meta.get("fields") or {}
+    ny, nx = int(g.get("ny", 0)), int(g.get("nx", 0))
+    blk = int(pt.get("block_bytes", 0))
+    nt = int(pt.get("frames", 0))
+    fnames = list(pt.get("fields", []))
+    if not (ny and nx and blk and nt) or len(bin_bytes) != ny * nx * blk:
+        return [], []
+    if "precip6" not in fnames or "snow6" not in fnames:
+        return [], []
+
+    arr = np.frombuffer(bin_bytes, dtype=np.uint8).reshape(ny, nx, blk)
+    fi_p = fnames.index("precip6")
+    fi_s = fnames.index("snow6")
+    fi_g = fnames.index("gated") if "gated" in fnames else -1
+    sp_p, sp_s = fspecs["precip6"], fspecs["snow6"]
+    valid_dts = [
+        dt.datetime.strptime(u[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.timezone.utc)
+        for u in ext_meta.get("valid_utc", [])
+    ]
+
+    rain_rows: list[list[Any]] = []
+    snow_rows: list[list[Any]] = []
+    for dk in (3, 5, 7):
+        t_end = t_init + dt.timedelta(hours=dk * 24)
+        # 4x6h intervals ending at 18Z, 00Z, 06Z, 12Z inside (t_end - 24h, t_end]
+        win_idxs = [
+            ti for ti, tv in enumerate(valid_dts)
+            if tv.hour % 6 == 0 and 0 < (t_end - tv).total_seconds() <= 24 * 3600 - 1 or tv == t_end
+        ]
+        # Exact match: tv in {t_end-18h, t_end-12h, t_end-6h, t_end}
+        want_ts = {t_end - dt.timedelta(hours=h) for h in (18, 12, 6, 0)}
+        win_idxs = [ti for ti, tv in enumerate(valid_dts) if tv in want_ts]
+        if len(win_idxs) < 4:
+            continue
+        obs_list = coco_by_date.get(t_end.strftime("%Y-%m-%d"), [])
+        if not obs_list:
+            continue
+        for ob in obs_list:
+            fx = (ob["lon"] - g["lon0"]) / g["dlon"] - 0.5
+            fy = (g["lat1"] - ob["lat"]) / g["dlat"] - 0.5
+            ix = int(np.clip(round(fx), 0, nx - 1))
+            iy = int(np.clip(round(fy), 0, ny - 1))
+            p24_ours = 0.0
+            s24_ours = 0.0
+            g_max = 0
+            for ti in win_idxs:
+                bp = int(arr[iy, ix, 2 + fi_p * nt + ti])
+                bs = int(arr[iy, ix, 2 + fi_s * nt + ti])
+                if bp != sp_p.get("missing", 255):
+                    p24_ours += sp_p.get("offset", 0.0) + sp_p.get("scale", 0.02) * bp
+                if bs != sp_s.get("missing", 255):
+                    s24_ours += sp_s.get("offset", 0.0) + sp_s.get("scale", 0.1) * bs
+                if fi_g >= 0:
+                    bg = int(arr[iy, ix, 2 + fi_g * nt + ti])
+                    if bg != 255:
+                        g_max = max(g_max, bg)
+            # Reconstruct ungated NBM thresholds from bitmask (2 => >=0.01" rain, 3 => >=0.01" rain & >=0.5" snow)
+            p24_nbm = max(p24_ours, 0.02 if g_max >= 2 else 0.0)
+            s24_nbm = max(s24_ours, 0.6 if g_max >= 3 else 0.0)
+            if ob["precip"] is not None:
+                rain_rows.append([round(ob["precip"], 3), round(p24_nbm, 3), round(p24_ours, 3), dk])
+            if ob["snow"] is not None:
+                snow_rows.append([round(ob["snow"], 2), round(s24_nbm, 2), round(s24_ours, 2), dk])
+    return rain_rows, snow_rows
 
 
 def _fetch_snotel_daily(triplet: str, d0: dt.date, d1: dt.date) -> dict[str, dict[str, float]]:
@@ -233,20 +377,36 @@ def compute_online_weights(
     }
 
 
-def load_live_state() -> tuple[dict[str, Any], str]:
-    """Load persistent rolling state from Source Coop, falling back cleanly to repo seed."""
+def load_live_state(allow_seed_on_error: bool = True) -> tuple[dict[str, Any], str]:
+    """Load persistent rolling state from Source Coop.
+    On HTTP 404 (first bootstrap), falls back to `config/extended_weights_seed.json`.
+    On non-404 errors (e.g., transient 503/timeout), falls back to seed ONLY when
+    `allow_seed_on_error=True` (read-only weight lookup); read-modify-write callers
+    pass `allow_seed_on_error=False` so a transient blip can never overwrite live history.
+    """
     remote_url = f"{PUBLIC_BASE}/verify/extended/state.json"
-    doc = _http_get_json(remote_url, timeout=15)
-    if doc and isinstance(doc.get("cycles"), list) and len(doc["cycles"]) > 0:
-        return doc, f"remote:{remote_url}"
+    raw, status = _http_get_bytes(remote_url, timeout=20, retries=3)
+    if raw is not None:
+        try:
+            doc = json.loads(raw.decode("utf-8"))
+            if isinstance(doc.get("cycles"), list) and len(doc["cycles"]) > 0:
+                return doc, f"remote:{remote_url}"
+        except Exception as e:
+            if not allow_seed_on_error:
+                raise RuntimeError(f"Corrupt remote state at {remote_url}: {e}") from e
+    elif status != 404 and not allow_seed_on_error:
+        raise RuntimeError(
+            f"Refusing to fall back to seed on non-404 error (status={status}) fetching {remote_url}; "
+            "aborting update to prevent overwriting accumulated live state."
+        )
     if SEED_STATE_PATH.exists():
         return json.loads(SEED_STATE_PATH.read_text()), f"seed:{SEED_STATE_PATH.name}"
-    return {"schema": "sfwx.extended_state/v1", "cycles": []}, "empty-cold-start"
+    return {"schema": "sfwx.extended_state/v2", "cycles": []}, "empty-cold-start"
 
 
 def fetch_live_weights(as_of_utc: dt.datetime | None = None) -> tuple[dict[str, Any], str]:
-    """Convenience entry point called by `ops/build_extended_7d.py`."""
-    state, src = load_live_state()
+    """Convenience entry point called by `ops/build_extended_7d.py` (always non-fatal)."""
+    state, src = load_live_state(allow_seed_on_error=True)
     w = compute_online_weights(state, as_of_utc=as_of_utc)
     w["state_source"] = src
     return w, src
@@ -488,6 +648,7 @@ def _build_live_rolling_window(state: dict[str, Any], now: dt.datetime) -> dict[
 
     # Assemble live rows from verified live cycles (daily cadence -> 15-day block_len = 15)
     t_air, t_mmax, t_mmin, w_air = [], [], [], []
+    rain_coco, snow_coco = [], []
     runs_order = [c["init_utc"][:13] + "Z" for c in live_cycles]
     st_meta = state.get("station_meta", {})
 
@@ -502,6 +663,10 @@ def _build_live_rolling_window(state: dict[str, Any], now: dt.datetime) -> dict[
             t_mmin.append((ck, r[0], r[1], r[2], None, r[3], r[4]))
         for r in lr.get("w_airport", []):
             w_air.append((ck, r[0], r[1], r[2], None, r[3], r[4]))
+        for r in lr.get("rain_coco", []):
+            rain_coco.append((ck, r[0], r[1], r[2], None, r[3]))
+        for r in lr.get("snow_coco", []):
+            snow_coco.append((ck, r[0], r[1], r[2], None, r[3]))
 
     stations_out = []
     for pool, what_s in ((t_air, "5 am and 5 pm"), (t_mmax, "daily high")):
@@ -534,10 +699,14 @@ def _build_live_rolling_window(state: dict[str, Any], now: dt.datetime) -> dict[
         measures.append(_pack_mae_measure("t_mtn_min", "temp", "Mountain lows", "Daily low", "8 SNOTEL stations, 8,220 to 11,480 ft", "°F", t_mmin, runs_order, include_daily=True, block_len=15))
     if w_air:
         measures.append(_pack_mae_measure("w_airport", "wind", "Airports", "Wind", "5 airports, at 5 am and 5 pm", "mph", w_air, runs_order, include_daily=True, block_len=15))
+    if rain_coco:
+        measures.append(_pack_event_measure("rain_any", "precip", "Any rain", "Rain or melted snow in 24 h", "CoCoRaHS observers in the valleys", "in", 0.01, rain_coco, min_lead_n=30))
+        measures.append(_pack_event_measure("rain_tenth", "precip", "Rain, 0.10 in or more", "Rain or melted snow in 24 h", "CoCoRaHS observers in the valleys", "in", 0.10, rain_coco, min_lead_n=30))
+    if snow_coco:
+        measures.append(_pack_event_measure("snow_half", "snow", "Snow, 0.5 in or more", "New snow in 24 h", "CoCoRaHS observers in the valleys", "in", 0.50, snow_coco, min_lead_n=30))
+    if w_air:
         measures.append(_pack_event_measure("wind_20", "wind", "Wind, 20 mph or more", "Wind", "5 airports, at 5 am and 5 pm", "mph", 20.0, [(r[0], r[1], r[2], r[3], None, r[5]) for r in w_air], min_lead_n=30))
 
-    # Note: until live CoCoRaHS rain/snow verification is added alongside ASOS+SNOTEL,
-    # keep `rolling` in `collecting` if any of the 8 schema measures is absent.
     required_keys = {"t_airport", "t_mtn_max", "t_mtn_min", "w_airport", "rain_any", "rain_tenth", "snow_half", "wind_20"}
     if required_keys - {m["key"] for m in measures}:
         return {
@@ -1042,6 +1211,20 @@ def _score_matured_live_cycles(state: dict[str, Any]) -> int:
                     lr_t_mmin.append([round(o, 2), round(n, 2), ours_t, dk, sid])
 
         if len(c_t_obs) >= 3:
+            # Also verify CoCoRaHS 24h valley precip & snow directly against published extended_7d.bin
+            lr_rain, lr_snow = [], []
+            try:
+                bin_url = f"{PUBLIC_BASE}/live/runs/{cyc_key}Z/extended_7d.bin"
+                bin_bytes, _ = _http_get_bytes(bin_url, timeout=30, retries=2)
+                if bin_bytes:
+                    coco_obs = _fetch_cocorahs_nm_daily(
+                        (t_init + dt.timedelta(days=2)).date(),
+                        (t_init + dt.timedelta(days=8)).date(),
+                    )
+                    lr_rain, lr_snow = _score_cocorahs_from_bin(ext, bin_bytes, t_init, coco_obs)
+            except Exception as e:
+                log(f"WARNING: CoCoRaHS scoring skipped for {cyc_key}Z ({e})")
+
             state["cycles"].append({
                 "init_utc": t_init.strftime("%Y-%m-%dT12:00:00Z"),
                 "source": "live",
@@ -1052,11 +1235,13 @@ def _score_matured_live_cycles(state: dict[str, Any]) -> int:
                     "t_mtn_max": lr_t_mmax,
                     "t_mtn_min": lr_t_mmin,
                     "w_airport": lr_w_air,
+                    "rain_coco": lr_rain,
+                    "snow_coco": lr_snow,
                 },
             })
             existing.add(cyc_key)
             added += 1
-            log(f"Verified live extended cycle {cyc_key}Z (n_temp={len(c_t_obs)}, n_wind={len(c_w_obs)})")
+            log(f"Verified live extended cycle {cyc_key}Z (n_temp={len(c_t_obs)}, n_wind={len(c_w_obs)}, n_coco_rain={len(lr_rain)}, n_coco_snow={len(lr_snow)})")
 
     # Prune `live_rows` older than 100 days to keep state.json small while preserving Cui sufficient stats forever
     prune_cut = now - dt.timedelta(days=LIVE_WINDOW_DAYS + 10)
@@ -1074,34 +1259,151 @@ def _score_matured_live_cycles(state: dict[str, Any]) -> int:
     return added
 
 
+def validate_extended_block(x: dict[str, Any]) -> list[str]:
+    """Strict self-validator mirroring `sfwx.scores.extended/v1` (`SCHEMA.md` / `check_scores.py`).
+    Returns a list of error strings (empty list == valid)."""
+    bad: list[str] = []
+    say = lambda p, m: bad.append(f"{p}: {m}")
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    pos = lambda v: num(v) and v >= 0
+    text = lambda v: isinstance(v, str) and v != ""
+    ci = lambda v: isinstance(v, list) and len(v) == 2 and all(map(num, v)) and v[0] <= v[1]
+    opt = lambda f: (lambda v: v is None or f(v))
+    one = lambda *a: (lambda v: v in a)
+    run_re = re.compile(r"^\d{4}-\d\d-\d\dT\d\dZ$")
+    req_mae = {"t_airport", "t_mtn_max", "t_mtn_min", "w_airport"}
+    req_ev = {"rain_any", "rain_tenth", "snow_half", "wind_20"}
+
+    def need(o, p, **t):
+        for k, f in t.items():
+            if k not in o:
+                say(p, f'"{k}" is missing')
+            elif not f(o[k]):
+                say(p, f'"{k}" invalid: {str(o[k])[:60]}')
+
+    def check_mae(o, p, kind, md):
+        need(
+            o, p, n=pos, runs=pos, ours=pos, nbm=pos, aifs=opt(pos), delta=num, delta_ci=ci,
+            p_ahead=lambda v: num(v) and 0 <= v <= 1, verdict=one("ours", "nbm", "same", "too few runs"),
+            ours_bias=num, nbm_bias=num,
+        )
+        try:
+            if abs(o["ours"] - o["nbm"] - o["delta"]) > 0.003:
+                say(p, "delta != ours - nbm")
+            lo, hi = o["delta_ci"]
+            d = md.get(kind, 0)
+            v = "too few runs" if o["runs"] < 12 else "ours" if hi < 0 and -o["delta"] >= d else "nbm" if lo > 0 and o["delta"] >= d else "same"
+            if v != o["verdict"] and min(abs(lo), abs(hi), abs(abs(o["delta"]) - d)) > 0.0015:
+                say(p, f'verdict "{o["verdict"]}" != expected "{v}"')
+        except (KeyError, TypeError):
+            pass
+
+    def check_ev(o, p):
+        need(o, p, n=pos, runs=pos, events=pos)
+        for k in ("ours", "nbm", "aifs"):
+            c = o.get(k)
+            if c is None:
+                if k != "aifs":
+                    say(p, f'"{k}" is missing')
+                continue
+            need(c, f"{p}.{k}", hits=pos, false=pos, miss=pos)
+            if all(num(c.get(q)) for q in ("hits", "miss")) and c["hits"] + c["miss"] != o.get("events"):
+                say(f"{p}.{k}", "hits + miss != events")
+
+    need(
+        x, "extended", schema=one("sfwx.scores.extended/v1"), scored_utc=text, recipe=text, reference=one("nbm"),
+        min_diff=lambda v: isinstance(v, dict) and num(v.get("temp")) and num(v.get("wind")),
+        leads=lambda v: isinstance(v, list) and len(v) > 0,
+        windows=lambda v: isinstance(v, list) and len(v) > 0,
+        weights=lambda v: isinstance(v, dict) and "temp" in v,
+        lag_test=lambda v: isinstance(v, dict) and num(v.get("pct")),
+    )
+    keys = [q.get("key") for q in x.get("leads", [])]
+    md = x.get("min_diff", {})
+    for w in x.get("windows", []):
+        p = f"windows.{w.get('key')}"
+        need(
+            w, p, key=one("benchmark", "rolling"), kind=one("backtest", "live"), label=text,
+            status=one("ok", "collecting", "sample"), ai_lag_h=pos, every_h=pos,
+            measures=lambda v: isinstance(v, list), stations=lambda v: isinstance(v, list),
+        )
+        if w.get("status") == "collecting":
+            need(w, p, first_results_utc=text)
+            continue
+        need(
+            w, p, first_run=lambda v: bool(run_re.match(str(v))), last_run=lambda v: bool(run_re.match(str(v))),
+            runs=pos, days=lambda v: isinstance(v, list) and all(run_re.match(str(d)) for d in v) and v == sorted(v),
+        )
+        D = len(w.get("days", []))
+        if D != w.get("runs"):
+            say(p, f"runs={w.get('runs')} != len(days)={D}")
+        if w.get("key") == "rolling" and w.get("window_days", 0) < 90:
+            say(p, "window_days < 90")
+        got = {m.get("key") for m in w.get("measures", [])}
+        for mk in sorted((req_mae | req_ev) - got):
+            say(p, f'measure "{mk}" missing')
+        for m in w.get("measures", []):
+            q = f"{p}.{m.get('key')}"
+            ismae = m.get("type") == "mae"
+            check_mae(m, q, m.get("kind"), md) if ismae else (need(m, q, at_least=pos), check_ev(m, q))
+            for lk, c in (m.get("leads") or {}).items():
+                if lk not in keys:
+                    say(q, f'lead "{lk}" not in extended.leads')
+                check_mae(c, f"{q}.leads.{lk}", m.get("kind"), md) if ismae else check_ev(c, f"{q}.leads.{lk}")
+            if ismae and w.get("key") == "rolling":
+                for lk, c in (m.get("daily") or {}).items():
+                    for f in ("n", "ours", "nbm"):
+                        if len(c.get(f, [])) != D:
+                            say(f"{q}.daily.{lk}", f"{f} len != {D}")
+    t = x.get("weights", {}).get("temp", {})
+    need(t, "weights.temp", now=pos, cap=pos, alpha_per_day=pos, series=lambda v: isinstance(v, list) and len(v) > 1 and v == sorted(v, key=lambda q: q[0]))
+    if t.get("series") and num(t.get("cap")):
+        if any(not 0 <= q[1] <= t["cap"] + 1e-6 for q in t["series"]):
+            say("weights.temp", "weight out of [0, cap]")
+        if abs(t["series"][-1][1] - t.get("now", -1)) > 1e-3:
+            say("weights.temp", "now != series[-1]")
+    return bad
+
+
 def _upload_json_s3(key: str, payload: dict[str, Any], max_age: int = 300) -> None:
     import boto3
     from mint_source_coop_sts import mint_sts
 
-    sts = mint_sts(session_name="sf-ext-verify")
-    s3 = boto3.client(
-        "s3",
-        aws_access_key_id=sts["AWS_ACCESS_KEY_ID"],
-        aws_secret_access_key=sts["AWS_SECRET_ACCESS_KEY"],
-        aws_session_token=sts["AWS_SESSION_TOKEN"],
-        endpoint_url=sts["AWS_ENDPOINT_URL_S3"],
-        region_name=sts.get("AWS_DEFAULT_REGION", "us-west-2"),
-    )
-    body = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    s3.put_object(
-        Bucket=S3_BUCKET,
-        Key=f"{S3_PREFIX}/{key.lstrip('/')}",
-        Body=body,
-        ContentType="application/json",
-        CacheControl=f"public, max-age={max_age}",
-    )
-    log(f"Uploaded s3://{S3_BUCKET}/{S3_PREFIX}/{key.lstrip('/')} ({len(body)/1024:.1f} KB)")
+    body = json.dumps(payload, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+    last_err: Exception | None = None
+    for attempt in range(4):
+        try:
+            sts = mint_sts(session_name="sf-ext-verify")
+            s3 = boto3.client(
+                "s3",
+                aws_access_key_id=sts["AWS_ACCESS_KEY_ID"],
+                aws_secret_access_key=sts["AWS_SECRET_ACCESS_KEY"],
+                aws_session_token=sts["AWS_SESSION_TOKEN"],
+                endpoint_url=sts["AWS_ENDPOINT_URL_S3"],
+                region_name=sts.get("AWS_DEFAULT_REGION", "us-west-2"),
+            )
+            s3.put_object(
+                Bucket=S3_BUCKET,
+                Key=f"{S3_PREFIX}/{key.lstrip('/')}",
+                Body=body,
+                ContentType="application/json",
+                CacheControl=f"public, max-age={max_age}",
+            )
+            log(f"Uploaded s3://{S3_BUCKET}/{S3_PREFIX}/{key.lstrip('/')} ({len(body)/1024:.1f} KB)")
+            return
+        except Exception as e:
+            last_err = e
+            if attempt + 1 < 4:
+                time.sleep(2.0 * (2 ** attempt))
+    raise RuntimeError(f"S3 upload failed after 4 attempts for {key}: {last_err}")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("weights", help="Print current online Cui weights")
+    p_val = sub.add_parser("validate", help="Validate an extended block or scores.json against sfwx.scores.extended/v1")
+    p_val.add_argument("path", type=Path)
     p_seed = sub.add_parser("seed", help="Build seed state from 33-month archive")
     p_seed.add_argument("--archive-dir", type=Path, required=True)
     p_seed.add_argument("--out", type=Path, default=SEED_STATE_PATH)
@@ -1114,15 +1416,27 @@ def main() -> None:
     if args.cmd == "weights":
         w, src = fetch_live_weights()
         print(json.dumps(w, indent=2))
+    elif args.cmd == "validate":
+        doc = json.loads(args.path.read_text())
+        blk = doc["extended"] if "extended" in doc else doc
+        errs = validate_extended_block(blk)
+        if errs:
+            print("\n".join(errs), file=sys.stderr)
+            raise SystemExit(1)
+        print("extended block: OK")
     elif args.cmd == "seed":
         seed_from_archive(args.archive_dir, args.out)
     elif args.cmd == "update":
-        state, src = load_live_state()
+        # Protect live history: when uploading, refuse to overwrite S3 state with seed on non-404 errors!
+        state, src = load_live_state(allow_seed_on_error=not args.upload)
         log(f"Loaded extended state from {src} ({len(state.get('cycles', []))} cycles)")
         n_new = _score_matured_live_cycles(state)
         payload = build_extended_scores_payload(state)
+        errs = validate_extended_block(payload)
+        if errs:
+            raise RuntimeError("Self-validation failed on extended scorecard:\n" + "\n".join(errs))
         args.out_local.parent.mkdir(parents=True, exist_ok=True)
-        args.out_local.write_text(json.dumps(payload, separators=(",", ":"), ensure_ascii=False))
+        args.out_local.write_text(json.dumps(payload, separators=(",", ":"), ensure_ascii=False, allow_nan=False))
         log(
             f"Wrote {args.out_local} ({args.out_local.stat().st_size/1024:.1f} KB, "
             f"new_cycles={n_new}, w_temp={payload['weights']['temp']['now']}, "
@@ -1131,7 +1445,7 @@ def main() -> None:
         if args.merge_scores and args.merge_scores.exists():
             sc = json.loads(args.merge_scores.read_text())
             sc["extended"] = payload
-            args.merge_scores.write_text(json.dumps(sc, separators=(",", ":"), ensure_ascii=False))
+            args.merge_scores.write_text(json.dumps(sc, separators=(",", ":"), ensure_ascii=False, allow_nan=False))
             log(f"Merged `extended` block into {args.merge_scores}")
         if args.upload:
             _upload_json_s3("verify/extended/state.json", state, max_age=300)

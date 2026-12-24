@@ -51,10 +51,23 @@ async function cachedJSON(ctx, url, ttl, rev = "") {
 }
 
 async function bytesAt(url, a, b) {
-  const r = await fetch(url, { headers: { Range: `bytes=${a}-${b}` } });
-  if (r.status !== 206) return null;
-  const buf = new Uint8Array(await r.arrayBuffer());
-  return buf.length === b - a + 1 ? buf : null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const opts = { headers: { Range: `bytes=${a}-${b}` } };
+      if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+        opts.signal = AbortSignal.timeout(8000);
+      }
+      const r = await fetch(url, opts);
+      if (r.status === 206) {
+        const buf = new Uint8Array(await r.arrayBuffer());
+        if (buf.length === b - a + 1) return buf;
+      }
+      if (r.status >= 400 && r.status < 500) return null;
+    } catch (_) {
+      // retry transient network/timeout blip once
+    }
+  }
+  return null;
 }
 
 function cellFrac(g, lat, lon) {
@@ -175,17 +188,24 @@ async function sampleExtendedBin(runBase, extMeta, lat, lon) {
   return { gridElevFt, fields: out };
 }
 
-function interp1d(x, xs, ys) {
-  if (x <= xs[0]) return ys[0];
-  if (x >= xs[xs.length - 1]) return ys[ys.length - 1];
-  let lo = 0, hi = xs.length - 1;
+function interp1d(x, xs, ys, fallback = 0) {
+  const fx = [], fy = [];
+  for (let i = 0; i < xs.length; i++) {
+    if (Number.isFinite(xs[i]) && ys[i] != null && Number.isFinite(ys[i])) {
+      fx.push(xs[i]);
+      fy.push(ys[i]);
+    }
+  }
+  if (!fx.length) return fallback;
+  if (x <= fx[0]) return fy[0];
+  if (x >= fx[fx.length - 1]) return fy[fy.length - 1];
+  let lo = 0, hi = fx.length - 1;
   while (hi - lo > 1) {
     const mid = (lo + hi) >> 1;
-    if (xs[mid] <= x) lo = mid; else hi = mid;
+    if (fx[mid] <= x) lo = mid; else hi = mid;
   }
-  const t = (x - xs[lo]) / Math.max(1e-9, xs[hi] - xs[lo]);
-  const a = ys[lo], b = ys[hi];
-  return a == null || b == null ? (a ?? b ?? 0) : a + (b - a) * t;
+  const t = (x - fx[lo]) / Math.max(1e-9, fx[hi] - fx[lo]);
+  return fy[lo] + (fy[hi] - fy[lo]) * t;
 }
 
 function wxKind(t, snow, precip, sky) {
@@ -239,7 +259,11 @@ function buildDailyV1(spot, woofInitMs, woof, extMeta, extSample, nowMs) {
   const elevFt = Number.isFinite(spot.elev_ft) ? spot.elev_ft : gridElevFt;
   const lapseExt = Math.abs(gridElevFt - elevFt) > 330 ? ((gridElevFt - elevFt) * LAPSE_F_PER_1000FT) / 1000 : 0;
 
-  const extHrs = extMeta.frame_hours;
+  // Align extended frames onto `woofInitMs` via `valid_utc` so even a carried-forward
+  // previous-cycle `extended_7d.bin` stitches across hour 48 with zero timestamp skew.
+  const extHrs = Array.isArray(extMeta.valid_utc) && extMeta.valid_utc.length
+    ? extMeta.valid_utc.map((u) => Math.round((Date.parse(u) - woofInitMs) / 3600000))
+    : extMeta.frame_hours;
   const extT = extSample.fields.t2.map((v) => (v == null ? null : v + lapseExt));
   const extW = extSample.fields.wspd;
   const extG = extSample.fields.gust.map((v, i) => Math.max(v ?? 0, extW[i] ?? 0));
@@ -403,11 +427,12 @@ function buildDailyV1(spot, woofInitMs, woof, extMeta, extSample, nowMs) {
     days.push(entry);
   }
 
+  const woofEndMs = woof?.series?.t?.length ? woofInitMs + (woof.series.t.length - 1) * 3600000 : Date.parse(extMeta.woof_end_utc);
   return {
     schema: "sfwx-extended-v1",
     sample: false,
-    init_utc: extMeta.init_utc,
-    woof_end_utc: extMeta.woof_end_utc,
+    init_utc: new Date(woofInitMs).toISOString().replace(".000Z", "Z"),
+    woof_end_utc: new Date(woofEndMs).toISOString().replace(".000Z", "Z"),
     source: extMeta.source,
     source_label: extMeta.source_label,
     blend: extMeta.blend ?? null,
@@ -431,10 +456,13 @@ export async function onRequestGet(context) {
     if (!latest) return json({ ok: false, error: "Live forecast metadata unavailable." }, 502);
     const runRev = latest.updated_utc ? String(Math.floor(Date.parse(latest.updated_utc) / 1000)) : "";
     const runBase = (latest.base_url || `${UPSTREAM}/live/runs/${latest.cycle}`).replace(/\/$/, "");
+    const extPath = (latest.extended || `runs/${latest.cycle}/extended_7d.json`).replace(/^\/+/, "");
+    const extUrl = extPath.startsWith("http") ? extPath : `${UPSTREAM}/live/${extPath}`;
+    const extBase = extUrl.slice(0, extUrl.lastIndexOf("/"));
     const [d01, extMeta, placesRes] = await Promise.all([
-      cachedJSON(context, `${runBase}/manifest.json`, 86400, runRev),
-      cachedJSON(context, `${runBase}/extended_7d.json`, 86400, runRev),
-      context.env.ASSETS.fetch(new URL("/data/places.json", context.request.url)),
+      cachedJSON(context, `${runBase}/manifest.json`, 86400, runRev).catch(() => null),
+      cachedJSON(context, extUrl, 86400, runRev).catch(() => null),
+      context.env.ASSETS.fetch(new URL("/data/places.json", context.request.url)).catch(() => ({ ok: false })),
     ]);
     if (!extMeta) return json({ ok: false, error: "7-day extended grid not yet published for this cycle." }, 404, 60);
     const places = placesRes.ok ? ((await placesRes.json()).places || []) : [];
@@ -445,7 +473,6 @@ export async function onRequestGet(context) {
       const p = places.find((x) => x.slug === placeSlug);
       if (!p) return json({ ok: false, error: `Unknown place "${placeSlug}".` }, 404);
       lat = p.lat; lon = p.lon; name = p.name; elevFt = p.elev_ft;
-      // Fast path: if precomputed core point matches, return immediately? Better to compute live with current clock!
     }
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
       const sf = places.find((x) => x.slug === "santa-fe-plaza") || { name: "Santa Fe Plaza", lat: 35.687, lon: -105.9378, elev_ft: 7000 };
@@ -458,17 +485,20 @@ export async function onRequestGet(context) {
 
     const useD02 = inBox(D02_BOUNDS, lat, lon) && latest.d02_manifest;
     const [d02, realFt, extSample] = await Promise.all([
-      useD02 ? cachedJSON(context, `${runBase}/nest/manifest.json`, 86400, runRev) : Promise.resolve(null),
-      Number.isFinite(elevFt) ? Promise.resolve(elevFt) : realGround(context, d01?.dem, lat, lon),
-      sampleExtendedBin(runBase, extMeta, lat, lon),
+      useD02 ? cachedJSON(context, `${runBase}/nest/manifest.json`, 86400, runRev).catch(() => null) : Promise.resolve(null),
+      Number.isFinite(elevFt) ? Promise.resolve(elevFt) : realGround(context, d01?.dem, lat, lon).catch(() => null),
+      sampleExtendedBin(extBase, extMeta, lat, lon),
     ]);
     if (!extSample) return json({ ok: false, error: "Failed to read extended_7d.bin range." }, 502);
 
     const woofDom = d02 ? "d02" : "d01";
-    const woof = await sampleWoofPoint(runBase, d02 || d01, woofDom, lat, lon, realFt);
+    const woof = (d02 || d01)
+      ? await sampleWoofPoint(runBase, d02 || d01, woofDom, lat, lon, realFt).catch(() => null)
+      : null;
+    const woofInitMs = Date.parse(latest.init_utc || extMeta.init_utc);
     const out = buildDailyV1(
       { name, lat, lon, elev_ft: Number.isFinite(realFt) ? realFt : extSample.gridElevFt },
-      Date.parse(extMeta.init_utc),
+      woofInitMs,
       woof,
       extMeta,
       extSample,
@@ -479,3 +509,5 @@ export async function onRequestGet(context) {
     return json({ ok: false, error: String(err?.message || err) }, 500, 60);
   }
 }
+
+export { buildDailyV1, interp1d, cellFrac, denverParts, denverLocalToMs };

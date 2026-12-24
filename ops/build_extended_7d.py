@@ -31,6 +31,7 @@ import concurrent.futures as cf
 import datetime as dt
 import json
 import math
+import os
 import struct
 import sys
 import threading
@@ -150,7 +151,7 @@ def _decode_nbm_box(raw: bytes, box_idx: tuple[int, int, int, int]) -> np.ndarra
 
 
 def _resolve_latest_nbm(target_utc: dt.datetime, kind: str = "core", max_back_h: int = 12) -> dt.datetime:
-    """Find newest published NBM `core` or `qmd` cycle <= target_utc."""
+    """Find newest published NBM `core` or `qmd` cycle <= target_utc whose f180 file exists."""
     step_h = 1 if kind == "core" else 6
     base = target_utc.replace(minute=0, second=0, microsecond=0)
     if kind == "qmd":
@@ -159,10 +160,10 @@ def _resolve_latest_nbm(target_utc: dt.datetime, kind: str = "core", max_back_h:
         cand = base - dt.timedelta(hours=back)
         ymd = cand.strftime("%Y%m%d")
         hh = cand.strftime("%H")
-        probe_fh = 180 if kind == "core" else 72
+        probe_fh = 180
         url = f"{NBM_BASE}/blend.{ymd}/{hh}/{kind}/blend.t{hh}z.{kind}.f{probe_fh:03d}.co.grib2.idx"
         try:
-            _http_get(url, timeout=10, retries=1)
+            _http_get(url, timeout=12, retries=2)
             return cand
         except Exception:
             continue
@@ -377,6 +378,13 @@ def _fetch_aifs_box_series(
         return None, None, None
 
 
+def _safe_interp(x: np.ndarray, xp: np.ndarray, fp: np.ndarray, default: float = 0.0) -> np.ndarray:
+    ok = np.isfinite(xp) & np.isfinite(fp)
+    if not ok.any():
+        return np.full_like(x, default, dtype=np.float64)
+    return np.interp(x, xp[ok], fp[ok])
+
+
 def _apply_precomputed(v: np.ndarray, w: np.ndarray, shp: tuple[int, int], arr: np.ndarray) -> np.ndarray:
     return (arr.ravel()[v] * w).sum(1).reshape(shp)
 
@@ -471,27 +479,30 @@ def build_spot_extended_v1(
         wt_end = woof_hourly["t"][woof_end_h]
         ww_end = woof_hourly["wspd"][woof_end_h]
         wg_end = woof_hourly["gust"][woof_end_h]
-        if wt_end is not None and np.isfinite(ext_t[0]):
-            r_t = float(np.clip(wt_end - float(np.interp(woof_end_h, ext_hrs, ext_t)), -5.0, 5.0))
-        if ww_end is not None and np.isfinite(ext_w[0]):
-            r_w = float(np.clip(ww_end - float(np.interp(woof_end_h, ext_hrs, ext_w)), -6.0, 6.0))
-        if wg_end is not None and np.isfinite(ext_g[0]):
-            r_g = float(np.clip(wg_end - float(np.interp(woof_end_h, ext_hrs, ext_g)), -8.0, 8.0))
+        if wt_end is not None and np.isfinite(ext_t).any():
+            r_t = float(np.clip(wt_end - float(_safe_interp(np.array([woof_end_h], dtype=np.float64), ext_hrs, ext_t)[0]), -5.0, 5.0))
+        if ww_end is not None and np.isfinite(ext_w).any():
+            r_w = float(np.clip(ww_end - float(_safe_interp(np.array([woof_end_h], dtype=np.float64), ext_hrs, ext_w)[0]), -6.0, 6.0))
+        if wg_end is not None and np.isfinite(ext_g).any():
+            r_g = float(np.clip(wg_end - float(_safe_interp(np.array([woof_end_h], dtype=np.float64), ext_hrs, ext_g)[0]), -8.0, 8.0))
 
     # Construct hourly array h = 0..180
     H_MAX = int(max(180, round(ext_hrs[-1])))
     hrs = np.arange(0, H_MAX + 1, dtype=np.float64)
-    # Interpolate extended 3h fields to hourly, distributing 6h precip/snow evenly across their 6 hours
-    t_h = np.interp(hrs, ext_hrs, ext_t)
-    w_h = np.interp(hrs, ext_hrs, ext_w)
-    g_h = np.interp(hrs, ext_hrs, ext_g)
+    # NaN-safe interpolation of extended 3h fields to hourly
+    t_h = _safe_interp(hrs, ext_hrs, ext_t, default=32.0)
+    w_h = np.maximum(0.0, _safe_interp(hrs, ext_hrs, ext_w, default=0.0))
+    g_h = np.maximum(w_h, _safe_interp(hrs, ext_hrs, ext_g, default=0.0))
     # Circular wind direction interpolation via unit vectors
-    rad = np.radians(ext_d)
-    d_h = np.mod(np.degrees(np.arctan2(np.interp(hrs, ext_hrs, np.sin(rad)), np.interp(hrs, ext_hrs, np.cos(rad)))), 360.0)
-    sky_h = np.clip(np.interp(hrs, ext_hrs, ext_sky), 0.0, 1.0)
+    d_ok = np.isfinite(ext_d)
+    if d_ok.any():
+        rad = np.radians(ext_d[d_ok])
+        d_h = np.mod(np.degrees(np.arctan2(np.interp(hrs, ext_hrs[d_ok], np.sin(rad)), np.interp(hrs, ext_hrs[d_ok], np.cos(rad)))), 360.0)
+    else:
+        d_h = np.zeros_like(hrs)
+    sky_h = np.clip(_safe_interp(hrs, ext_hrs, ext_sky, default=0.0), 0.0, 1.0)
     # PoP is stored on 6h steps; forward/nearest fill
-    pop_ok = np.isfinite(ext_pop)
-    pop_h = np.interp(hrs, ext_hrs[pop_ok], ext_pop[pop_ok]) if pop_ok.any() else np.zeros_like(hrs)
+    pop_h = np.clip(_safe_interp(hrs, ext_hrs, ext_pop, default=0.0), 0.0, 100.0)
 
     p_h = np.zeros_like(hrs)
     s_h = np.zeros_like(hrs)
@@ -713,16 +724,53 @@ def build_extended_bundle(
     valid_times = [woof_init + dt.timedelta(hours=h) for h in range(woof_hours, 181, 3)]
     nt = len(valid_times)
 
-    # 4. Fetch NBM core, NBM QMD, and ECMWF AIFS concurrently!
-    with cf.ThreadPoolExecutor(max_workers=3) as ex:
+    # 4. Fetch NBM core, NBM QMD, and ECMWF AIFS concurrently with hard non-blocking timeouts!
+    ex = cf.ThreadPoolExecutor(max_workers=3)
+    try:
         f_core = ex.submit(_fetch_nbm_core_series, nbm_init, valid_times, box_idx)
         f_qmd = ex.submit(_fetch_nbm_qmd_percentiles, qmd_init, valid_times, box_idx) if qmd_init else None
         f_aifs = ex.submit(_fetch_aifs_box_series, woof_init, valid_times, blat, blon, dz_box_a)
-        nbm_core = f_core.result()
-        nbm_qmd = f_qmd.result() if f_qmd else None
-        aifs_init, aifs_box_t, aifs_box_w = f_aifs.result()
+        nbm_core = f_core.result(timeout=120)
+        try:
+            nbm_qmd = f_qmd.result(timeout=75) if f_qmd else None
+        except Exception as e:
+            log(f"WARNING: NBM QMD timed out or failed ({e}); proceeding without drizzle gate.")
+            nbm_qmd = None
+            qmd_init = None
+        try:
+            aifs_init, aifs_box_t, aifs_box_w = f_aifs.result(timeout=60)
+        except Exception as e:
+            log(f"WARNING: Dynamical.org AIFS timed out or failed ({e}); falling back cleanly to pure NBM.")
+            aifs_init, aifs_box_t, aifs_box_w = None, None, None
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
 
-    use_aifs = (aifs_init is not None and aifs_box_t is not None and aifs_box_w is not None)
+    # Automatic NBM core quality gate + fallback to prior hourly NBM cycle if partial upload (<85% finite)
+    t2_valid_frac = float(np.mean([np.isfinite(nbm_core["t2"][ti]).any() for ti in range(nt)]))
+    if t2_valid_frac < 0.85:
+        log(f"WARNING: NBM core {nbm_init:%Y-%m-%dT%HZ} only {100*t2_valid_frac:.1f}% complete; retrying prior NBM cycle...")
+        for back_try in range(1, 4):
+            try:
+                fb_init = _resolve_latest_nbm(nbm_init - dt.timedelta(hours=back_try), kind="core", max_back_h=6)
+                fb_core = _fetch_nbm_core_series(fb_init, valid_times, box_idx)
+                fb_frac = float(np.mean([np.isfinite(fb_core["t2"][ti]).any() for ti in range(nt)]))
+                if fb_frac > t2_valid_frac:
+                    nbm_init, nbm_core, t2_valid_frac = fb_init, fb_core, fb_frac
+                    log(f"Recovered NBM core {nbm_init:%Y-%m-%dT%HZ} ({100*t2_valid_frac:.1f}% finite)")
+                if t2_valid_frac >= 0.85:
+                    break
+            except Exception as e:
+                log(f"WARNING: NBM fallback attempt {back_try} failed ({e})")
+    if t2_valid_frac < 0.80:
+        raise RuntimeError(f"NBM core QA failed: only {100*t2_valid_frac:.1f}% of t2 frames are finite")
+
+    use_aifs = (
+        aifs_init is not None
+        and aifs_box_t is not None
+        and aifs_box_w is not None
+        and np.isfinite(aifs_box_t).all()
+        and np.isfinite(aifs_box_w).all()
+    )
     w_t = float(weights["w_temp"]) if use_aifs else 0.0
     w_w = float(weights["w_wind"]) if use_aifs else 0.0
     k_w = float(weights["k_wind"])
@@ -776,24 +824,31 @@ def build_extended_bundle(
 
         for _, t_idxs in day_groups.items():
             qpf24 = np.zeros(blat.shape, dtype=np.float64)
+            snow24 = np.zeros(blat.shape, dtype=np.float64)
             p50_24 = np.zeros(blat.shape, dtype=np.float64)
             has_qmd = False
             for ti in t_idxs:
                 qpf24 += np.nan_to_num(precip6[ti], nan=0.0)
+                snow24 += np.nan_to_num(snow6[ti], nan=0.0)
                 if np.isfinite(nbm_qmd["p50"][ti]).any():
                     p50_24 += np.nan_to_num(nbm_qmd["p50"][ti], nan=0.0)
                     has_qmd = True
             if not has_qmd:
                 continue
             gate24 = (p50_24 < 0.005) & (qpf24 < 0.05)
-            suppressed = gate24 & (qpf24 >= 0.001)
+            # Backward-compatible uint8 bitmask (all suppressed values >= 1 so `gated >= 0.5` is True):
+            #   0 = ungated, 1 = trace (<0.01 in), 2 = rain >=0.01 in (<0.5 in snow), 3 = rain >=0.01 in & snow >=0.5 in
+            g_code = np.zeros(blat.shape, dtype=np.float32)
+            g_code[gate24 & (qpf24 >= 0.001)] = 1.0
+            g_code[gate24 & (qpf24 >= 0.01)] = 2.0
+            g_code[gate24 & (snow24 >= 0.5)] = 3.0
             for ti in t_idxs:
                 precip6[ti] = np.where(gate24, 0.0, precip6[ti])
                 if np.isfinite(snow6[ti]).any():
                     snow6[ti] = np.where(gate24, 0.0, snow6[ti])
                     snow_lo6[ti] = np.where(gate24, 0.0, snow_lo6[ti])
                     snow_hi6[ti] = np.where(gate24, 0.0, snow_hi6[ti])
-                gated_arr[ti] = np.where(suppressed, 1.0, 0.0).astype(np.float32)
+                gated_arr[ti] = g_code
 
     # 6. Capture compact `verify_stations` snapshot at Days 2, 3, 5, 7 (fh=48, 60, 72, 84, 120, 132, 168, 180)
     def nearest_box_rc(lat_v: float, lon_v: float) -> tuple[int, int]:
@@ -864,24 +919,32 @@ def build_extended_bundle(
         reg_f32[fname] = dst
         reg_u8[fname] = _pack_u8(dst, meta["offset"], meta["scale"], meta["missing"])
 
-    # 8. Write cell-major `extended_7d.bin` (2 bytes uint16 elev_ft + 10 fields * nt uint8 bytes per cell!)
+    # Pre-write physical QA gate on resampled fields
+    t2_vals = reg_f32["t2"][np.isfinite(reg_f32["t2"])]
+    w_vals = reg_f32["wspd"][np.isfinite(reg_f32["wspd"])]
+    if t2_vals.size == 0 or float(t2_vals.min()) < -65.0 or float(t2_vals.max()) > 135.0:
+        raise RuntimeError(f"Extended QA failed: out-of-range t2 [{t2_vals.min() if t2_vals.size else 'nan'}, {t2_vals.max() if t2_vals.size else 'nan'}]")
+    if w_vals.size == 0 or float(w_vals.min()) < -0.1 or float(w_vals.max()) > 160.0:
+        raise RuntimeError(f"Extended QA failed: out-of-range wspd [{w_vals.min() if w_vals.size else 'nan'}, {w_vals.max() if w_vals.size else 'nan'}]")
+
+    # 8. Write cell-major `extended_7d.bin` atomically
     out_dir.mkdir(parents=True, exist_ok=True)
     bin_path = out_dir / "extended_7d.bin"
     block_bytes = 2 + len(EXT_FIELDS) * nt
     elev_u16 = np.rint(np.nan_to_num(elev_reg_ft, nan=7000.0)).astype("<u2")
-    buf = bytearray(REG_NY * REG_NX * block_bytes)
     field_names = [f[0] for f in EXT_FIELDS]
-    # Vectorized pack into (ny, nx, block_bytes)
     packed = np.empty((REG_NY, REG_NX, block_bytes), dtype=np.uint8)
     packed[:, :, 0] = (elev_u16 & 0xFF).astype(np.uint8)
     packed[:, :, 1] = ((elev_u16 >> 8) & 0xFF).astype(np.uint8)
     for fi, fname in enumerate(field_names):
         packed[:, :, 2 + fi * nt: 2 + (fi + 1) * nt] = np.transpose(reg_u8[fname], (1, 2, 0))
-    bin_path.write_bytes(packed.tobytes())
+    tmp_bin = out_dir / ".extended_7d.bin.tmp"
+    tmp_bin.write_bytes(packed.tobytes())
+    os.replace(tmp_bin, bin_path)
 
     # 9. Precompute `sfwx-extended-v1` objects for core named places (if points.json provided)
     source_slug = "nbm-aifs-blend" if use_aifs else "nbm-2p5km"
-    source_label = "NBM + AIFS" if use_aifs else "NBM 2.5 km"
+    source_label = "NBM + AIFS" if use_aifs else "NBM"
     places_out: dict[str, Any] = {}
     if points_json and points_json.exists():
         pts_doc = json.loads(points_json.read_text())
@@ -984,7 +1047,10 @@ def build_extended_bundle(
         "points": places_out,
     }
     json_path = out_dir / "extended_7d.json"
-    json_path.write_text(json.dumps(manifest, separators=(",", ":"), ensure_ascii=False))
+    raw_json = json.dumps(manifest, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    tmp_json = out_dir / ".extended_7d.json.tmp"
+    tmp_json.write_text(raw_json)
+    os.replace(tmp_json, json_path)
     elapsed = time.time() - t_start
     log(
         f"Built extended 7-day bundle for {woof_init:%Y-%m-%dT%HZ} in {elapsed:.1f} s: "
