@@ -744,6 +744,7 @@ def flip_latest_manifest(
     prov: dict | None = None,
     boot_path: Path | None = None,
     boot_min_path: Path | None = None,
+    has_extended: bool = False,
 ) -> None:
     """Atomically flip live/boot*.json (if present) and live/latest.json to `cycle` (with S3 retry)."""
     cyc_z = cycle if cycle.endswith("Z") else f"{cycle}Z"
@@ -765,6 +766,7 @@ def flip_latest_manifest(
         "base_url": f"{PUBLIC_BASE}/live/runs/{cyc_z}",
         "d01_manifest": f"runs/{cyc_z}/manifest.json",
         "d02_manifest": f"runs/{cyc_z}/nest/manifest.json",
+        **({"extended": f"runs/{cyc_z}/extended_7d.json"} if has_extended else {}),
         "icechunk_url": f"{PUBLIC_BASE}/store.icechunk",
         "bundle_bytes": int(bundle_bytes),
         "updated_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
@@ -856,6 +858,26 @@ def postprocess_site_and_icechunk(
         if trails_geo.exists():
             site_cmd += ["--trails", str(trails_geo)]
         subprocess.run(site_cmd, check=True)
+
+        # 1b. Non-fatal enrichment: build live 7-day extended forecast grid (NBM + AIFS + Cui weights + p50 drizzle gate)
+        has_extended = False
+        ext_script = ROOT / "ops" / "build_extended_7d.py"
+        if ext_script.exists():
+            ext_cmd = [
+                icechunk_python, str(ext_script),
+                "--cycle", cyc_z,
+                "--out", str(site_dir),
+                "--woof-hours", str(hours),
+            ]
+            pts_path = site_dir / "points.json"
+            if pts_path.exists():
+                ext_cmd += ["--points-json", str(pts_path)]
+            try:
+                subprocess.run(ext_cmd, check=True, timeout=180)
+                has_extended = (site_dir / "extended_7d.json").exists() and (site_dir / "extended_7d.bin").exists()
+            except Exception as e:
+                log(f"WARNING: build_extended_7d failed (non-fatal; core 48 h WOOF bundle proceeds): {e}")
+
         s3 = s3_client_from_sts(sts)
         xfer = _s3_transfer_config()
         sub_prefix = f"{S3_PREFIX}/live/runs/{cyc_z}"
@@ -885,6 +907,7 @@ def postprocess_site_and_icechunk(
                 cycle, sts, hours=hours, profile=profile, bundle_bytes=bundle_bytes, prov=prov,
                 boot_path=site_dir / "boot.json",
                 boot_min_path=site_dir / "boot-min.json",
+                has_extended=has_extended,
             )
 
         # 3. Append to Icechunk + stitch monthly analysis (icechunk_store.py has 4x exponential retries)

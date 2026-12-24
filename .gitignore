@@ -89,5 +89,6 @@ scripts/sfplot/_cache/
 !web/templates/*.json
 !web/templates/*.md
 !config/*.geojson
+!config/extended_static.npz
 !docs/*.json
 node_modules/

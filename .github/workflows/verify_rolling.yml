@@ -69,6 +69,19 @@ jobs:
           fi
           /tmp/woof-verify-env/bin/python -u ops/verify_rolling.py update "${ARGS[@]}"
 
+      - name: Update rolling extended (Days 3-7) Cui online weights and merge into live/scores.json
+        env:
+          SOURCE_COOP_SA_TOKEN: ${{ secrets.SOURCE_COOP_SA_TOKEN }}
+        run: |
+          EXT_ARGS=(
+            "--merge-scores" "/tmp/scores.json"
+            "--out-local" "/tmp/extended_scores.json"
+          )
+          if [ "${{ inputs.dry_run }}" != "true" ]; then
+            EXT_ARGS+=("--upload")
+          fi
+          /tmp/woof-verify-env/bin/python -u ops/extended_weights.py update "${EXT_ARGS[@]}"
+
       - name: Ping healthcheck URL on success (optional)
         if: ${{ success() && !inputs.dry_run }}
         env:

@@ -121,9 +121,11 @@ jobs:
           restore-keys: |
             sf-woof-static-v1.2.2-
 
-      - name: Install uv, CPU WOOF 1.2.2, and Icechunk/Zarr env (plus Colab CLI if needed)
+      - name: Install system ecCodes, uv, CPU WOOF 1.2.2, and Icechunk/Zarr env (plus Colab CLI if needed)
         if: ${{ steps.window_check.outputs.skip != 'true' }}
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libeccodes0
           curl -LsSf --retry 3 --retry-delay 5 https://astral.sh/uv/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           if [ "${{ inputs.compute || 'runpod' }}" != "runpod" ]; then
@@ -132,7 +134,7 @@ jobs:
           "$HOME/.local/bin/uv" venv /tmp/woof-ops-env --python 3.13
           for i in 1 2 3; do
             "$HOME/.local/bin/uv" pip install --python /tmp/woof-ops-env/bin/python \
-              "recast-woof[geog]==1.2.2" "icechunk>=2.0" "zarr>=3.0" boto3 netCDF4 numpy scipy pillow && break
+              "recast-woof[geog]==1.2.2" "icechunk>=2.0" "zarr>=3.0" boto3 netCDF4 numpy scipy pillow eccodes && break
             echo "uv pip install attempt $i failed; retrying in 10s..."
             if [ "$i" -eq 3 ]; then exit 1; fi
             sleep 10
