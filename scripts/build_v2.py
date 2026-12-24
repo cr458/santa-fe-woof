@@ -9,6 +9,7 @@ What goes where (the layout chosen in the 9 Dec loading work, docs/AGY_LOADING_P
   - live_client.js, below.js (everything below the fold, loaded after the first paint) and streets.js (the street
     list, loaded on the first search) -> minified files next to it, imported with a ?v=<content hash> so a browser
     never pairs a new page with an old module it still has cached;
+  - daily.js, the 7-day view, is loaded when a reader first opens it;
   - palette.js is also written on its own (minified), as before.
 The sources keep their comments; only the output is minified. functions/api/forecast.js imports src/live_client.js.
 """
@@ -24,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SRC, OUT = ROOT / "web" / "v2" / "src", ROOT / "web" / "v2"
 ESBUILD = ROOT / "tools" / "build" / "node_modules" / ".bin" / "esbuild"
-MODULES = ["streets.js", "live_client.js", "scores.js", "below.js"]  # external ES modules, leaves first
+MODULES = ["streets.js", "live_client.js", "scores.js", "daily.js", "below.js"]  # external ES modules, leaves first
 
 
 def esbuild(code: str, loader: str, esm: bool = False) -> str:
@@ -81,7 +82,7 @@ def main(site: Path | None = None) -> None:
     for stale in ("core.js", "app.js"):  # inlined; never served on their own
         (OUT / stale).unlink(missing_ok=True)
 
-    for name in ("index.html", "live_client.js", "below.js", "scores.js", "streets.js", "palette.js"):
+    for name in ("index.html", "live_client.js", "below.js", "scores.js", "daily.js", "streets.js", "palette.js"):
         b = (OUT / name).read_bytes()
         print(f"  {name:15s} {len(b):7d} B  gzip {len(gzip.compress(b, 6)):6d} B" + (f"  ?v={vers[name]}" if name in vers else ""))
 

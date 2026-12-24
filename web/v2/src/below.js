@@ -257,10 +257,11 @@ export async function initBelow(ctx) {
     track('spot_pick', kind, h.slug || (h.kind === 'run' ? h.name : ''));
     if (h.point) A.select({ name: h.name, lat: h.lat, lon: h.lon, slug: h.slug, point: h.point, kind: h.kind });
     else spot(h.lat, h.lon, h.name, h.near);
-    if (h.kind === 'run') $('ro').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (h.kind === 'run') $('card').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   async function locateClick() {
     track('spot_pick', 'locate');
+    if (ctx.closeFinder) ctx.closeFinder();
     A.st.msg = 'Finding you…'; A.render();
     if (D.live.loadPlaces) await D.live.loadPlaces().catch(() => null);
     const r = await D.live.locate();
@@ -269,7 +270,7 @@ export async function initBelow(ctx) {
     // the fix can take a few seconds and the reader may have scrolled on to the map: bring the card back into view
     // (on desktop it sits beside the map, so only if it is off the screen)
     const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    $('ro').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: WIDE.matches ? 'nearest' : 'start' });
+    $('card').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: WIDE.matches ? 'nearest' : 'start' });
   }
   $('loc').onclick = locateClick;
   if (document.activeElement === $('q') || $('q').value.trim()) loadStreets();
@@ -524,7 +525,7 @@ export async function initBelow(ctx) {
       const vals = skiReady === true ? [fmt.temp(t), `${SF.dir16(d)} ${fmt.mph(w)}`, `feels like ${fmt.temp(SF.windChill(t, w))}`, Number.isFinite(sd) ? `${fmt.inch(sd)} on the ground` : '', ahead >= 0.1 ? `${fmt.inch(ahead)} more by ${SF.tShort(D, hrs[last])}` : ''].filter(Boolean).join(' · ') : 'loading…';
       return `<div class="part"><div class="part-h"><b>${SF.esc(p.label)}</b><span>run tops ${fmt.num(p.top_ft[0])}–${fmt.ft(p.top_ft[1])}</span></div><div class="part-v">${SF.esc(vals)}</div></div>`;
     }).join('') + s9Note + `<p class="ski-key">Looking for one run? <button class="lk" type="button" id="skiq">Search it by name</button> for its own forecast, halfway down the run.</p>`;
-    $('skiq').onclick = () => { track('spot_pick', 'ski_search'); const q = $('q'); q.value = ''; q.placeholder = 'ski run, e.g. Gayway'; q.scrollIntoView({ block: 'center' }); q.focus({ preventScroll: true }); };
+    $('skiq').onclick = () => { track('spot_pick', 'ski_search'); const q = $('q'); if (ctx.openFinder) ctx.openFinder(); q.value = ''; q.placeholder = 'ski run, e.g. Gayway'; q.scrollIntoView({ block: 'center' }); q.focus({ preventScroll: true }); };
   }
 
   // places table
@@ -599,6 +600,7 @@ export async function initBelow(ctx) {
       It is run with WOOF-ArWen, the GPU version of the WRF weather model in <a href="https://github.com/recastsystems/woof">WOOF</a> by <a href="https://www.recastsystems.com">Recast Systems</a>, started from NOAA’s HRRR. This run started ${c0.h12}${TS}${c0.am ? 'am' : 'pm'} ${SF.esc(c0.tz)} ${SF.esc(c0.dShort)} ${c0.date} ${SF.esc(c0.month.slice(0, 3))} and goes ${hrs[hrs.length - 1]} hours ahead, hour by hour.</p>
       <p>Two grids: 1${TS}km over the whole map, and 333${TS}m in the dashed box around Santa Fe and the southern Sangre de Cristo. Spots inside the box are read from the 333${TS}m grid. On the map each square is one model cell, over the terrain lit from the north-west.</p>
       <p>The model’s ground is smoother than the real ground, so temperatures are moved to each spot’s real height at ${lapse}.${spotTxt}</p>
+      <p>The 7-day view uses this model for as long as it runs. After that it is NOAA’s National Blend of Models (2.5${TS}km), with temperature and wind shifted for the whole region by part of the difference to an AI model, ECMWF’s AIFS (open data, CC BY 4.0, modified). Very light rain that the blend’s middle estimate does not have is left out.</p>
       <p>Scored daily against airport, SNOTEL, highway, citizen weather, and CoCoRaHS stations in a rolling 30-day window (see <a href="#accuracy">Accuracy</a>).</p>
       <p>With thanks to Recast Systems, who make <a href="https://github.com/recastsystems/woof">WOOF</a>.</p>
       <p>Roads and street addresses: US Census TIGER/Line. Shops and buildings in search: OpenStreetMap contributors (ODbL), via Photon. Ski runs: OpenStreetMap contributors (ODbL). Weather icons: Meteocons (MIT licence). Chile: Noto Emoji (Apache 2.0), coloured green. ${(D.m.fields.sky && D.m.fields.sky.source === 'hrrr') || ctx.hasSkyX() ? 'Cloud cover for the icons: HRRR, until this model’s own is in the run. ' : ''}Forecast data served from Source Cooperative.</p>`;
@@ -840,6 +842,13 @@ export async function initBelow(ctx) {
       ST.run = t0 > INIT ? { started: t0, eta: t0 + (j.typical_min || 130) * 6e4 } : null;
     } catch (e) {}
   }
+  // the clock moves on: keep the page's "now" on the current hour, and the reader's chosen hour if it is still ahead
+  function tick() {
+    const nf = nowFrame();
+    if (nf === D.m.default_frame) return;
+    const follow = A.st.frame === D.m.default_frame || A.st.frame < nf; D.m.default_frame = nf;
+    if (follow) A.setFrame(nf); else A.render();
+  }
   async function check() {
     if (ST.busy) return;
     ST.busy = true; ST.tried = Date.now(); renderStatus();
@@ -854,18 +863,17 @@ export async function initBelow(ctx) {
     } catch (e) { ST.err = true; }
     if (ST.newer) ST.run = null;
     ST.busy = false;
-    // the clock moves on: keep the page's "now" on the current hour, and the reader's chosen hour if they picked one
-    const nf = nowFrame();
-    if (nf !== D.m.default_frame) { const follow = A.st.frame === D.m.default_frame; D.m.default_frame = nf; if (follow) A.setFrame(nf); else A.render(); }
+    tick();
     renderStatus();
   }
   checkRun().then(renderStatus);
   // look again every 10 minutes while the page is in front, every 2 once a run in progress is nearly done
   setInterval(() => {
+    if (document.visibilityState === 'visible') tick();
     const soon = ST.run && Date.now() > ST.run.eta - 15 * 6e4;
     if (document.visibilityState === 'visible' && Date.now() - (ST.tried || ST.checked) >= (soon ? 2 : 10) * 60e3 - 5e3) check(); else renderStatus();
   }, 60e3);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - ST.checked > 5 * 60e3) check(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; tick(); if (Date.now() - ST.checked > 5 * 60e3) check(); });
   setInterval(refreshAlerts, 10 * 60e3);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - ctx.AL.t > 5 * 60e3) refreshAlerts(); });
   setInterval(refreshSnotel, 30 * 60e3);

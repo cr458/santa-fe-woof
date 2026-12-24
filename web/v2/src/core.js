@@ -650,7 +650,7 @@ const SF = (() => {
   function app(D, P) {
     const st = {
       field: P.initialField || 't2',
-      frame: Number.isInteger(P.initialFrame) ? clamp(P.initialFrame, 0, D.m.frame_hours.length - 1) : D.m.default_frame,
+      frame: Number.isInteger(P.initialFrame) ? clamp(P.initialFrame, D.m.default_frame || 0, D.m.frame_hours.length - 1) : D.m.default_frame,
       sel: null, saved: store.get(), msg: '',
     };
     const M = new MapView(P.mapEl, D, P.mapStyle);
@@ -689,7 +689,8 @@ const SF = (() => {
       }
     }
     function setFrame(i) {
-      st.frame = clamp(i, 0, D.m.frame_hours.length - 1); const fr = mf(); M.set(st.field, fr); render();
+      // from now on: an hour already past is never shown
+      st.frame = clamp(i, D.m.default_frame || 0, D.m.frame_hours.length - 1); const fr = mf(); M.set(st.field, fr); render();
       if (P.onFrame) P.onFrame(st.frame);
       if (D.needFrame && D.m.fields[st.field] && !(D.fields[st.field] && D.fields[st.field][fr])) {
         const want = st.frame, fld = st.field;
@@ -817,19 +818,19 @@ const SF = (() => {
     return D;
   }
 
-  // ------------------------------------------------------------------ time scrubber
-  // ------------------------------------------------------------------ time scrubber (range input + play)
+  // ------------------------------------------------------------------ time scrubber (range input + play), from now to the end of the run
   function scrubber(host, D, onFrame, o = {}) {
     const n = D.m.frame_hours.length;
-    host.innerHTML = `<input class="scrub" type="range" min="0" max="${n - 1}" step="1" value="${D.m.default_frame}" aria-label="Forecast time">`;
+    host.innerHTML = `<input class="scrub" type="range" min="${D.m.default_frame || 0}" max="${n - 1}" step="1" value="${D.m.default_frame}" aria-label="Forecast time">`;
     const inp = host.querySelector('input');
     inp.addEventListener('input', () => onFrame(+inp.value));
     let timer = null;
     return {
       set(i) { inp.value = i; },
+      from(i) { if (+inp.min === i) return false; inp.min = i; return true; }, // the hour moved on: the bar starts later
       play() {
         if (timer) { clearInterval(timer); timer = null; return false; }
-        timer = setInterval(() => { const i = (+inp.value + 1) % n; inp.value = i; onFrame(i); }, o.ms || 700);
+        timer = setInterval(() => { const i = +inp.value + 1 < n ? +inp.value + 1 : +inp.min; inp.value = i; onFrame(i); }, o.ms || 700);
         return true;
       },
       playing: () => !!timer,

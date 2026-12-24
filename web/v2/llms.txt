@@ -1,6 +1,6 @@
 # Santa Fe 333 m forecast
 
-> Hour-by-hour weather forecast for Santa Fe, New Mexico, and the mountains and valleys around it (Sangre de Cristo, Jemez, Rio Grande), for the next 48 hours. It comes from the WOOF-ArWen weather model, run at 1 km over northern New Mexico and at 333 m around Santa Fe, driven by NOAA's HRRR. New forecasts twice a day, from the 5 am and 5 pm MST model runs, usually ready about 3½ hours later. Not an official forecast: for watches and warnings, use the National Weather Service at https://www.weather.gov/abq/.
+> Hour-by-hour weather forecast for Santa Fe, New Mexico, and the mountains and valleys around it (Sangre de Cristo, Jemez, Rio Grande), for the next 48 hours, with a 7-day outlook after it. It comes from the WOOF-ArWen weather model, run at 1 km over northern New Mexico and at 333 m around Santa Fe, driven by NOAA's HRRR. New forecasts twice a day, from the 5 am and 5 pm MST model runs, usually ready about 3½ hours later. Not an official forecast: for watches and warnings, use the National Weather Service at https://www.weather.gov/abq/.
 
 This file is for programs and AI agents. People can use the site itself: https://santa-fe-woof.pages.dev/
 
@@ -43,7 +43,13 @@ How to read it:
 - `snow_level` is a height above sea level, where rain turns to snow. `null` means it is at the ground there, so anything falling is snow. With no rain or snow anywhere in the run, the field is left out.
 - A column with no values at all in a run (gusts, in some runs) is left out, with a note saying so; `gust` can also be `null` for a run's first hour.
 - Twelve places have hourly series of their own: santa-fe-plaza, ski-santa-fe, deception-peak, lake-peak, santa-fe-baldy, tesuque-peak, santa-fe-snotel, truchas-peak, los-alamos, valle-grande, pecos, espanola. Every other spot is read from the model grid at that point. If a run lacks the file for that, the answer gives the nearest of the twelve within 10 miles instead and says so in `substituted` (which place, how far, how much higher or lower, and roughly how much warmer or colder the spot will be); tell the person it is a nearby place's forecast.
-- People's saved places ("Your places") stay in their own browser; the site never sees them. A person can share one with you as a link (the site's share button), which you can query as above.
+- People's saved places ("Your places") stay in their own browser; the list is never sent to the site. A person can share one with you as a link (the site's share button), which you can query as above.
+
+## The next 7 days
+
+- `GET https://santa-fe-woof.pages.dev/api/extended?place=<slug>` or `?lat=<deg>&lon=<deg>` — seven days for one spot (`schema: sfwx-extended-v1`), as in the site's 7-day view. Each of `days` has `date`, `label`, `tmax_f`, `tmin_f` (the night that follows; a day runs 7 am to 7 am), `pop_pct`, `precip_in`, `snow_in` (with `snow_lo_in` and `snow_hi_in` where there is a range), `wspd_mph`, `gust_mph`, `summary`, and four `parts` (morning, afternoon, evening, overnight).
+- `in_woof: true` days come from this model, the same as `/api/forecast`. Later days are NOAA's National Blend of Models, with temperature and wind shifted for the whole region by part of the difference to ECMWF's AIFS model (CC BY 4.0, modified). `blend` says how much. `gated: true` means a trace of rain in the blend is left out because its middle estimate is none; `pop_pct` is unchanged.
+- `tmax_f` is `null` in the evening, when today's high is over.
 
 ## NWS alerts
 

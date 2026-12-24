@@ -608,6 +608,94 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
 .al-b p{margin:0 0 8px}
 .al-b .al-hl{font-weight:500}
 .al-b .al-s{color:var(--mid);margin:0}
+/* ---- the place name opens "your places" (and, on phones, the search line); nothing else sits above the forecast (24 Dec) ---- */
+#pl-x,.pl-box{display:none}
+.pl{margin:0;font-size:20px;font-weight:600;line-height:1.2;min-height:24px}
+.pl button{display:block;max-width:100%;margin:0;padding:0;font:inherit;text-align:left;color:var(--ink);background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pl .nb{white-space:nowrap} .pl svg{display:inline-block;width:13px;height:8px;margin-left:10px;vertical-align:.12em;color:var(--link)}
+.pl .lt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#card{position:relative}
+.finding .pl-box{display:block;position:absolute;z-index:6;background:var(--bg);border-bottom:1px solid var(--ink);box-shadow:0 8px 0 var(--bg)}
+.pl-box .saved{margin:0} .pl-box .sv-hd{font-size:13px} .pl-box .svl{margin:0;border-bottom:0;max-height:50vh;overflow-y:auto} .pl-box .svl li>.lk{text-decoration:none} .pl-box .svl li>.lk[aria-current]{color:var(--ink)}
+@media (min-width:901px){
+  .pl{margin-top:-3px} #card .ro{margin-top:0}
+  .pl.solo button{cursor:default} .pl.solo svg{display:none}
+  .pl:not(.solo) button:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+  .finding .pl svg{transform:rotate(180deg)}
+  .finding .pl-box{margin-top:6px;left:-14px;right:-14px;padding:8px 14px 4px;border:1px solid var(--ink);box-shadow:0 0 0 8px var(--bg)}
+  .pl-box .sv-hd{padding-bottom:6px} .pl-box .svl li>.lk:hover{text-decoration:underline}
+}
+@media (max-width:900px){
+  .pl{margin:4px 0 0;line-height:1.35;min-height:44px} .pl button{padding:9px 0 8px}
+  #card .ro{margin-top:-6px}
+  .finding .pl-box{top:0;left:calc(-1*max(5vw,16px));right:calc(-1*max(5vw,16px));padding:4px max(5vw,16px) 12px}
+  .pl-box .srch{display:block}
+  .find{display:flex;align-items:center;border-bottom:1px solid var(--ink)} .find input{flex:1;min-width:0;border-bottom:0} .find input:focus{border-bottom:0;padding-bottom:10px}
+  .find:focus-within{box-shadow:0 1px 0 var(--ink)} .find input::-webkit-search-cancel-button{display:none}
+  #pl-x{display:block;flex:none;min-height:44px;padding:0 0 0 14px;font-size:14px}
+  .pl-box #loc,.pl-box .srch:has(#q:focus) #loc{display:flex;justify-content:flex-start;gap:10px;width:100%;height:auto;min-height:48px;border:0;color:var(--link);font-size:15px} .pl-box #loc .ico{width:20px;height:20px}
+  .pl-box #loc .lt{position:static;width:auto;height:auto;overflow:visible;clip-path:none}
+  .pl-box .sv-hd .lk{padding:10px 0 10px 16px}
+  .pl-box .svl li,.pl-box .svl li>.lk{min-height:48px;font-size:15px}
+}
+/* phones: one line under the forecast, "details" on the left, save and share on the right; the rows open below it */
+.more{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+#more{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px 0 0;font:inherit;color:var(--link);background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#more svg{width:11px;height:7px} #more[aria-expanded=true] svg{transform:rotate(180deg)}
+.ro .more .acts{margin:0;font-size:14px;gap:0 14px} #more,#facts .rep{font-size:14px} .ro .more .acts .lk:last-child{text-align:right}
+#facts .ro-at{margin-top:2px} #facts .rep{min-height:44px;margin-top:6px}
+/* ---- hourly and 7-day: the toggle is the section's title; the 7-day list (daily.js) ---- */
+.vh{display:flex;align-items:baseline;gap:0 24px;margin-bottom:8px}
+.vh h4{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}      /* the toggle names the view; the heading stays for screen readers */
+/* the hourly strip and the 7-day list share one type scale: 14 px temperatures (medium), 13 px times, 12 px small print */
+.hs-v{font-size:14px} .hs-h,.hs-day{font-size:13px} .hs-w,.hs-pl{font-size:12px}
+.vsub{margin:0;font-size:12px;line-height:1.5;color:var(--mid)}
+.vtabs{flex:none;font-size:14px}                                  /* the same look as the list of map fields: bold is the one you see, blue is the other */
+.vtabs i{font-style:normal;color:var(--soft);margin:0 8px}
+.vtabs button{font:inherit;padding:0;border:0;background:none;color:var(--link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;cursor:pointer}
+.vtabs button[aria-pressed=true]{color:var(--ink);font-weight:600;text-decoration:none;cursor:default}
+.vh .hs-nav{margin-left:auto}
+.d7{list-style:none;margin:0;padding:0;font-size:14px}
+.d7-i{border-top:1px solid var(--rule)}
+.d7-b{display:grid;grid-template-columns:62px 30px 48px 34px minmax(0,1fr) 34px;align-items:center;column-gap:10px;width:100%;min-height:48px;padding:0;margin:0;font:inherit;text-align:left;color:var(--ink);background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+@media (hover:hover){ .d7-b:hover{background:#f6f6f6} }
+.d7-b:focus-visible{outline-offset:-2px}
+.d7 img,.d7-x img{display:block;width:30px;height:30px}
+.d7 .flake,.d7-x .flake{width:24px;height:24px;margin:3px}
+.d7-c{color:var(--mid);white-space:nowrap}
+.d7-c.wet,.d7-p .wet{color:#2a6fb0}
+.d7-lo,.d7-hi{text-align:right;white-space:nowrap}
+.d7-lo{color:#707070} .d7-hi{font-weight:500}
+.d7-r{position:relative;height:4px}
+.d7-r i{position:absolute;top:0;height:4px;border-radius:2px;background:var(--rule2)}
+/* one opened day */
+.d7-x{font-size:13px;padding:2px 0 14px}
+.d7-x p{margin:0;line-height:1.5;color:var(--mid)}
+.d7-p{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin:12px 0 0;padding:0;list-style:none}
+.d7-p li{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;line-height:1.4;color:var(--mid)}
+.d7-p strong{font-size:14px;font-weight:500;color:var(--ink)}
+.d7-x .lk{font-size:13px;min-height:44px}
+.d7-n{margin:10px 0 0;font-size:12px;line-height:1.55;color:#707070}
+/* wide screens, under the map: the list on the left, the picked day on the right */
+.d7-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,430px);gap:0 56px}
+.d7-side{border-top:1px solid var(--rule)}
+.d7-side h5{margin:12px 0 4px;font-size:14px;font-weight:600}
+.d7-side .d7-p{margin-top:22px} .d7-side .d7-p li{gap:6px}
+@media (min-width:901px){ .d7-b{min-height:42px;width:calc(100% + 20px);margin:0 -10px;padding:0 10px} .d7-split .d7-b{column-gap:18px} .d7-split .d7-b[aria-expanded=true]{background:#f2f2f2} }
+@media (max-width:900px){
+  .hours{margin-top:2px} .hours .vsub{margin-left:auto;white-space:nowrap}
+  .hours .vh{margin-left:max(5vw,16px);margin-right:max(5vw,16px)}
+  .vh{margin-bottom:0} .vtabs button{padding:13px 0;margin:-3px 0}      /* small words, 44 px to tap */
+  .d7-b{min-height:46px}
+  .d7-b,.d7-x{padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+  .d7-n{margin:10px max(5vw,16px) 0}
+}
+@media (max-width:350px){ .d7-b{column-gap:6px} .vu{display:none} }
+.d7-w{box-sizing:border-box;min-height:376px;font-size:13px;color:var(--mid);border-top:1px solid var(--rule);padding:14px 0} .hours .d7-w{padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+/* text tabs, as the list of map fields: Accuracy's ranges and periods */
+.tx{font-size:14px;line-height:1.5;color:var(--soft)} .tx button{font:inherit;padding:0;border:0;background:none;color:var(--link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;cursor:pointer;white-space:nowrap}
+.tx button[aria-pressed=true]{color:var(--ink);font-weight:600;text-decoration:none;cursor:default} .tx i{font-style:normal;margin:0 8px}
+@media (max-width:900px){ .tx button{padding:11px 0;margin:-6px 0} }
 /* while the forecast loads (html.boot): the status line, the map box and the card hold their places, so nothing
    jumps when they fill; the map box says it is loading until its first field is drawn */
 .status{min-height:42px}
@@ -649,16 +737,20 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
       <div class="key" id="key"></div>
       <div class="trails" id="trails" hidden></div>
     </div>
-    <aside>
+    <aside id="card">
+      <h2 class="pl" id="pl-h"><button type="button" id="pl" aria-expanded="false" aria-controls="pl-box"><span id="pl-n"></span><span class="lt">, change place</span></button></h2>
+      <div class="pl-box" id="pl-box">
       <div class="srch" id="srch">
         <div class="find">
           <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="place, address or trail" aria-label="Find a place">
+          <button class="lk" type="button" id="pl-x">close</button>
           <ul class="hits" id="hits" hidden></ul>
         </div>
         <div class="fline"><button class="lk" id="loc" type="button" title="Use my location"><svg class="ico" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="11" cy="11" r="2.1" fill="currentColor"/><path d="M11 1.5v4M11 16.5v4M1.5 11h4M16.5 11h4" stroke="currentColor" stroke-width="1.5"/></svg><span class="lt">use my location</span></button></div>
       </div>
-      <div class="msg" id="msg" hidden></div>
       <div class="saved" id="saved" hidden></div>
+      </div>
+      <div class="msg" id="msg" hidden></div>
       <div class="ro" id="ro" aria-live="polite"></div>
     </aside>
   </div>
@@ -688,16 +780,26 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
   <div id="acc-at"></div>
   <section id="accuracy" hidden>
     <h3>Accuracy</h3>
-    <div class="sc-tabs" id="sc-tabs" hidden></div>
+    <div class="tx" id="sc-hz" role="group" aria-label="Forecast range" hidden></div>
+    <div class="tx" id="sc-tabs" role="group" aria-label="Period" hidden></div>
+    <p class="sc-std" id="sc-std" hidden></p>
     <p class="lede" id="scores-lede"></p>
     <table class="scard" id="scores"></table>
-    <div class="sc-k" aria-hidden="true"><span><i><b class="t-b"></b><b class="t-r"></b></i>lower / higher MAE than HRRR, 95% CI</span><span><i><b class="t-lb"></b><b class="t-lr"></b></i>lower / higher, 80% CI</span><span><i><b class="t-n"></b></i>no significant difference</span></div>
+    <div class="sc-k" id="sc-key" aria-hidden="true"><span><i><b class="t-b"></b><b class="t-r"></b></i>lower / higher MAE than HRRR, 95% CI</span><span><i><b class="t-lb"></b><b class="t-lr"></b></i>lower / higher, 80% CI</span><span><i><b class="t-n"></b></i>no significant difference</span></div>
     <div class="sc-det">
       <div class="sc-ctl" id="sc-ctl"></div>
       <p class="sc-read" id="sc-read" aria-live="polite"></p>
       <div class="sc-ts" id="sc-ts"></div>
     </div>
-    <details class="sc-more">
+    <div class="sc-wk" id="sc-wk" hidden>
+      <h4 id="sc-evh">Rain, snow and strong wind</h4>
+      <p id="sc-evp">Did it happen when the forecast said it would? Caught: the share of real events that were forecast. False alarms: the share of forecast events that did not happen.</p>
+      <div id="sc-ev"></div>
+      <h4>How much AI is in the mix</h4>
+      <p id="sc-wtn"></p>
+      <div id="sc-wt"></div>
+    </div>
+    <details class="sc-more" id="sc-more">
       <summary>More detail</summary>
       <h4 class="sub-h">Station by station</h4>
       <p class="lede" id="scst-lede"></p>

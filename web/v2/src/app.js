@@ -44,7 +44,7 @@ async function boot() {
   const hrs0 = live.d01.frame_hours || [], step0 = (hrs0[1] - hrs0[0]) || 1, initMs0 = Date.parse(live.d01.init);
   const nowFrame0 = Math.max(0, Math.min(hrs0.length - 1, Math.round((Date.now() - initMs0) / 3600e3 / step0)));
   live.d01.default_frame = nowFrame0;
-  const urlFrame = SF.parseTimeParam(sq0, initMs0, hrs0);
+  const urlT = SF.parseTimeParam(sq0, initMs0, hrs0), urlFrame = urlT < 0 ? -1 : Math.max(urlT, nowFrame0); // a shared link to an hour now past opens on now
   const rawFirst = !f0 || f0 === 'freeze' ? 't2' : f0 === 'snowtot' ? 'snow' : f0;
   const first = live.d01.fields && live.d01.fields[rawFirst] ? rawFirst : 't2';
   const firstFrame = f0 === 'snowtot' && hrs0.length ? hrs0.length - 1 : (urlFrame >= 0 ? urlFrame : nowFrame0);
@@ -148,7 +148,7 @@ boot().then(D => {
   // open on the hour nearest now, inside the run (while keeping any valid shared ?f= / ?t= / ?h=)
   D.m.default_frame = Math.max(0, Math.min(D.m.frame_hours.length - 1, Math.round((Date.now() - Date.parse(D.m.init)) / 3600e3 / ((D.m.frame_hours[1] - D.m.frame_hours[0]) || 1))));
   const initField = D.initField && ORDER.includes(D.initField) ? D.initField : 't2';
-  const initFrame = Number.isInteger(D.initFrame) ? D.initFrame : D.m.default_frame;
+  const initFrame = Number.isInteger(D.initFrame) ? Math.max(D.initFrame, D.m.default_frame) : D.m.default_frame;
   const opt = v => Number.isFinite(v);
 
   // ---------------------------------------------------------------- map style: NWS colour fill over the shaded terrain
@@ -280,8 +280,12 @@ boot().then(D => {
   $('scrub').addEventListener('change', () => { if (A) track('time_scrub', 'slider', '', hrs[A.st.frame]); });
   $('play').addEventListener('click', () => { const on = SC.play(); $('play').textContent = on ? '❚❚ pause' : '▶ play'; track('time_play', on ? 'play' : 'pause'); if (!on) syncUrl(false); });
   const hrs = D.m.frame_hours, last = hrs[hrs.length - 1];
-  const seenDay = new Set();
-  $('days').innerHTML = hrs.filter(h => { const c = SF.clock(D, h); if ((c.hr !== 11 && c.hr !== 12) || seenDay.has(c.day)) return false; seenDay.add(c.day); return true; }).map(h => `<span style="left:${(h / last * 100).toFixed(2)}%">${SF.clock(D, h).dShort}</span>`).join('');
+  // the day names under the time bar, which runs from now to the end of the run; none at its very start, where the hour shown names the day
+  function dayMarks() {
+    const h0 = hrs[D.m.default_frame], seen = new Set();
+    $('days').innerHTML = hrs.filter(h => { const c = SF.clock(D, h); if (h < h0 || (c.hr !== 11 && c.hr !== 12) || seen.has(c.day)) return false; seen.add(c.day); return h - h0 > 1; }).map(h => `<span style="left:${((h - h0) / ((last - h0) || 1) * 100).toFixed(2)}%">${SF.clock(D, h).dShort}</span>`).join('');
+  }
+  dayMarks();
 
   // Minimal stub for #q / #loc until below.js attaches full finder + streets.js
   let finderBound = false;
@@ -402,7 +406,28 @@ boot().then(D => {
   // an arrow pointing the way the wind blows (drawn pointing down, i.e. for a north wind; rotated by the direction it comes from)
   const arrow = (x, y, dir, cls = 'g-a') => Number.isFinite(dir) ? `<path class="${cls}" transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${Math.round(dir)})" d="M0,-6.5V6M-3.6,2.4L0,6.2L3.6,2.4"/>` : '';
   const WIDE = window.matchMedia('(min-width: 901px)');
-  const placeSearch = () => { const sr = $('srch'); if (WIDE.matches) { if (sr.parentNode.tagName !== 'HEADER') $('hright').before(sr); } else if (sr.parentNode.tagName !== 'ASIDE') document.querySelector('aside').prepend(sr); };
+  // the search line: in the header on wide screens; on phones in the panel the place name opens, above "your places"
+  const placeSearch = () => { const sr = $('srch'); if (WIDE.matches) { if (sr.parentNode.tagName !== 'HEADER') $('hright').before(sr); } else if (sr.parentNode.id !== 'pl-box') $('pl-box').prepend(sr); finding(false); };
+  // the place name is the button (24 Dec). A pick, "close", Escape or a tap outside puts the panel away; on phones the
+  // keyboard stays down until the search line is tapped, unless there is no saved place to show
+  const isFinding = () => $('card').classList.contains('finding');
+  function finding(on, back) {
+    if (on && WIDE.matches && !(A && A.st.saved.length)) return;
+    if (on === isFinding()) return;
+    $('card').classList.toggle('finding', on); $('pl').setAttribute('aria-expanded', String(on));
+    if (on) { const to = $('saved').querySelector('[aria-current]') || $('saved').querySelector('[data-s]') || $('q'); to.focus({ preventScroll: true }); if (to.id === 'q') triggerFinder(); track('section', 'places_open'); }
+    else { if ($('q').value) { $('q').value = ''; $('q').dispatchEvent(new Event('input')); } if (back) $('pl').focus({ preventScroll: true }); }
+  }
+  $('pl').onclick = () => finding(!isFinding(), true);
+  $('pl-x').onclick = () => finding(false, true);
+  $('card').addEventListener('keydown', e => { if (e.key === 'Escape' && isFinding() && $('hits').hidden && !e.target.classList.contains('sv-in')) finding(false, true); });
+  document.addEventListener('pointerdown', e => { if (isFinding() && !e.target.closest('#pl-box, #pl')) finding(false); });
+  function placeName(name, nSaved) {
+    const cut = name.lastIndexOf(' ') + 1;   // the arrow stays with the last word of a long name
+    $('pl-n').innerHTML = `${SF.esc(name.slice(0, cut))}<span class="nb">${SF.esc(name.slice(cut))}<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>`;
+    $('pl-h').classList.toggle('solo', !nSaved);
+    $('pl').disabled = !nSaved && WIDE.matches;   // wide screens keep search in the header: without saved places there is nothing to open
+  }
   placeSearch(); WIDE.addEventListener && WIDE.addEventListener('change', placeSearch);
   WIDE.addEventListener && WIDE.addEventListener('change', () => { if (A) A.render(); });
 
@@ -472,11 +497,62 @@ boot().then(D => {
   const endStripDrag = () => { stripDrag = false; };
   window.addEventListener('pointerup', endStripDrag);
   window.addEventListener('pointercancel', endStripDrag);
+  // ---------------------------------------------------------------- hourly or 7-day, in the same place (24 Dec). The 7 days come
+  // from /api/extended (this model for as long as it runs, then NOAA's blend shifted by an AI model), asked for only
+  // when the view is opened; the view is remembered on this device
+  let VIEW = 'hourly', weekOpen = null, dailyMod = null; try { VIEW = localStorage.getItem('sfwx.view') === '7day' ? '7day' : 'hourly'; } catch (e) {}
+  const WEEK = new Map(), loadDaily = () => (dailyMod ? Promise.resolve(dailyMod) : import('./daily.js').then(m => (dailyMod = m)));
+  const vtabs = () => `<span class="vtabs" role="group" aria-label="Forecast view"><button type="button" data-v="hourly" aria-pressed="${VIEW === 'hourly'}">hourly</button><i aria-hidden="true">·</i><button type="button" data-v="7day" aria-pressed="${VIEW === '7day'}">7-day</button></span>`;
+  // the list is taller than the "loading" box it replaces. With the card in view, keep the browser from scrolling to make
+  // up for it (scroll anchoring); further down the page that is wanted, so what is being read stays put
+  function stillRender() {
+    const el = document.documentElement, top = $('card').getBoundingClientRect().top, hold = top > -200 && top < innerHeight;
+    if (hold) el.style.overflowAnchor = 'none';
+    A.render();
+    if (hold) requestAnimationFrame(() => requestAnimationFrame(() => { el.style.overflowAnchor = ''; }));
+  }
+  function week(sel) {
+    const k = SF.selKey(sel), old = WEEK.get(k), age = old ? Date.now() - old.t : Infinity;
+    if (old && (old.wait || age < (old.data ? 10 : 1) * 60e3)) return old;
+    const o = { t: Date.now(), wait: true, data: old ? old.data : null }; WEEK.set(k, o);
+    // a pin goes to about 100 m and without its name, as in a shared link to "your location"
+    const q = sel.slug ? `place=${encodeURIComponent(sel.slug)}` : `lat=${sel.lat.toFixed(3)}&lon=${sel.lon.toFixed(3)}`;
+    Promise.all([fetch(`/api/extended?${q}`).then(r => (r.ok ? r.json() : null)), loadDaily()]).then(([j]) => { if (j && Array.isArray(j.days) && j.days.length && j.spot) o.data = j; }).catch(e => console.warn(e))
+      .then(() => { o.wait = false; o.t = Date.now(); if (VIEW === '7day' && A.st.sel && SF.selKey(A.st.sel) === k) stillRender(); });
+    return o;
+  }
+  function renderWeek(host, st, R) {
+    const o = week(st.sel), wide = WIDE.matches, sig = [SF.selKey(st.sel), SF.unit(), wide, o.wait, o.data && o.t, D.m.default_frame, R.t[0]].join('|');
+    if (host.dataset.sig === sig && host.firstChild) return;    // the map's hour moved: nothing here changes, and an opened day stays as it is
+    host.dataset.sig = sig;
+    host.innerHTML = `<div class="vh"><h4>7 days</h4>${vtabs()}</div><div class="d7-host"></div>`;
+    const box = host.querySelector('.d7-host');
+    if (!o.data || !dailyMod) { box.innerHTML = `<div class="d7-w" role="status">${o.wait ? 'loading the 7 days…' : 'The 7-day forecast could not be loaded. It will be tried again in a minute.'}</div>`; return; }
+    dailyMod.renderDaily(dailyMod.matchStrip(o.data, { hours: R.H, t: R.t, now: hrs[D.m.default_frame], init: INIT, off: D.m.tz.offset_hours }), { host: box, unit: SF.unit(), layout: wide ? 'split' : 'list', open: weekOpen, icon: w => iconSrc({ ...w, windy: false }) || '',
+      onOpen: d => { weekOpen = d; if (d) track('section', '7day_open_day'); },
+      onJump: d => {
+        const h = (Date.parse(d.woof_jump_utc) - INIT) / 36e5; let fi = 0; hrs.forEach((x, k) => { if (Math.abs(x - h) < Math.abs(hrs[fi] - h)) fi = k; });
+        setView('hourly'); fromStrip = false; A.setFrame(fi); track('time_scrub', '7day_jump', '', hrs[fi]);
+        const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        (WIDE.matches ? document.querySelector('.top') : $('hours')).scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+      } });
+  }
+  function setView(v) { VIEW = v; try { localStorage.setItem('sfwx.view', v); } catch (e) {} $('hourly').dataset.sig = ''; }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.vtabs [data-v]');
+    if (!b || b.dataset.v === VIEW) return;
+    const y = b.getBoundingClientRect().top; setView(b.dataset.v); track('section', VIEW === '7day' ? 'view_7day' : 'view_hourly'); A.render();
+    const n = document.querySelector(`.vtabs [data-v="${VIEW}"]`); if (n) { n.focus({ preventScroll: true }); scrollBy(0, n.getBoundingClientRect().top - y); }
+  });
+  // a finger or pointer on "7-day": start loading before the tap lands
+  document.addEventListener('pointerover', e => { if (VIEW === 'hourly' && A && A.st.sel && e.target.closest && e.target.closest('.vtabs [data-v="7day"]')) week(A.st.sel); });
   function renderHours(st, a, R, ro) {
     const el = $('hours');
     $('band').innerHTML = '';
     if (!el || !st.sel || !SF.inGrid(D, st.sel.lat, st.sel.lon)) return;
     R = R || hourly(st.sel);
+    if (VIEW === '7day') { (WIDE.matches ? el : $('hourly')).innerHTML = ''; stripCtx = null; renderWeek(WIDE.matches ? $('hourly') : el, st, R); return; }
+    $('hourly').dataset.sig = '';
     const H = R.H, h0 = hrs[D.m.default_frame], i0 = Math.max(0, H.indexOf(h0)), i1 = H.length;
     const nowH = (Date.now() - Date.parse(D.m.init)) / 3600e3, items = [];
     for (let i = i0; i < i1; i++) {
@@ -490,14 +566,14 @@ boot().then(D => {
     const shown = items.length ? items[items.length - 1].h - items[0].h : 0;
     const title = shown >= 1 ? `Next ${shown} hours, to ${SF.tShort(D, items[items.length - 1].h)}` : 'This forecast run has ended';
     const note = noSky ? '<p class="hn">Icons show rain, snow and wind only: this run has no cloud cover, so dry hours have none.</p>' : ''; // HRRR cloud credit: in About
-    const wide = WIDE.matches, host = wide ? $('hourly') : el, COL = wide ? 50 : 54;
+    const wide = WIDE.matches, host = wide ? $('hourly') : el, COL = 54;
     if (wide) el.innerHTML = '';
     else $('hourly').innerHTML = '';
     const key = SF.selKey(st.sel), old = host.querySelector('.hs-sc');
     if (stripKey !== key) { stripScroll = 0; stripKey = key; }
     else if (old) { stripScroll = old.scrollLeft; }
     const tip = wide ? 'click or drag an hour' : 'tap an hour';
-    const head = `<div class="hh"><h4>Hour by hour<small>${SF.esc(title.replace('Next', 'next'))} · ${tip} · snow or rain, in · wind, mph</small></h4>` +
+    const head = `<div class="vh"><h4>Hour by hour</h4>${vtabs()}<p class="vsub">${SF.esc(shown < 1 ? title.toLowerCase() : wide ? title.replace('Next', 'next') : `next ${shown} hours`)}${wide ? ` · ${tip} · snow or rain, in` : ''}<span class="vu"> · wind, mph</span></p>` +
       (wide ? '<span class="hs-nav"><button type="button" class="lk" data-d="-1">‹ earlier</button><button type="button" class="lk" data-d="1">later ›</button></span>' : '') + '</div>';
     let curHtml = '';
     if (wide && ro && ro.inside) {
@@ -809,12 +885,15 @@ boot().then(D => {
   // files as an issue in a private repository (no address of the owner's anywhere). Its links show only when that is
   // switched on; in the preview (no server) the form opens but sends nothing.
   const REP = { on: false, demo: !!document.querySelector('meta[name="sf-data-root"]'), key: null, ts: null, wid: null, ctx: null };
+  let MORE = false; try { MORE = localStorage.getItem('sfwx.more') === '1'; } catch (e) {}
   function renderReadout(st, ro, a, R) {
-    if (!ro) { $('ro').innerHTML = ''; return; }
+    if (!ro) { $('ro').innerHTML = ''; $('pl-n').textContent = ''; return; }
     const s = ro.sel, own = s.name || `${fmt.lat(s.lat)}, ${fmt.lon(s.lon)}`, sv = st.saved.find(x => SF.selKey(x) === SF.selKey(s)), name = (sv && sv.label) || own;
+    placeName(name, st.saved.length);
     if (!ro.inside) {
       const u = SF.nwsLink(s.lat, s.lon);
-      $('ro').innerHTML = `<h2>${SF.esc(name)}</h2><div class="sub">${fmt.lat(s.lat)}, ${fmt.lon(s.lon)}</div>
+      $('hourly').innerHTML = '';
+      $('ro').innerHTML = `<div class="sub">${fmt.lat(s.lat)}, ${fmt.lon(s.lon)}</div>
         <div class="out"><p>Outside our grid. This forecast covers 35.31–36.39°${TS}N and 105.07–107.00°${TS}W.</p>
         <p>The National Weather Service forecast for this spot: <a href="${u}">forecast.weather.gov</a></p><p class="url">${SF.esc(u)}</p></div>`;
       return;
@@ -847,12 +926,17 @@ boot().then(D => {
         : `<div class="vs">Nearest SNOTEL: ${SF.esc(snObs.st.name)} (${fmt.ft(snObs.st.elev_ft)}, ${snObs.dist.toFixed(1)}${TS}mi away) reads ${SF.esc(fmt.inch(snObs.st.snow_depth_in))}${SF.esc(sweTxt)}${SF.esc(obsT)}. Model snow depth starts from NOAA’s 1${TS}km SNODAS grid.</div>`;
     }
     const gp = s.point && D.byId[s.point], grid = gp && gp.grid ? (String(gp.grid).startsWith('d02') ? '333 m grid' : '1 km grid') : '1 km grid';
-    $('ro').innerHTML = `<h2>${SF.esc(name)}</h2><div class="sub">${name !== own ? SF.esc(own) + '<br>' : ''}${s.near ? SF.esc(s.near) + '<br>' : ''}${Number.isFinite(ro.real) ? fmt.ft(ro.real) + ' · ' : ''}${SF.esc(SF.tShort(D, ro.h))} ${SF.esc(D.m.tz.name)} · ${grid}</div>${alertsHtml(here, s)}
+    // the rows under the forecast: always open on wide screens; on phones behind one line, "details", with save and share
+    // beside it. Alerts in effect and coming snow stay above the forecast (alertsHtml, snowLine), never in the fold
+    const wide = WIDE.matches, rep = REP.on ? '<button class="lk rep" type="button" data-rep>report a problem</button>' : '';
+    const facts = `<div class="ro-at">${atNow ? `Now · ${SF.esc(SF.tShort(D, ro.h))} ${SF.esc(D.m.tz.name)}` : `At ${SF.esc(SF.tShort(D, ro.h))} ${SF.esc(D.m.tz.name)}`}</div>
+      <dl>${rows.map(([k, v]) => { const hx = k === 'temperature' || k === 'wind' || k === 'wind chill' ? ' class="hx"' : ''; return `<dt${hx}>${k}</dt><dd${hx}>${v}</dd>`; }).join('')}</dl>${snNote}`;
+    const acts = r => `<div class="acts"><button class="lk" type="button" id="save" aria-label="${saved ? 'remove from your places' : 'save to your places'}">${saved ? 'remove<span class="lg"> from your places</span>' : 'save<span class="lg"> to your places</span>'}</button><button class="lk" type="button" id="share">share</button>${r}</div>`;
+    $('ro').innerHTML = `<div class="sub">${name !== own ? SF.esc(own) + '<br>' : ''}${s.near ? SF.esc(s.near) + '<br>' : ''}${Number.isFinite(ro.real) ? fmt.ft(ro.real) + ' · ' : ''}${SF.esc(SF.tShort(D, ro.h))} ${SF.esc(D.m.tz.name)} · ${grid}</div>${alertsHtml(here, s)}
       <div class="hero"><span class="big">${opt(ro.t2) ? SF.neg(Math.round(SF.tconv(ro.t2))) : '–'}<small>${SF.tu()}</small></span><span class="hw">${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}<br><span>feels like</span> ${fmt.temp(ro.wchill)}${cond}${snowLine}</span></div>
       <div class="hours" id="hours"></div>
-      <div class="ro-at">${atNow ? `Now · ${SF.esc(SF.tShort(D, ro.h))} ${SF.esc(D.m.tz.name)}` : `At ${SF.esc(SF.tShort(D, ro.h))} ${SF.esc(D.m.tz.name)}`}</div>
-      <dl>${rows.map(([k, v]) => { const hx = k === 'temperature' || k === 'wind' || k === 'wind chill' ? ' class="hx"' : ''; return `<dt${hx}>${k}</dt><dd${hx}>${v}</dd>`; }).join('')}</dl>${snNote}
-      <div class="acts"><button class="lk" type="button" id="save" aria-label="${saved ? 'remove from your places' : 'save to your places'}">${saved ? 'remove<span class="lg"> from your places</span>' : 'save<span class="lg"> to your places</span>'}</button><button class="lk" type="button" id="share">share</button>${REP.on ? '<button class="lk" type="button" data-rep>report a problem</button>' : ''}</div>`;
+      ${wide ? facts + acts(rep) : `<div class="more"><button type="button" id="more" aria-expanded="${MORE}" aria-controls="facts">details<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>${acts('')}</div><div id="facts"${MORE ? '' : ' hidden'}>${facts}${rep}</div>`}`;
+    if (!wide) $('more').onclick = () => { MORE = !MORE; try { localStorage.setItem('sfwx.more', MORE ? '1' : '0'); } catch (e) {} $('more').setAttribute('aria-expanded', String(MORE)); $('facts').hidden = !MORE; if (MORE) track('section', 'details_open'); };
     $('save').onclick = () => { track('spot_save', saved ? 'remove' : 'save', s.slug || ''); a.toggleSave(); };
     const say = [opt(ro.t2) ? fmt.temp(ro.t2) : null, word(W) ? word(W).toLowerCase() : null, opt(ro.wspd) ? `wind ${SF.dir16(ro.wdir)} ${fmt.mph(ro.wspd)}` : null].filter(Boolean).join(', ');
     const shareMsg = `${s.name === 'Your location' ? 'Here' : own}, ${ro.frame === D.m.default_frame ? 'now' : SF.tShort(D, ro.h)}: ${say}`;
@@ -913,6 +997,7 @@ boot().then(D => {
     if (tot && SC.playing()) { SC.play(); $('play').textContent = '▶ play'; }
     $('scrub').closest('.time').classList.toggle('tot', tot);
     $('now').textContent = tot ? `${SF.tShort(D, hrs[0])} – ${SF.tShort(D, hrs[hrs.length - 1])}` : SF.tShort(D, h);
+    if (SC.from(D.m.default_frame)) dayMarks();
     SC.set(st.frame);
     renderKey(st.field, keyW);
     renderAlertKey(st);
@@ -985,7 +1070,7 @@ boot().then(D => {
     onField: () => scheduleSyncUrl(),
     onFrame: () => scheduleSyncUrl(),
     onView: () => { scheduleSyncUrl(); trackZoom(); },
-    onSelect: sel => { savedLocations.setLast({ ...sel, point: sel.point && !String(sel.point).startsWith('_') ? sel.point : null }); syncUrl(true); } });
+    onSelect: sel => { finding(false); savedLocations.setLast({ ...sel, point: sel.point && !String(sel.point).startsWith('_') ? sel.point : null }); syncUrl(true); } });
   track('pageview', arriveKind, (initSel && initSel.slug) || (A.st.sel && A.st.sel.slug) || '');
   if (initSel && D.initSpotP && D.initSpotFc === undefined) {
     D.initSpotP.then(fc => {
@@ -1004,10 +1089,10 @@ boot().then(D => {
   A.M.onPick = (lat, lon) => {
     const np = D.live.nearestPlace(lat, lon);
     track('spot_pick', 'map_tap', np && np.place && np.dist_mi < 0.35 ? (np.place.slug || '') : '');
-    spot(lat, lon);
+    spot(lat, lon); finding(false);
     if (WIDE.matches) return;
     const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    $('ro').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+    $('card').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
   };
 
   // Initial field, time, viewport and selection were already hydrated inside boot() and SF.app().
@@ -1034,6 +1119,8 @@ boot().then(D => {
       spot, openSaved, shortName, renderStatus, ST, INIT, nowFrame,
       alertsHere, refreshAlerts, AL, REP,
       markFinderBound: () => { finderBound = true; },
+      openFinder: () => { if (!WIDE.matches) finding(true); },
+      closeFinder: () => finding(false),
       setSkyX: obj => { SKYX = obj; },
       hasSkyX: () => Boolean(SKYX),
       setSnotel: list => { SNOTEL = Array.isArray(list) ? list : []; lastKeyF = null; if (A) A.render(); },
