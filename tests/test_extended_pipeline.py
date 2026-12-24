@@ -192,6 +192,21 @@ class TestExtendedBuilderChaos(unittest.TestCase):
                 self._run_mocked_build(tmp, aifs_fn=lambda *a, **kw: (None, None, None), qmd_res=None, core_res=bad_core)
             self.assertFalse((tmp / "out" / "extended_7d.bin").exists(), "Corrupt binary must never be written")
 
+    def test_summer_heatwave_and_arctic_cold_no_t2_clipping(self):
+        """Ensure uint8 t2 encoding covers full NM climate (-35 F arctic crest to +117 F valley summer)."""
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            core = _make_synthetic_nbm_core(self.nt, self.ny, self.nx)
+            core["t2"][0, :, :] = 108.0   # Rio Grande Valley summer heatwave
+            core["t2"][1, :, :] = -30.0   # Truchas Peak arctic blast
+            man = self._run_mocked_build(tmp, aifs_fn=lambda *a, **kw: (None, None, None), qmd_res=None, core_res=core)
+            raw = np.fromfile(tmp / "out" / "extended_7d.bin", dtype=np.uint8).reshape(man["grid"]["ny"], man["grid"]["nx"], man["point"]["block_bytes"])
+            sp = man["fields"]["t2"]
+            t0 = sp["offset"] + sp["scale"] * raw[:, :, 2].astype(np.float64)
+            t1 = sp["offset"] + sp["scale"] * raw[:, :, 3].astype(np.float64)
+            self.assertAlmostEqual(float(np.median(t0)), 108.0, delta=0.4, msg="Summer 108 F was clipped!")
+            self.assertAlmostEqual(float(np.median(t1)), -30.0, delta=0.4, msg="Arctic -30 F was clipped!")
+
     def test_drizzle_gate_bitmask_and_real_storm_preserved(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)

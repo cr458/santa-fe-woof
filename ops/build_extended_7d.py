@@ -69,7 +69,7 @@ REG_NY, REG_NX = 64, 84
 
 # Binary uint8 field encodings (matching live_client.js / point.bin conventions)
 EXT_FIELDS = [
-    ("t2",       {"units": "°F",       "offset": -40.0, "scale": 0.5,   "interp": "linear",  "missing": 255}),
+    ("t2",       {"units": "°F",       "offset": -35.0, "scale": 0.6,   "interp": "linear",  "missing": 255}),
     ("wspd",     {"units": "mph",      "offset": 0.0,   "scale": 0.5,   "interp": "linear",  "missing": 255}),
     ("gust",     {"units": "mph",      "offset": 0.0,   "scale": 0.5,   "interp": "linear",  "missing": 255}),
     ("wdir",     {"units": "deg",      "offset": 0.0,   "scale": 2.0,   "interp": "nearest", "missing": 255}),
