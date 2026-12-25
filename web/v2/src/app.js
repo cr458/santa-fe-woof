@@ -497,9 +497,10 @@ boot().then(D => {
   const endStripDrag = () => { stripDrag = false; };
   window.addEventListener('pointerup', endStripDrag);
   window.addEventListener('pointercancel', endStripDrag);
-  // ---------------------------------------------------------------- hourly or 7-day, in the same place (24 Dec). The 7 days come
-  // from /api/extended (this model for as long as it runs, then NOAA's blend shifted by an AI model), asked for only
-  // when the view is opened; the view is remembered on this device
+  // ---------------------------------------------------------------- the 7 days (24 Dec), from /api/extended: this model for as long as
+  // it runs, then NOAA's blend shifted by an AI model. Phones: hourly or 7-day in the same place, asked for only when
+  // opened, and the view is remembered on this device. Wide screens show both: the 7 days beside the map (#week), the
+  // hours under it
   let VIEW = 'hourly', weekOpen = null, dailyMod = null; try { VIEW = localStorage.getItem('sfwx.view') === '7day' ? '7day' : 'hourly'; } catch (e) {}
   const WEEK = new Map(), loadDaily = () => (dailyMod ? Promise.resolve(dailyMod) : import('./daily.js').then(m => (dailyMod = m)));
   const vtabs = () => `<span class="vtabs" role="group" aria-label="Forecast view"><button type="button" data-v="hourly" aria-pressed="${VIEW === 'hourly'}">hourly</button><i aria-hidden="true">·</i><button type="button" data-v="7day" aria-pressed="${VIEW === '7day'}">7-day</button></span>`;
@@ -518,26 +519,27 @@ boot().then(D => {
     // a pin goes to about 100 m and without its name, as in a shared link to "your location"
     const q = sel.slug ? `place=${encodeURIComponent(sel.slug)}` : `lat=${sel.lat.toFixed(3)}&lon=${sel.lon.toFixed(3)}`;
     Promise.all([fetch(`/api/extended?${q}`).then(r => (r.ok ? r.json() : null)), loadDaily()]).then(([j]) => { if (j && Array.isArray(j.days) && j.days.length && j.spot) o.data = j; }).catch(e => console.warn(e))
-      .then(() => { o.wait = false; o.t = Date.now(); if (VIEW === '7day' && A.st.sel && SF.selKey(A.st.sel) === k) stillRender(); });
+      .then(() => { o.wait = false; o.t = Date.now(); if ((VIEW === '7day' || WIDE.matches) && A.st.sel && SF.selKey(A.st.sel) === k) stillRender(); });
     return o;
   }
   function renderWeek(host, st, R) {
     const o = week(st.sel), wide = WIDE.matches, sig = [SF.selKey(st.sel), SF.unit(), wide, o.wait, o.data && o.t, D.m.default_frame, R.t[0]].join('|');
     if (host.dataset.sig === sig && host.firstChild) return;    // the map's hour moved: nothing here changes, and an opened day stays as it is
     host.dataset.sig = sig;
-    host.innerHTML = `<div class="vh"><h4>7 days</h4>${vtabs()}</div><div class="d7-host"></div>`;
+    host.innerHTML = `<div class="vh"><h4>7 days</h4>${wide ? '' : vtabs()}</div><div class="d7-host"></div>`;
     const box = host.querySelector('.d7-host');
     if (!o.data || !dailyMod) { box.innerHTML = `<div class="d7-w" role="status">${o.wait ? 'loading the 7 days…' : 'The 7-day forecast could not be loaded. It will be tried again in a minute.'}</div>`; return; }
-    dailyMod.renderDaily(dailyMod.matchStrip(o.data, { hours: R.H, t: R.t, now: hrs[D.m.default_frame], init: INIT, off: D.m.tz.offset_hours }), { host: box, unit: SF.unit(), layout: wide ? 'split' : 'list', open: weekOpen, icon: w => iconSrc({ ...w, windy: false }) || '',
+    dailyMod.renderDaily(dailyMod.matchStrip(o.data, { hours: R.H, t: R.t, now: hrs[D.m.default_frame], init: INIT, off: D.m.tz.offset_hours }), { host: box, unit: SF.unit(), open: weekOpen, icon: w => iconSrc({ ...w, windy: false }) || '',
       onOpen: d => { weekOpen = d; if (d) track('section', '7day_open_day'); },
       onJump: d => {
         const h = (Date.parse(d.woof_jump_utc) - INIT) / 36e5; let fi = 0; hrs.forEach((x, k) => { if (Math.abs(x - h) < Math.abs(hrs[fi] - h)) fi = k; });
-        setView('hourly'); fromStrip = false; A.setFrame(fi); track('time_scrub', '7day_jump', '', hrs[fi]);
+        if (!WIDE.matches) setView('hourly');
+        fromStrip = false; A.setFrame(fi); track('time_scrub', '7day_jump', '', hrs[fi]);
         const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        (WIDE.matches ? document.querySelector('.top') : $('hours')).scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+        if (!WIDE.matches) $('hours').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
       } });
   }
-  function setView(v) { VIEW = v; try { localStorage.setItem('sfwx.view', v); } catch (e) {} $('hourly').dataset.sig = ''; }
+  function setView(v) { VIEW = v; try { localStorage.setItem('sfwx.view', v); } catch (e) {} }
   document.addEventListener('click', e => {
     const b = e.target.closest('.vtabs [data-v]');
     if (!b || b.dataset.v === VIEW) return;
@@ -549,10 +551,11 @@ boot().then(D => {
   function renderHours(st, a, R, ro) {
     const el = $('hours');
     $('band').innerHTML = '';
-    if (!el || !st.sel || !SF.inGrid(D, st.sel.lat, st.sel.lon)) return;
+    const wk = $('week'), clear = () => { wk.innerHTML = wk.dataset.sig = ''; };
+    if (!el || !st.sel || !SF.inGrid(D, st.sel.lat, st.sel.lon)) { clear(); return; }
     R = R || hourly(st.sel);
-    if (VIEW === '7day') { (WIDE.matches ? el : $('hourly')).innerHTML = ''; stripCtx = null; renderWeek(WIDE.matches ? $('hourly') : el, st, R); return; }
-    $('hourly').dataset.sig = '';
+    if (WIDE.matches) renderWeek(wk, st, R);
+    else { clear(); if (VIEW === '7day') { $('hourly').innerHTML = ''; stripCtx = null; renderWeek(el, st, R); return; } }
     const H = R.H, h0 = hrs[D.m.default_frame], i0 = Math.max(0, H.indexOf(h0)), i1 = H.length;
     const nowH = (Date.now() - Date.parse(D.m.init)) / 3600e3, items = [];
     for (let i = i0; i < i1; i++) {
@@ -573,7 +576,7 @@ boot().then(D => {
     if (stripKey !== key) { stripScroll = 0; stripKey = key; }
     else if (old) { stripScroll = old.scrollLeft; }
     const tip = wide ? 'click or drag an hour' : 'tap an hour';
-    const head = `<div class="vh"><h4>Hour by hour</h4>${vtabs()}<p class="vsub">${SF.esc(shown < 1 ? title.toLowerCase() : wide ? title.replace('Next', 'next') : `next ${shown} hours`)}${wide ? ` · ${tip} · snow or rain, in` : ''}<span class="vu"> · wind, mph</span></p>` +
+    const head = `<div class="vh"><h4>Hour by hour</h4>${wide ? '' : vtabs()}<p class="vsub">${SF.esc(shown < 1 ? title.toLowerCase() : wide ? title.replace('Next', 'next') : `next ${shown} hours`)}${wide ? ` · ${tip} · snow or rain, in` : ''}<span class="vu"> · wind, mph</span></p>` +
       (wide ? '<span class="hs-nav"><button type="button" class="lk" data-d="-1">‹ earlier</button><button type="button" class="lk" data-d="1">later ›</button></span>' : '') + '</div>';
     let curHtml = '';
     if (wide && ro && ro.inside) {

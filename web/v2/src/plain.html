@@ -655,6 +655,7 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
 .vtabs button{font:inherit;padding:0;border:0;background:none;color:var(--link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;cursor:pointer}
 .vtabs button[aria-pressed=true]{color:var(--ink);font-weight:600;text-decoration:none;cursor:default}
 .vh .hs-nav{margin-left:auto}
+.week{display:none}
 .d7{list-style:none;margin:0;padding:0;font-size:14px}
 .d7-i{border-top:1px solid var(--rule)}
 .d7-b{display:grid;grid-template-columns:62px 30px 48px 34px minmax(0,1fr) 34px;align-items:center;column-gap:10px;width:100%;min-height:48px;padding:0;margin:0;font:inherit;text-align:left;color:var(--ink);background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -676,12 +677,11 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
 .d7-p strong{font-size:14px;font-weight:500;color:var(--ink)}
 .d7-x .lk{font-size:13px;min-height:44px}
 .d7-n{margin:10px 0 0;font-size:12px;line-height:1.55;color:#707070}
-/* wide screens, under the map: the list on the left, the picked day on the right */
-.d7-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,430px);gap:0 56px}
-.d7-side{border-top:1px solid var(--rule)}
-.d7-side h5{margin:12px 0 4px;font-size:14px;font-weight:600}
-.d7-side .d7-p{margin-top:22px} .d7-side .d7-p li{gap:6px}
-@media (min-width:901px){ .d7-b{min-height:42px;width:calc(100% + 20px);margin:0 -10px;padding:0 10px} .d7-split .d7-b{column-gap:18px} .d7-split .d7-b[aria-expanded=true]{background:#f2f2f2} }
+@media (min-width:901px){ .d7-b{min-height:42px;width:calc(100% + 20px);margin:0 -10px;padding:0 10px}
+  /* wide screens: the 7 days beside the map, under the card; the hours keep their own title under the map */
+  .week{display:block;margin-top:24px} .week:empty{display:none} .week .vh{display:block;margin:0}
+  .hourly .vh h4{position:static;width:auto;height:auto;overflow:visible;clip-path:none;margin:0;font-size:14px;font-weight:600}
+}
 @media (max-width:900px){
   .hours{margin-top:2px} .hours .vsub{margin-left:auto;white-space:nowrap}
   .hours .vh{margin-left:max(5vw,16px);margin-right:max(5vw,16px)}
@@ -752,6 +752,7 @@ header{display:flex;align-items:center;gap:10px 28px;padding:14px 0 14px;border-
       </div>
       <div class="msg" id="msg" hidden></div>
       <div class="ro" id="ro" aria-live="polite"></div>
+      <div class="week" id="week"></div>
     </aside>
   </div>
   <div class="hourly" id="hourly"></div>

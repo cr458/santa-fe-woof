@@ -49,7 +49,7 @@ How to read it:
 
 - `GET https://santa-fe-woof.pages.dev/api/extended?place=<slug>` or `?lat=<deg>&lon=<deg>` — seven days for one spot (`schema: sfwx-extended-v1`), as in the site's 7-day view. Each of `days` has `date`, `label`, `tmax_f`, `tmin_f` (the night that follows; a day runs 7 am to 7 am), `pop_pct`, `precip_in`, `snow_in` (with `snow_lo_in` and `snow_hi_in` where there is a range), `wspd_mph`, `gust_mph`, `summary`, and four `parts` (morning, afternoon, evening, overnight).
 - `in_woof: true` days come from this model, the same as `/api/forecast`. Later days are NOAA's National Blend of Models, with temperature and wind shifted for the whole region by part of the difference to ECMWF's AIFS model (CC BY 4.0, modified). `blend` says how much. `gated: true` means a trace of rain in the blend is left out because its middle estimate is none; `pop_pct` is unchanged.
-- `tmax_f` is `null` in the evening, when today's high is over.
+- From sunset to 4 am the first day is `"Tonight"`: `night` is `true`, `tmax_f` is `null` (today's high is over), and `summary`, `wx` and wind describe the night.
 
 ## NWS alerts
 

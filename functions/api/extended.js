@@ -218,7 +218,17 @@ function wxKind(t, snow, precip, sky) {
   return "cloudy";
 }
 
-function shortSummary(tmax, tmin, snow, precip, pop, gust, skyPct) {
+// Sun elevation (deg): low-precision solar position (USNO approximate formulas), as in the page's app.js
+function sunElev(lat, lon, ms) {
+  const d = ms / 864e5 - 10957.5, rad = Math.PI / 180;
+  const g = (357.529 + 0.98560028 * d) * rad, q = 280.459 + 0.98564736 * d;
+  const L = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad, e = (23.439 - 3.6e-7 * d) * rad;
+  const dec = Math.asin(Math.sin(e) * Math.sin(L)), ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L));
+  const ha = (((18.697374558 + 24.06570982441908 * d) % 24) * 15 + lon) * rad - ra;
+  return Math.asin(Math.sin(lat * rad) * Math.sin(dec) + Math.cos(lat * rad) * Math.cos(dec) * Math.cos(ha)) / rad;
+}
+
+function shortSummary(tmax, tmin, snow, precip, pop, gust, skyPct, night = false) {
   let s;
   if (snow >= 4.0) s = "Heavy snow likely";
   else if (snow >= 1.0) s = "Snow likely";
@@ -226,6 +236,7 @@ function shortSummary(tmax, tmin, snow, precip, pop, gust, skyPct) {
   else if (precip >= 0.25 && pop >= 50) s = "Rain likely";
   else if (precip >= 0.05 && pop >= 40) s = "Chance of showers";
   else if (pop >= 30) s = (tmax ?? tmin) > 35 ? "Slight chance of showers" : "Slight chance of flurries";
+  else if (night) s = skyPct < 12.5 ? "Clear" : skyPct < 37.5 ? "Mostly clear" : skyPct < 62.5 ? "Partly cloudy" : skyPct < 87.5 ? "Mostly cloudy" : "Cloudy";
   else if (skyPct < 25) s = (tmax ?? 40) < 48 ? "Sunny and crisp" : "Sunny and mild";
   else if (skyPct < 55) s = "Mostly sunny";
   else if (skyPct < 80) s = "Partly sunny";
@@ -335,6 +346,8 @@ function buildDailyV1(spot, woofInitMs, woof, extMeta, extSample, nowMs) {
   const nowP = denverParts(nowMs);
   const baseDate = new Date(Date.UTC(nowP.y, nowP.mo - 1, nowP.d - (nowP.h < 4 ? 1 : 0)));
   const nowH = Math.max(0, Math.round((nowMs - woofInitMs) / 3600000));
+  // the first day is "Tonight" from sunset (7 pm at the latest) to 4 am: today's high is over, only the night is left
+  const tonight = nowP.h >= 19 || nowP.h < 4 || (nowP.h >= 12 && sunElev(spot.lat, spot.lon, nowMs) < -0.833);
   const mtToH = (dObj, hrLocal) => {
     const dayAdd = Math.floor(hrLocal / 24), hMod = hrLocal % 24;
     const ms = denverLocalToMs(dObj.getUTCFullYear(), dObj.getUTCMonth() + 1, dObj.getUTCDate() + dayAdd, hMod);
@@ -350,7 +363,8 @@ function buildDailyV1(spot, woofInitMs, woof, extMeta, extSample, nowMs) {
     const b = Math.min(mtToH(dObj, 31), HMAX);
     if (a >= b) continue;
     const dayEnd = Math.min(mtToH(dObj, 19), HMAX);
-    const nightStart = Math.max(mtToH(dObj, 19), a), nightEnd = Math.min(mtToH(dObj, 32), HMAX);
+    const isTonight = i === 0 && tonight;
+    const nightStart = isTonight ? a : Math.max(mtToH(dObj, 19), a), nightEnd = Math.min(mtToH(dObj, 32), HMAX);
 
     const parts = [];
     for (const [pname, h0, h1, hat] of PARTS) {
@@ -386,7 +400,6 @@ function buildDailyV1(spot, woofInitMs, woof, extMeta, extSample, nowMs) {
       }
     }
     const jumpH = inWoof ? (i === 0 ? nowH : firstWet ?? Math.min(woofEndH, mtToH(dObj, 9))) : null;
-    const isTonight = i === 0 && nowP.h >= 19;
     let tmax = null;
     if (!isTonight && a <= dayEnd) {
       let mx = -999;
@@ -397,9 +410,10 @@ function buildDailyV1(spot, woofInitMs, woof, extMeta, extSample, nowMs) {
     for (let h = nightStart <= nightEnd ? nightStart : a; h <= (nightStart <= nightEnd ? nightEnd : b); h++) if (tH[h] < mn) mn = tH[h];
     const tmin = Math.round(mn);
     let pkH = a, pkG = -1;
-    for (let h = a; h <= (a <= dayEnd ? dayEnd : b); h++) if (gH[h] > pkG) { pkG = gH[h]; pkH = h; }
+    for (let h = a; h <= (!isTonight && a <= dayEnd ? dayEnd : b); h++) if (gH[h] > pkG) { pkG = gH[h]; pkH = h; }
     let skySum = 0, skyN = 0;
-    for (let h = Math.max(0, mtToH(dObj, 9)); h < Math.min(HMAX + 1, mtToH(dObj, 17)); h++) { skySum += skyH[h]; skyN++; }
+    const sky0 = isTonight ? a : mtToH(dObj, 9), sky1 = isTonight ? b : mtToH(dObj, 17);
+    for (let h = Math.max(0, sky0); h < Math.min(HMAX + 1, sky1); h++) { skySum += skyH[h]; skyN++; }
     const midSky = skyN ? skySum / skyN : skyH[pkH];
     let popDay = parts.reduce((acc, p) => Math.max(acc, p.pop_pct), 0);
     if (sTot >= 0.2 || pTot >= 0.05) popDay = Math.max(popDay, 55);
@@ -408,7 +422,7 @@ function buildDailyV1(spot, woofInitMs, woof, extMeta, extSample, nowMs) {
     const dow = denverParts(denverLocalToMs(dObj.getUTCFullYear(), dObj.getUTCMonth() + 1, dObj.getUTCDate(), 12)).dow;
     const entry = {
       date: dateStr, dow, label: i === 0 ? (isTonight ? "Tonight" : "Today") : `${dow} ${dObj.getUTCDate()}`,
-      is_today: i === 0,
+      is_today: i === 0, night: isTonight,
       ...(i === 0 ? { now_t_f: Math.round(tH[Math.min(nowH, HMAX)]) } : {}),
       in_woof: inWoof, gated: dayGated, woof_jump_hour: jumpH,
       woof_jump_utc: jumpH != null ? new Date(woofInitMs + jumpH * 3600000).toISOString().replace(".000Z", "Z") : null,
@@ -417,7 +431,7 @@ function buildDailyV1(spot, woofInitMs, woof, extMeta, extSample, nowMs) {
       precip_in: Math.round(pTot * 100) / 100, snow_in: Math.round(sTot * 10) / 10,
       wspd_mph: Math.round(wH[pkH]), gust_mph: Math.round(gH[pkH]), wdir_deg: (Math.round(dH[pkH] / 5) * 5) % 360,
       sky_pct: Math.round(midSky * 100), wx,
-      summary: shortSummary(tmax, tmin, sTot, pTot, popDay, gH[pkH], Math.round(midSky * 100)),
+      summary: shortSummary(tmax, tmin, sTot, pTot, popDay, gH[pkH], midSky * 100, isTonight),
       parts,
     };
     if (!inWoof && !dayGated && popDay >= 50 && sTot >= 1.0 && shiTot >= sloTot + 0.8) {
