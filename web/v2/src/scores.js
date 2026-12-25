@@ -1,6 +1,5 @@
 /* The Accuracy section, for two ranges (24 Dec): the first 48 hours, this model's MAE against HRRR's (the 30-day
-   scorecard and each measure day by day), or, over 2026, against NOAA's blend (data/scores_nbm.json, one season in the
-   same shape with the blend in HRRR's place; scripts/build_scores_nbm.py, 25 Dec); and the days after it, the 7-day view's MAE against NOAA's blend, which it
+   scorecard and each measure day by day); and the days after it, the 7-day view's MAE against NOAA's blend, which it
    starts from (scores.json "extended", sfwx.scores.extended/v1: the 33-month test, then the last 90 days of live runs). Its own module, loaded by below.js only when the section comes near the
    screen or the header's "Accuracy" link is followed. Data: data/scores.json, built by scripts/build_scores.py. */
 export function initScores({ SF, $, scoresUrls = ['data/scores.json'] }) {
@@ -16,18 +15,17 @@ export function initScores({ SF, $, scoresUrls = ['data/scores.json'] }) {
   // Scores: how close each morning's run came to what weather stations measured (data/scores.json, built by
   // scripts/build_scores.py from AGY's season scores), with HRRR, the 3 km model this one starts from, as the yardstick
   // (chosen 9 Dec; the rest of the HRRR comparison stays hidden behind SHOW_HRRR). Read once, after the first paint.
-  let VS = null, SCORES = null, scoresAsked = false, scoreSeason = 0, scoreSel = null, scoreRedraw = null, scoreResize = false, scoresJumped = false, HZ = 'near', TH = [];
+  let SCORES = null, scoresAsked = false, scoreSeason = 0, scoreSel = null, scoreRedraw = null, scoreResize = false, scoresJumped = false, HZ = 'near', TH = [];
   function renderScores() {
     if (!SCORES) {
       if (!scoresAsked) {
         scoresAsked = true;
-        const vs = fetch('data/scores_nbm.json').then(r => (r.ok ? r.json() : null)).catch(() => null);
         (async () => {
           for (const url of scoresUrls) {
             try {
               const r = await fetch(url);
               const j = r.ok ? await r.json() : null;
-              if (j && Array.isArray(j.seasons) && j.seasons.length) { SCORES = j; renderScores(); vs.then(v => { if (v && Array.isArray(v.measures)) { VS = v; renderScores(); } }); return; }
+              if (j && Array.isArray(j.seasons) && j.seasons.length) { SCORES = j; renderScores(); return; }
             } catch (e) {}
           }
         })();
@@ -39,8 +37,8 @@ export function initScores({ SF, $, scoresUrls = ['data/scores.json'] }) {
     const cell = c => ({ woof: c.ours, hrrr: c.nbm, ai: c.aifs, delta: c.delta, delta_ci: c.delta_ci, p_ahead: c.p_ahead, n: c.n, days: c.runs, verdict: c.verdict === 'ours' ? 'this model' : c.verdict === 'nbm' ? 'HRRR' : c.verdict === 'too few runs' ? 'too few days' : 'same', woof_bias: c.ours_bias, hrrr_bias: c.nbm_bias });
     const from = w => ({ ...w, leads_h: X.leads.map(q => q.key), events: (w.measures || []).filter(m => m.type === 'event'), stations: (w.stations || []).map(q => ({ ...q, woof: q.ours, hrrr: q.nbm })),
       measures: (w.measures || []).filter(m => m.type === 'mae').map(m => ({ ...m, ...cell(m), leads: Object.fromEntries(Object.entries(m.leads || {}).map(([k, c]) => [k, cell(c)])), daily: m.daily && Object.fromEntries(Object.entries(m.daily).map(([k, d]) => [k, { n: d.n, w: d.ours, h: d.nbm }])) })) });
-    const LIST = far ? X.windows : VS ? [...SCORES.seasons, VS] : SCORES.seasons, S0 = LIST[Math.min(scoreSeason, LIST.length - 1)], S = far ? from(S0) : S0;
-    const nbm = !far && S.ref === 'nbm', US = far ? 'our forecast' : 'this model', REF = far || nbm ? 'NOAA’s blend' : 'HRRR', MIN = (far ? X : nbm ? S : SCORES).min_diff || {};
+    const LIST = far ? X.windows : SCORES.seasons, S0 = LIST[Math.min(scoreSeason, LIST.length - 1)], S = far ? from(S0) : S0;
+    const US = far ? 'our forecast' : 'this model', REF = far ? 'NOAA’s blend' : 'HRRR', MIN = (far ? X : SCORES).min_diff || {};
     const at = iso => new Date(String(iso).replace(/T(\d\d)Z$/, 'T$1:00:00Z'));
     const day = iso => at(iso).toLocaleDateString('en-US', { timeZone: 'America/Denver', month: 'short', day: 'numeric' });
     const dayY = iso => at(iso).toLocaleDateString('en-US', { timeZone: 'America/Denver', month: 'short', day: 'numeric', year: 'numeric' });
@@ -63,7 +61,6 @@ export function initScores({ SF, $, scoresUrls = ['data/scores.json'] }) {
       : `${day(S.first_run)} – ${day(S.last_run)} (${S.runs} runs)`;
     $('scores-lede').textContent = far
       ? `Mean absolute error (MAE) of the 7-day view against weather stations, ${dayY(S.first_run)} – ${dayY(S.last_run)} (${S.runs} ${S.kind === 'backtest' ? 'past forecasts, made with only what was known at the time' : 'runs, updated daily'}). Each square: our MAE relative to NOAA’s blend of many models, which it starts from.`
-      : nbm ? `Mean absolute error (MAE) against weather stations around Santa Fe, ${day(S.first_run)} – ${dayY(S.last_run)} (${S.runs} runs). Each square: this model’s MAE relative to NOAA’s blend of many models. ${S.finding || ''}`
       : `Mean absolute error (MAE) against weather stations around Santa Fe, ${span}. Each square: this model’s MAE relative to HRRR, the 3${TS}km model it starts from.`;
     $('sc-key').innerHTML = [['b', 'r', `lower / higher MAE than ${REF}, 95% CI`], ['lb', 'lr', 'lower / higher, 80% CI'], ['n', '', 'no significant difference']].map(([a, b, t]) => `<span><i><b class="t-${a}"></b>${b ? `<b class="t-${b}"></b>` : ''}</i>${t}</span>`).join('');
     // the scorecard (after WeatherBench's): a row per measure and network, a column per lead time and one for all of
@@ -116,7 +113,7 @@ export function initScores({ SF, $, scoresUrls = ['data/scores.json'] }) {
       syncCtl(m);
       const dd = m.daily && (m.daily[col.k] || m.daily.all), wins = dd ? dd.n.reduce((a, n, i) => (n >= (m.kind === 'precip' ? MIN_N : 1) ? [a[0] + (dd.w[i] < dd.h[i]), a[1] + (dd.w[i] > dd.h[i]), a[2] + 1] : a), [0, 0, 0]) : null; // rain: the chart's days (10 or more gauges)
       const ci = c.verdict === 'this model' || c.verdict === 'HRRR' ? '95% CI' : probably(m, c) ? '80% CI' : '';
-      const tally = !wins || far || S.every_h ? '' : ` ${ci && !lower ? 'Higher' : 'Lower'} on ${wins[ci && !lower ? 1 : 0]} of ${wins[2]} days.`;
+      const tally = !wins || far ? '' : ` ${ci && !lower ? 'Higher' : 'Lower'} on ${wins[ci && !lower ? 1 : 0]} of ${wins[2]} days.`;
       const verdict = ci ? `${Math.abs(pct(c))}% ${lower ? 'lower' : 'higher'} (${ci}).${tally}` : `Not significant.${tally}`;
       read.innerHTML = `<b>MAE: ${US} ${num(m, c.woof)}${TS}${u}, ${REF} ${num(m, c.hrrr)}${TS}${u}${c.ai != null ? `, AI model alone ${num(m, c.ai)}${TS}${u}` : ''}</b>` +
         `<span>${verdict}</span>` +
@@ -130,7 +127,7 @@ export function initScores({ SF, $, scoresUrls = ['data/scores.json'] }) {
     // time. A week is too few checks for a verdict: this shows how the gap moved; the square gives it. The y-axis fits
     // the data (a zero baseline squashed the two lines together), and the values show in the legend only while the
     // chart is touched or pointed at.
-    const K = far || S.every_h ? Math.max(1, Math.round(15 * 24 / (S.every_h || 24))) : 7, KD = far || S.every_h ? 15 : K, MIN_N = 10, STEPS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20];
+    const K = far ? Math.max(1, Math.round(15 * 24 / (S.every_h || 24))) : 7, MIN_N = 10, STEPS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20];
     function scoreChart(m, col) {
       const box = $('sc-ts'), d = m.daily && (m.daily[col.k] || m.daily.all);
       if (!d) { box.innerHTML = ''; if (far) byLead(box, m); return; }
@@ -179,9 +176,9 @@ export function initScores({ SF, $, scoresUrls = ['data/scores.json'] }) {
       g += `<g id="ts-sel" style="pointer-events:none;display:none"><line class="ts-x" y1="${T}" y2="${T + ph}"/><circle class="ts-dh" r="4.5"/><circle class="ts-dw" r="4.5"/><text class="ts-v" y="${H - 5}" text-anchor="middle"></text></g>`;
       g += `<rect x="${f1(L - 4)}" y="0" width="${f1(pw + 8)}" height="${H}" fill="transparent"/>`;
       const sw = c => `<i class="${storm ? 'kd ' : ''}${c}"></i>`;
-      box.innerHTML = `<p class="ts-hd">${storm ? 'MAE on each wet day' : `${KD}-day rolling MAE`}, ${SF.esc(u)}</p>` +
+      box.innerHTML = `<p class="ts-hd">${storm ? 'MAE on each wet day' : `${far ? 15 : K}-day rolling MAE`}, ${SF.esc(u)}</p>` +
         `<div class="sc-k ts-k" aria-hidden="true"><span>${sw('kw')}<b>${US}</b><em></em></span><span>${sw('kh')}<b>${REF}</b><em></em></span></div>` +
-        `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${SF.esc(`${m.what}, ${m.row}: MAE of ${US} and ${REF}, ${storm ? 'each wet day' : `${KD}-day rolling`}, ${dl(0)} to ${dl(P.length - 1)}`)}">${g}</svg>`;
+        `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${SF.esc(`${m.what}, ${m.row}: MAE of ${US} and ${REF}, ${storm ? 'each wet day' : `${far ? 15 : K}-day rolling`}, ${dl(0)} to ${dl(P.length - 1)}`)}">${g}</svg>`;
       const svg = box.querySelector('svg'), sel = box.querySelector('#ts-sel'), [ln, dh, dw, tv] = sel.children, em = box.querySelectorAll('.ts-k em'), xe = box.querySelectorAll('.ts-xe');
       const show = k => {
         const q = P[k], x = X(k);
@@ -220,7 +217,7 @@ export function initScores({ SF, $, scoresUrls = ['data/scores.json'] }) {
     // station by station: temperature, with 95% intervals (black: this model; white: HRRR)
     const mx = 6, pos = v => `${(Math.min(v, mx) / mx * 100).toFixed(1)}%`, dot = (k, v, ci) => `<span class="${k}"><i style="left:${pos(ci[0])};width:calc(${pos(ci[1])} - ${pos(ci[0])})"></i><b style="left:${pos(v)}"></b></span>`;
     $('scst-lede').innerHTML = `Temperature MAE at each station${far ? ': 5 am and 5 pm at airports, daily high at SNOTEL stations' : ''}.<span class="hide-s"> Black: ${US}; white: ${REF}${far ? '' : '; lines: 95% CI'}.</span>`;
-    $('scst').innerHTML = `<thead><tr><th>Station</th><th>${far ? 'Ours' : 'This model'}</th><th>${far || nbm ? 'NOAA' : 'HRRR'}</th><th class="hide-s" style="text-align:left;padding-left:24px">0 – ${SF.unit() === 'C' ? '3.3' : '6'}${TS}${SF.tu()}</th></tr></thead><tbody>` +
+    $('scst').innerHTML = `<thead><tr><th>Station</th><th>${far ? 'Ours' : 'This model'}</th><th>${far ? 'NOAA' : 'HRRR'}</th><th class="hide-s" style="text-align:left;padding-left:24px">0 – ${SF.unit() === 'C' ? '3.3' : '6'}${TS}${SF.tu()}</th></tr></thead><tbody>` +
       S.stations.map(r => `<tr><td>${SF.esc(r.name)}<small>${fmt.num(r.elev_ft)}${TS}ft${r.grid ? ` · ${SF.esc(r.grid)} grid` : ''}</small></td><td>${SF.dconv(r.woof).toFixed(1)}</td><td style="color:var(--mid)">${SF.dconv(r.hrrr).toFixed(1)}</td>` +
         `<td class="hide-s" style="padding-left:24px;width:40%"><div class="dots">${dot('h', r.hrrr, r.hrrr_ci || [r.hrrr, r.hrrr])}${dot('w', r.woof, r.woof_ci || [r.woof, r.woof])}</div></td></tr>`).join('') + '</tbody>';
     const few = S.measures.filter(m => m.verdict === 'too few days'), home = S.measures.find(m => m.key === 'w_home');
@@ -236,9 +233,8 @@ export function initScores({ SF, $, scoresUrls = ['data/scores.json'] }) {
     }
     $('sc-notes').innerHTML = [
       `Confidence: block bootstrap over the ${S.runs} run days, 1,000 resamples. 95% CI: one model’s MAE is lower in at least 975 of them; 80% CI: at least 900. Differences under ${SF.unit() === 'C' ? '0.1' : '0.2'}${TS}${SF.tu()}, 0.3${TS}mph, 0.2${TS}in of snow depth or 0.02${TS}in of rain count as no difference.`,
-      nbm ? 'Both forecasts start at 5 am and are checked at the same stations and hours, with temperatures moved to each station’s height. Not updated daily.' : '',
       'This model is scored where this page reads it: the 333 m grid near Santa Fe, the 1 km grid elsewhere.',
-      home && Number.isFinite(home.hrrr_bias) && Number.isFinite(home.woof_bias) ? `Home stations often sit low and sheltered, so both forecasts are biased windy there: ${REF} by ${home.hrrr_bias.toFixed(1)}${TS}mph, this model by ${home.woof_bias.toFixed(1)}.` : '',
+      home && Number.isFinite(home.hrrr_bias) && Number.isFinite(home.woof_bias) ? `Home stations often sit low and sheltered, so both models are biased windy there: HRRR by ${home.hrrr_bias.toFixed(1)}${TS}mph, this model by ${home.woof_bias.toFixed(1)}.` : '',
       ...few.map(m => `${SF.esc(m.what)} is not scored yet: only ${m.days} of the ${S.runs} days had any.`),
       S.rolling && S.scored_utc ? `Last updated ${day(S.scored_utc)}.` : '',
       `Setup scored: ${SF.esc(S.physics)}, as live.`,
