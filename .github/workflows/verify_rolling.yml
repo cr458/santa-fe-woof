@@ -69,6 +69,16 @@ jobs:
           fi
           /tmp/woof-verify-env/bin/python -u ops/verify_rolling.py update "${ARGS[@]}"
 
+      - name: Update pure-WOOF Days 1-2 T2 cold-pool calibration online state
+        env:
+          SOURCE_COOP_SA_TOKEN: ${{ secrets.SOURCE_COOP_SA_TOKEN }}
+        run: |
+          T2C_ARGS=()
+          if [ "${{ inputs.dry_run }}" != "true" ]; then
+            T2C_ARGS+=("--upload")
+          fi
+          /tmp/woof-verify-env/bin/python -u ops/woof_t2_calibrate.py update "${T2C_ARGS[@]}"
+
       - name: Update rolling extended (Days 3-7) Cui online weights and merge into live/scores.json
         env:
           SOURCE_COOP_SA_TOKEN: ${{ secrets.SOURCE_COOP_SA_TOKEN }}

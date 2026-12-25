@@ -772,6 +772,16 @@ def flip_latest_manifest(
         except Exception as e:
             log(f"WARNING: could not inspect previous latest.json for extended carry-forward ({e})")
 
+    t2_cal_tag: str | None = None
+    if boot_path is not None and boot_path.exists():
+        try:
+            _bd = json.loads(boot_path.read_text())
+            _tc = (_bd.get("d01") or {}).get("t2_calibration")
+            if isinstance(_tc, dict) and _tc.get("tag"):
+                t2_cal_tag = str(_tc["tag"])
+        except Exception:
+            pass
+
     latest = {
         "schema": "sf-woof-latest-v1",
         "cycle": cyc_z,
@@ -779,6 +789,7 @@ def flip_latest_manifest(
         "init_mst": f"{t_mt:%Y-%m-%d %H:%M} {t_mt.tzname() or 'MT'}",
         "physics_profile": prov.get("profile", profile),
         **({"physics_choices": prov["physics_choices"]} if prov.get("physics_choices") else {}),
+        **({"t2_calibration": t2_cal_tag} if t2_cal_tag else {}),
         "woof_version": prov.get("woof_version", "1.2.2"),
         "hours": int(hours),
         "status": "live",

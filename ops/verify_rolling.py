@@ -168,7 +168,10 @@ def derive_physics_tag(prov: dict[str, Any]) -> tuple[str, str]:
 
     mp = str(choices.get("microphysics") or ("thompson-mp8" if "thompson-mp8" in profile else "")).lower()
     pbl = str(choices.get("pbl") or ("ysu" if "ysu" in profile else "")).lower()
+    has_t2cal = bool(prov.get("t2_calibration"))
     if "noahmp" in profile and "thompson" in mp and pbl == "ysu":
+        if has_t2cal:
+            return "ysu-noahmp-snodas-v1-t2cal", "Thompson, YSU, Noah-MP, SNODAS snow, local T2 calibration"
         return "ysu-noahmp-snodas-v1", "Thompson, YSU, Noah-MP, SNODAS snow"
     if "thompson-mp8-ysu" in profile and "noah" in profile and "noahmp" not in profile:
         return "ysu-noah-snodas-v1", "Thompson, YSU, Noah, SNODAS snow"
@@ -176,6 +179,8 @@ def derive_physics_tag(prov: dict[str, Any]) -> tuple[str, str]:
     lsm = "noahmp" if "noahmp" in profile else ("noah" if "noah" in profile else "lsm")
     slug_parts = [re.sub(r"[^a-z0-9]+", "-", x).strip("-") for x in (mp or "mp", pbl or profile, lsm) if x]
     tag = "-".join(slug_parts)[:64] or "custom-v1"
+    if has_t2cal:
+        return f"{tag}-t2cal", f"{mp or 'custom'}, {pbl or profile}, {lsm}, local T2 calibration"
     return tag, f"{mp or 'custom'}, {pbl or profile}, {lsm}"
 
 
@@ -327,6 +332,7 @@ def _vector_records_for_lead(
         return arr[iys, ixs] if arr is not None else None
 
     t2_v = sl("T2")
+    t2_raw_v = sl("T2_RAW")
     q2_v = sl("Q2")
     p_v = sl("PSFC")
     u_v = sl("U10")
@@ -346,14 +352,19 @@ def _vector_records_for_lead(
     for j, sid in enumerate(sids):
         s = st_ij[sid][3]
         zm = zms[j]
-        t_raw = (float(t2_v[j]) - 273.15) * 1.8 + 32.0
-        rec: dict[str, Any] = {"hgt_m": round(zm, 1), "t2_f": round(t_raw, 2)}
+        t_pub = (float(t2_v[j]) - 273.15) * 1.8 + 32.0
+        rec: dict[str, Any] = {"hgt_m": round(zm, 1), "t2_f": round(t_pub, 2)}
         if s.get("elev_m") is not None:
-            rec["t2_adj_f"] = round(t_raw - LAPSE_F_PER_M * (float(s["elev_m"]) - zm), 2)
+            rec["t2_adj_f"] = round(t_pub - LAPSE_F_PER_M * (float(s["elev_m"]) - zm), 2)
+        if t2_raw_v is not None:
+            t_orig = (float(t2_raw_v[j]) - 273.15) * 1.8 + 32.0
+            rec["t2_raw_f"] = round(t_orig, 2)
+            if s.get("elev_m") is not None:
+                rec["t2_adj_raw_f"] = round(t_orig - LAPSE_F_PER_M * (float(s["elev_m"]) - zm), 2)
         if q2_v is not None and p_v is not None:
             td = tdew_f_from_q_p(float(q2_v[j]), float(p_v[j]))
             if td is not None:
-                rec["td_f"] = round(min(td, t_raw), 2)
+                rec["td_f"] = round(min(td, t_pub), 2)
         if u_v is not None and v_v is not None:
             rec["wspd_mph"] = round(math.hypot(float(u_v[j]), float(v_v[j])) * MPH, 2)
         if rain_v is not None:
@@ -375,9 +386,18 @@ def _vector_records_for_lead(
 
 
 def extract_woof_from_npz_dir(
-    run_dir: Path, stations_all: list[dict], leads: list[int]
+    run_dir: Path,
+    stations_all: list[dict],
+    leads: list[int],
+    *,
+    t2_cal_betas: dict[str, list[float]] | None = None,
 ) -> tuple[str, dict[str, dict[int, dict[str, dict]]], bool, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]]:
-    """Extract d01/d02 station values from a run directory containing .npz files."""
+    """Extract d01/d02 station values from a run directory containing .npz files.
+
+    When `t2_cal_betas` is provided (from live `manifest.json["t2_calibration"]["betas"]`),
+    replays the exact published pure-WOOF T2 calibration onto `T2` while retaining raw
+    physics temperature in `t2_raw_f` / `t2_adj_raw_f` for zero-feedback online training.
+    """
     cyc, _, _ = parse_cycle(run_dir.name)
     out: dict[str, dict[int, dict[str, dict]]] = {"d01": {}, "d02": {}}
     used_snowfallac = False
@@ -404,9 +424,13 @@ def extract_woof_from_npz_dir(
             files = [str(x) for x in W["files"]]
             t0 = dt.datetime.strptime(files[0][11:30], "%Y-%m-%d_%H_%M_%S").replace(tzinfo=dt.timezone.utc)
             lead_to_idx: dict[int, int] = {}
+            valid_times_all: list[dt.datetime] = []
+            lead_hours_all: list[float] = []
             for idx, fn in enumerate(files):
                 tf = dt.datetime.strptime(fn[11:30], "%Y-%m-%d_%H_%M_%S").replace(tzinfo=dt.timezone.utc)
                 dh = (tf - t0).total_seconds() / 3600.0
+                valid_times_all.append(tf)
+                lead_hours_all.append(dh)
                 if abs(dh - round(dh)) < 1e-3:
                     lead_to_idx[int(round(dh))] = idx
 
@@ -416,6 +440,35 @@ def extract_woof_from_npz_dir(
 
             if "SNOWFALLAC" in keys:
                 used_snowfallac = True
+
+            # Optional bit-exact replay of published pure-WOOF T2 calibration on hourly frames
+            t2_cal_k_by_idx: dict[int, np.ndarray] = {}
+            if t2_cal_betas and "T2" in keys and "U10" in keys and "V10" in keys:
+                import woof_t2_calibrate as t2c
+
+                hr_leads = sorted(lead_to_idx.keys())
+                hr_idxs = [lead_to_idx[L] for L in hr_leads]
+                t2_sub_f = (np.asarray(W["T2"][hr_idxs], dtype=np.float32) - 273.15) * 1.8 + 32.0
+                wspd_sub = np.hypot(
+                    np.asarray(W["U10"][hr_idxs], dtype=np.float32),
+                    np.asarray(W["V10"][hr_idxs], dtype=np.float32),
+                ) * MPH
+                sw_sub = np.asarray(W["SWDOWN"][hr_idxs], dtype=np.float32) if "SWDOWN" in keys else None
+                tcc_sub = np.clip(np.asarray(W["TCC"][hr_idxs], dtype=np.float32), 0.0, 1.0) if "TCC" in keys else None
+                t2_cal_f, _delta, _st = t2c.calibrate_t2_grid(
+                    t2_sub_f,
+                    hgt,
+                    1.0 if dom == "d01" else (1.0 / 3.0),
+                    wspd_sub,
+                    [valid_times_all[i] for i in hr_idxs],
+                    [lead_hours_all[i] for i in hr_idxs],
+                    t2_cal_betas,
+                    swdown=sw_sub,
+                    tcc=tcc_sub,
+                )
+                t2_cal_k = (t2_cal_f - 32.0) / 1.8 + 273.15
+                for pos, orig_idx in enumerate(hr_idxs):
+                    t2_cal_k_by_idx[orig_idx] = t2_cal_k[pos]
 
             sids = list(st_ij.keys())
             iys = np.array([st_ij[k][0] for k in sids], dtype=int)
@@ -430,6 +483,9 @@ def extract_woof_from_npz_dir(
             for L in need_leads:
                 idx = lead_to_idx[L]
                 slabs = {vn: (W[vn][idx] if vn in keys else None) for vn in var_names}
+                if idx in t2_cal_k_by_idx:
+                    slabs["T2_RAW"] = slabs["T2"]
+                    slabs["T2"] = t2_cal_k_by_idx[idx]
                 out[dom][L] = _vector_records_for_lead(st_ij, slabs, base0)
 
     x1, y1 = grids.get("d01", (np.empty((0, 0)), np.empty((0, 0))))
@@ -447,6 +503,21 @@ def fetch_live_run_npz(cycle_z: str, cache_dir: Path) -> tuple[Path, dict[str, A
     prov = json.loads(prov_p.read_text())
     if prov.get("qa", {}).get("pass") is False:
         raise RuntimeError(f"{cycle_z} failed forecast QA in provenance.json")
+
+    # Fetch optional manifest.json to detect published pure-WOOF T2 calibration & exact betas
+    man_p = dest / "manifest.json"
+    if not man_p.exists():
+        try:
+            man_p.write_bytes(http_get_retry(f"{base}/manifest.json", timeout=20, retries=2))
+        except Exception:
+            pass
+    if man_p.exists():
+        try:
+            man = json.loads(man_p.read_text())
+            if isinstance(man.get("t2_calibration"), dict) and man["t2_calibration"].get("betas"):
+                prov["t2_calibration"] = man["t2_calibration"]
+        except Exception:
+            pass
 
     for fn in ("d01_sfc.npz", "d01_static.npz", "d02_sfc.npz", "d02_static.npz"):
         fp = dest / fn
@@ -1012,11 +1083,13 @@ def build_cycle_record(
                 pairs.append({
                     "tier": "tier1", "var": "t2_adj", "cycle": cyc_z, "lead_h": L, "sid": sid,
                     "obs": ot, "woof": mb["t2_adj_f"], "hrrr": mh["t2_adj_f"],
+                    **({"woof_raw": mb["t2_adj_raw_f"]} if mb.get("t2_adj_raw_f") is not None else {}),
                     "woof_d01": m1["t2_adj_f"] if m1 else None, "woof_d02": m2["t2_adj_f"] if m2 else None,
                 })
                 pairs.append({
                     "tier": "tier1", "var": "t2_raw", "cycle": cyc_z, "lead_h": L, "sid": sid,
                     "obs": ot, "woof": mb["t2_f"], "hrrr": mh["t2_f"],
+                    **({"woof_raw": mb["t2_raw_f"]} if mb.get("t2_raw_f") is not None else {}),
                     "woof_d01": m1["t2_f"] if m1 else None, "woof_d02": m2["t2_f"] if m2 else None,
                 })
             if "wspd_mph" in ob and "wspd_mph" in mb and "wspd_mph" in mh:
@@ -1042,6 +1115,7 @@ def build_cycle_record(
                 pairs.append({
                     "tier": tier, "var": "t2_adj", "cycle": cyc_z, "lead_h": L, "sid": sid,
                     "obs": round(float(ob["t_f"]), 3), "woof": m2["t2_adj_f"], "hrrr": mh["t2_adj_f"],
+                    **({"woof_raw": m2["t2_adj_raw_f"]} if m2.get("t2_adj_raw_f") is not None else {}),
                 })
             if ob.get("wdd") == "V" and ob.get("ws") is not None and "wspd_mph" in m2 and "wspd_mph" in mh:
                 pairs.append({
@@ -1541,13 +1615,23 @@ def _rebuild_and_publish(
     if not eligible:
         raise RuntimeError(f"No cycles matching init_hours={init_hours}")
 
+    # Prefer newest physics_tag that has at least MIN_DAYS cycles (zero-downtime transition!)
+    min_need = 1 if allow_partial else MIN_DAYS
+    tag_counts: dict[str, int] = {}
+    for d in eligible:
+        pt = d.get("physics_tag", "")
+        tag_counts[pt] = tag_counts.get(pt, 0) + 1
     target_tag = eligible[-1]["physics_tag"]
+    if tag_counts.get(target_tag, 0) < min_need:
+        mature = [d["physics_tag"] for d in eligible if tag_counts.get(d.get("physics_tag", ""), 0) >= min_need]
+        if mature:
+            target_tag = mature[-1]
     if physics_tag == "auto":
         raw_latest = store.read_bytes("live/latest.json", allow_public=True)
         if raw_latest:
             try:
                 latest_tag, _ = derive_physics_tag(json.loads(raw_latest))
-                if any(d.get("physics_tag") == latest_tag for d in eligible):
+                if tag_counts.get(latest_tag, 0) >= min_need:
                     target_tag = latest_tag
             except Exception:
                 pass
@@ -1679,7 +1763,8 @@ def cmd_update(args: argparse.Namespace) -> None:
                 if not args.prefer_icechunk:
                     try:
                         rdir, prov = fetch_live_run_npz(cyc_z, tmp_dir)
-                        _, w_res, _used_sf, grids = extract_woof_from_npz_dir(rdir, ref_stations_all, leads)
+                        t2_betas = (prov.get("t2_calibration") or {}).get("betas") if isinstance(prov.get("t2_calibration"), dict) else None
+                        _, w_res, _used_sf, grids = extract_woof_from_npz_dir(rdir, ref_stations_all, leads, t2_cal_betas=t2_betas)
                     except Exception as exc:
                         log(f"{cyc_z}: .npz fetch failed ({exc}); trying store.icechunk fallback")
                         _, w_res, _used_sf, grids = extract_woof_from_icechunk(cyc_z, ref_stations_all, leads)
@@ -1727,7 +1812,8 @@ def cmd_update(args: argparse.Namespace) -> None:
                         continue
                     rdir = tmp_dir / "runs" / cyc_z
                     if rdir.exists():
-                        _, w_res, _, _ = extract_woof_from_npz_dir(rdir, full_stations, leads)
+                        t2_betas = (prov.get("t2_calibration") or {}).get("betas") if isinstance(prov.get("t2_calibration"), dict) else None
+                        _, w_res, _, _ = extract_woof_from_npz_dir(rdir, full_stations, leads, t2_cal_betas=t2_betas)
                     else:
                         _, w_res, _, _ = extract_woof_from_icechunk(cyc_z, full_stations, leads)
                     extracted[i] = (cyc_z, prov, w_res, grids, coco_ready, is_final)

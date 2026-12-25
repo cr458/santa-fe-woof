@@ -26,7 +26,10 @@ import numpy as np
 from PIL import Image
 from scipy.spatial import Delaunay
 
-ROOT = Path(__file__).resolve().parents[1]
+OPS_DIR = Path(__file__).resolve().parent
+ROOT = OPS_DIR.parent
+if str(OPS_DIR) not in sys.path:
+    sys.path.insert(0, str(OPS_DIR))
 STATIC_DEFAULT = ROOT / "web" / "v2" / "data"
 
 FT = 3.28084
@@ -166,6 +169,12 @@ def load_domain(sfc_path: Path, static_path: Path | None = None, subsample: int 
 
     snowlvl_ft = np.asarray(W["SNOWLVL_WBZ"][::subsample], dtype=np.float32) * FT if "SNOWLVL_WBZ" in W else None
     sky = np.clip(np.asarray(W["TCC"][::subsample], dtype=np.float32), 0.0, 1.0) if "TCC" in W else None
+    swdown = np.asarray(W["SWDOWN"][::subsample], dtype=np.float32) if "SWDOWN" in W else None
+    valid_times = [
+        datetime.strptime(fn[11:30], "%Y-%m-%d_%H_%M_%S").replace(tzinfo=timezone.utc)
+        for fn in files
+    ]
+    lead_hours = [(vt - init).total_seconds() / 3600.0 for vt in valid_times]
 
     ue = u10 * ca[None, :, :] - v10 * sa[None, :, :]
     ve = v10 * ca[None, :, :] + u10 * sa[None, :, :]
@@ -173,11 +182,52 @@ def load_domain(sfc_path: Path, static_path: Path | None = None, subsample: int 
     rh = np.clip(100.0 * e / es_pa(t2k), 0.0, 100.0)
     return {
         "files": files, "init": init, "nt": len(files),
+        "valid_times": valid_times, "lead_hours": lead_hours,
         "xlat": xlat, "xlon": xlon, "hgt": hgt,
         "t2f": (t2k - 273.15) * 1.8 + 32.0,
         "ue": ue, "ve": ve, "wmax": wmax, "e": e, "rh": rh,
         "snow_in": snow_mm / 25.4, "snowh_in": snowh_in, "prec_in": rain / 25.4,
-        "snowlvl_ft": snowlvl_ft, "sky": sky,
+        "snowlvl_ft": snowlvl_ft, "sky": sky, "swdown": swdown,
+    }
+
+
+def _apply_pure_woof_t2_cal(
+    dom: dict,
+    *,
+    dx_km: float,
+    betas: dict[str, list[float]],
+    meta: dict,
+) -> dict | None:
+    """Apply pure-WOOF 0% NBM cold-pool T2 calibration in-place on `dom` (t2f + rh)."""
+    import woof_t2_calibrate as t2c
+
+    wspd_mph = np.hypot(dom["ue"], dom["ve"]) * MPH
+    t2f_cal, _delta, stats = t2c.calibrate_t2_grid(
+        dom["t2f"],
+        dom["hgt"],
+        dx_km,
+        wspd_mph,
+        dom["valid_times"],
+        dom["lead_hours"],
+        betas,
+        swdown=dom.get("swdown"),
+        tcc=dom.get("sky"),
+    )
+    if not stats.get("applied"):
+        return None
+    dom["t2f"] = t2f_cal
+    t2k_cal = (t2f_cal.astype(np.float32) - 32.0) / 1.8 + 273.15
+    dom["rh"] = np.clip(100.0 * dom["e"] / es_pa(t2k_cal), 0.0, 100.0).astype(np.float32)
+    return {
+        "tag": meta["tag"],
+        "source": meta.get("source", "unknown"),
+        "raw_physics_tag": meta.get("raw_physics_tag"),
+        "last_train_cycle": meta.get("last_train_cycle"),
+        "eff_cycles": meta.get("eff_cycles"),
+        "betas": betas,
+        "mean_delta_f": stats["mean_delta_f"],
+        "min_delta_f": stats["min_delta_f"],
+        "max_delta_f": stats["max_delta_f"],
     }
 
 
@@ -545,6 +595,8 @@ def main() -> None:
     ap.add_argument("--note", default="WOOF-ArWen research forecast, not an official NWS product")
     ap.add_argument("--provenance", type=Path, help="Optional provenance.json path carrying snow_start receipts")
     ap.add_argument("--snow-start", help="Optional JSON string or JSON file path with per-domain snow_analysis receipts")
+    ap.add_argument("--t2-cal-state", default="auto",
+                    help="Pure-WOOF T2 cold-pool calibration state: 'auto' (live->seed), 'off', or local JSON path")
     ap.add_argument("--fallback", action="store_true")
     args = ap.parse_args()
 
@@ -601,6 +653,47 @@ def main() -> None:
         d2_sub = max(1, int(round((n2 - 1) / max(1, d1["nt"] - 1)))) if n2 > d1["nt"] else 1
     d2 = load_domain(args.d02_sfc, args.d02_static, subsample=d2_sub) if args.d02_sfc else None
 
+    # Optional pure-WOOF (0% NBM) Days 1-2 T2 cold-pool self-calibration (non-fatal fallback to raw T2)
+    t2_cal_d1 = None
+    t2_cal_d2 = None
+    if str(args.t2_cal_state).strip().lower() not in ("off", "none", "false", "0"):
+        try:
+            import woof_t2_calibrate as t2c
+
+            raw_ptag = t2c.DEFAULT_RAW_PHYSICS_TAG
+            prov_p = args.provenance
+            if prov_p is None and args.d01_sfc is not None:
+                cand_p = args.d01_sfc.parent / "provenance.json"
+                if cand_p.is_file():
+                    prov_p = cand_p
+            if prov_p is not None and prov_p.is_file():
+                try:
+                    from verify_rolling import derive_physics_tag
+                    raw_ptag = t2c.strip_cal_suffix(derive_physics_tag(json.loads(prov_p.read_text()))[0])
+                except Exception:
+                    pass
+            st_path = None if str(args.t2_cal_state).strip().lower() == "auto" else Path(args.t2_cal_state)
+            betas, cal_meta = t2c.fetch_causal_betas(
+                as_of_utc=d1["init"],
+                raw_physics_tag=raw_ptag,
+                state_path=st_path,
+            )
+            t2_cal_d1 = _apply_pure_woof_t2_cal(d1, dx_km=1.0, betas=betas, meta=cal_meta)
+            if d2 is not None:
+                t2_cal_d2 = _apply_pure_woof_t2_cal(d2, dx_km=1.0 / 3.0, betas=betas, meta=cal_meta)
+            if t2_cal_d1 is not None:
+                print(
+                    f"Applied pure-WOOF T2 calibration ({t2_cal_d1['tag']}, src={t2_cal_d1['source']}, "
+                    f"last_train={t2_cal_d1['last_train_cycle']}): "
+                    f"d01 mean={t2_cal_d1['mean_delta_f']:+.2f}F [{t2_cal_d1['min_delta_f']:+.1f}..{t2_cal_d1['max_delta_f']:+.1f}]"
+                    + (f", d02 mean={t2_cal_d2['mean_delta_f']:+.2f}F [{t2_cal_d2['min_delta_f']:+.1f}..{t2_cal_d2['max_delta_f']:+.1f}]" if t2_cal_d2 else ""),
+                    flush=True,
+                )
+        except Exception as exc:
+            print(f"WARNING: pure-WOOF T2 calibration failed (falling back to raw WOOF T2): {exc}", file=sys.stderr, flush=True)
+            t2_cal_d1 = None
+            t2_cal_d2 = None
+
     hrrr = None
     hmeta = {}
     if args.hrrr and args.hrrr.exists():
@@ -638,6 +731,7 @@ def main() -> None:
             "fields": meta_f2,
             "point": point_meta2,
             **({"snow_start": snow_d2} if snow_d2 is not None else {}),
+            **({"t2_calibration": t2_cal_d2} if t2_cal_d2 is not None else {}),
         }
         (args.out / "nest" / "manifest.json").write_text(json.dumps(nest_manifest, indent=1, ensure_ascii=False))
         nest_block = {"manifest": "nest/manifest.json", "dx_km": 0.333, "bbox": [nlon0, nlat0, nlon1, nlat1], "nx": nx2, "ny": ny2}
@@ -879,6 +973,7 @@ def main() -> None:
         "points": "points.json", "places": "places.json", "dem": m0.get("dem"),
         "rivers": "rivers.json", "towns": "towns.json", "verify": "verify.json",
         **({"snow_start": snow_d1} if snow_d1 is not None else {}),
+        **({"t2_calibration": t2_cal_d1} if t2_cal_d1 is not None else {}),
         **({"trails": "trails.json", "trails_geojson": "trails.geojson"} if trails_out else {}),
     }
     (args.out / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False))
