@@ -545,6 +545,7 @@ def extract_woof_from_icechunk(
         endpoint_url="https://data.source.coop",
         region="us-west-2",
         anonymous=True,
+        force_path_style=True,
     )
     repo = icechunk.Repository.open(storage)
     session = repo.readonly_session("main")
