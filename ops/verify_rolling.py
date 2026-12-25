@@ -443,27 +443,19 @@ def extract_woof_from_npz_dir(
 
             # Optional bit-exact replay of published pure-WOOF T2 calibration on hourly frames
             t2_cal_k_by_idx: dict[int, np.ndarray] = {}
-            if t2_cal_betas and "T2" in keys and "U10" in keys and "V10" in keys:
+            if t2_cal_betas and "T2" in keys:
                 import woof_t2_calibrate as t2c
 
                 hr_leads = sorted(lead_to_idx.keys())
                 hr_idxs = [lead_to_idx[L] for L in hr_leads]
                 t2_sub_f = (np.asarray(W["T2"][hr_idxs], dtype=np.float32) - 273.15) * 1.8 + 32.0
-                wspd_sub = np.hypot(
-                    np.asarray(W["U10"][hr_idxs], dtype=np.float32),
-                    np.asarray(W["V10"][hr_idxs], dtype=np.float32),
-                ) * MPH
-                sw_sub = np.asarray(W["SWDOWN"][hr_idxs], dtype=np.float32) if "SWDOWN" in keys else None
                 tcc_sub = np.clip(np.asarray(W["TCC"][hr_idxs], dtype=np.float32), 0.0, 1.0) if "TCC" in keys else None
                 t2_cal_f, _delta, _st = t2c.calibrate_t2_grid(
                     t2_sub_f,
                     hgt,
                     1.0 if dom == "d01" else (1.0 / 3.0),
-                    wspd_sub,
                     [valid_times_all[i] for i in hr_idxs],
-                    [lead_hours_all[i] for i in hr_idxs],
                     t2_cal_betas,
-                    swdown=sw_sub,
                     tcc=tcc_sub,
                 )
                 t2_cal_k = (t2_cal_f - 32.0) / 1.8 + 273.15

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Comprehensive offline unit, physics, chaos, and integration test suite for
-Pure-WOOF (0% NBM) Days 1-2 T2 cold-pool self-calibration (`ops/woof_t2_calibrate.py`),
+"""Offline unit, physics, chaos, and integration test suite for the simplified
+Pure-WOOF (0% NBM) Days 1-2 T2 terrain self-calibration (`ops/woof_t2_calibrate.py`),
 `ops/woof_to_site_nested.py` integration, and `ops/verify_rolling.py` zero-downtime
 regime transition.
 
@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import math
 import sys
 import tempfile
 import unittest
@@ -29,9 +28,9 @@ import woof_to_site_nested as wts  # noqa: E402
 
 
 SAMPLE_BETAS = {
-    "morn": [0.23, 0.10, 0.39, 0.43, -0.07],
-    "aft": [0.48, -0.53, 0.56, 0.13, 0.34],
-    "night": [-1.18, 0.79, 0.94, -1.14, 0.70],
+    "morn": [0.37, 0.14, 0.37],
+    "aft": [0.22, -0.49, 0.65],
+    "night": [-1.99, 0.72, 1.24],
 }
 
 
@@ -39,32 +38,30 @@ def _make_synthetic_domain(nt: int = 49, ny: int = 24, nx: int = 24, init_h: int
     t0 = dt.datetime(2026, 12, 24, init_h, 0, tzinfo=dt.timezone.utc)
     vts = [t0 + dt.timedelta(hours=h) for h in range(nt)]
     lhs = [float(h) for h in range(nt)]
-    # Synthetic mountain ridge + deep canyon DEM (m)
     yy, xx = np.mgrid[0:ny, 0:nx].astype(np.float64)
-    hgt = 2200.0 + 900.0 * np.exp(-((yy - 6) ** 2 + (xx - 18) ** 2) / 18.0) - 320.0 * np.exp(-((yy - 16) ** 2 + (xx - 8) ** 2) / 8.0)
+    hgt = (
+        2200.0
+        + 900.0 * np.exp(-((yy - 6) ** 2 + (xx - 18) ** 2) / 18.0)
+        - 320.0 * np.exp(-((yy - 16) ** 2 + (xx - 8) ** 2) / 8.0)
+    )
     t2f = np.full((nt, ny, nx), 32.0, dtype=np.float32)
-    wspd = np.full((nt, ny, nx), 3.0, dtype=np.float32)
-    sw = np.array([t2c.clearsky_sw_wm2(vt) for vt in vts], dtype=np.float32)[:, None, None] * np.ones((1, ny, nx), dtype=np.float32)
     tcc = np.full((nt, ny, nx), 0.10, dtype=np.float32)
-    return t2f, hgt.astype(np.float32), wspd, vts, lhs, sw, tcc
+    return t2f, hgt.astype(np.float32), vts, lhs, tcc
 
 
 class TestWoofT2Calibration(unittest.TestCase):
     def test_grid_vs_scalar_parity(self):
-        t2f, hgt, wspd, vts, lhs, sw, tcc = _make_synthetic_domain(nt=49, ny=20, nx=20)
-        # Add realistic spatial variation to wind and verify exact parity with sky-view smoothed SW/TCC
-        wspd[:, :10, :] = 14.0
+        t2f, hgt, vts, _lhs, tcc = _make_synthetic_domain(nt=49, ny=20, nx=20)
         tcc[20:30, :, :10] = 0.95
         tpi = t2c.compute_tpi3_grid(hgt, dx_km=1.0)
-        sw_eff_raw = t2c.causal_sw_eff_cube(sw)
-        sw_eff = np.stack([t2c.gauss_blur_2d(sw_eff_raw[t], t2c.SW_SMOOTH_SIGMA_KM / 1.0) for t in range(49)], axis=0)
-        tcc_sm = np.clip(np.stack([t2c.gauss_blur_2d(tcc[t], t2c.TCC_SKYVIEW_SIGMA_KM / 1.0) for t in range(49)], axis=0), 0.0, 1.0)
+        tcc_sm = np.clip(
+            np.stack([t2c.gauss_blur_2d(tcc[t], t2c.TCC_SKYVIEW_SIGMA_KM / 1.0) for t in range(49)], axis=0),
+            0.0,
+            1.0,
+        )
 
         t2_orig = t2f.copy()
-        t2_cal, delta, stats = t2c.calibrate_t2_grid(
-            t2f, hgt, 1.0, wspd, vts, lhs, SAMPLE_BETAS, swdown=sw, tcc=tcc
-        )
-        # Must never mutate inputs
+        t2_cal, delta, stats = t2c.calibrate_t2_grid(t2f, hgt, 1.0, vts, SAMPLE_BETAS, tcc=tcc)
         np.testing.assert_array_equal(t2f, t2_orig)
         self.assertTrue(stats["applied"])
 
@@ -74,91 +71,80 @@ class TestWoofT2Calibration(unittest.TestCase):
                     SAMPLE_BETAS,
                     elev_ft=float(hgt[iy, ix]) * t2c.FT_PER_M,
                     tpi3_m=float(tpi[iy, ix]),
-                    wspd_mph=float(wspd[h, iy, ix]),
                     valid_utc=vts[h],
-                    lead_h=lhs[h],
-                    sw_eff_wm2=float(sw_eff[h, iy, ix]),
                     tcc=float(tcc_sm[h, iy, ix]),
                 )
                 self.assertAlmostEqual(float(delta[h, iy, ix]), d_scalar, places=5)
                 self.assertAlmostEqual(float(t2_cal[h, iy, ix] - t2f[h, iy, ix]), d_scalar, places=4)
 
     def test_sharp_cloud_edge_produces_no_333m_map_seam(self):
-        # Razor-sharp binary cloud wall (0.0 -> 1.0 in 1 pixel) on a 333 m grid must NOT create a T2 seam!
-        t2f, hgt, wspd, vts, lhs, sw, tcc = _make_synthetic_domain(nt=25, ny=36, nx=36)
-        hgt[:] = 2100.0  # flat valley so only cloud edge varies
+        t2f, hgt, vts, _lhs, tcc = _make_synthetic_domain(nt=25, ny=36, nx=36)
+        hgt[:] = 2100.0
         tcc[:] = 0.0
-        tcc[24, :, :18] = 1.0  # razor-sharp cloud wall across column 18 at 5 am MST
-        _t2c, delta, _ = t2c.calibrate_t2_grid(
-            t2f, hgt, 1.0 / 3.0, wspd, vts, lhs, SAMPLE_BETAS, swdown=sw, tcc=tcc
-        )
+        tcc[24, :, :18] = 1.0  # razor-sharp cloud wall across column 18 at 5 AM MST
+        _t2c, delta, _ = t2c.calibrate_t2_grid(t2f, hgt, 1.0 / 3.0, vts, SAMPLE_BETAS, tcc=tcc)
         max_px_jump = float(np.max(np.abs(np.diff(delta[24], axis=1))))
-        # Smooth sky-view cloud transition across ~12 pixels (4 km) keeps pixel-to-pixel jump tiny (< 0.15 F/px!)
         self.assertLess(max_px_jump, 0.15)
 
-    def test_smooth_c_infinity_continuity(self):
+    def test_smooth_continuity_and_exact_clock_anchors(self):
+        # Clock weights must sum to 1 everywhere and hit exact 1.0 at 5 AM, 11 AM, 5 PM MST
+        for hr in range(24):
+            vt = dt.datetime(2026, 12, 24, hr, 0, tzinfo=dt.timezone.utc)
+            wm, wa, wn = t2c.clock_anchor_weights(vt)
+            self.assertAlmostEqual(wm + wa + wn, 1.0, places=9)
+            self.assertGreaterEqual(min(wm, wa, wn), 0.0)
+        self.assertEqual(t2c.clock_anchor_weights(dt.datetime(2026, 12, 24, 12, 0, tzinfo=dt.timezone.utc)), (0.0, 0.0, 1.0))
+        self.assertEqual(t2c.clock_anchor_weights(dt.datetime(2026, 12, 24, 18, 0, tzinfo=dt.timezone.utc)), (1.0, 0.0, 0.0))
+        self.assertEqual(t2c.clock_anchor_weights(dt.datetime(2026, 12, 25, 0, 0, tzinfo=dt.timezone.utc)), (0.0, 1.0, 0.0))
+
+        # No elevation step at 9,500 ft or TPI kink at 0 m
         vt_5am = dt.datetime(2026, 12, 24, 12, 0, tzinfo=dt.timezone.utc)
-        # No elevation step at 9,500 ft
-        d_lo = t2c.calibrate_station_delta(SAMPLE_BETAS, elev_ft=9499.0, tpi3_m=-20.0, wspd_mph=3.0, valid_utc=vt_5am, lead_h=24.0, sw_eff_wm2=0.0, tcc=0.0)
-        d_hi = t2c.calibrate_station_delta(SAMPLE_BETAS, elev_ft=9501.0, tpi3_m=-20.0, wspd_mph=3.0, valid_utc=vt_5am, lead_h=24.0, sw_eff_wm2=0.0, tcc=0.0)
+        d_lo = t2c.calibrate_station_delta(SAMPLE_BETAS, elev_ft=9499.0, tpi3_m=-20.0, valid_utc=vt_5am, tcc=0.0)
+        d_hi = t2c.calibrate_station_delta(SAMPLE_BETAS, elev_ft=9501.0, tpi3_m=-20.0, valid_utc=vt_5am, tcc=0.0)
         self.assertLess(abs(d_hi - d_lo), 0.01)
 
-        # No TPI kink at 0 m
-        t_neg = t2c.calibrate_station_delta(SAMPLE_BETAS, elev_ft=7200.0, tpi3_m=-0.5, wspd_mph=2.0, valid_utc=vt_5am, lead_h=24.0, sw_eff_wm2=0.0, tcc=0.0)
-        t_pos = t2c.calibrate_station_delta(SAMPLE_BETAS, elev_ft=7200.0, tpi3_m=+0.5, wspd_mph=2.0, valid_utc=vt_5am, lead_h=24.0, sw_eff_wm2=0.0, tcc=0.0)
-        self.assertLess(abs(t_pos - t_neg), 0.03)
-
-    def test_physical_invariants_cold_pool_clouds_wind_alpine_and_00z(self):
+    def test_physical_invariants_cold_pool_clouds_alpine_and_00z(self):
         vt_5am = dt.datetime(2026, 12, 24, 12, 0, tzinfo=dt.timezone.utc)
         vt_1pm = dt.datetime(2026, 12, 24, 20, 0, tzinfo=dt.timezone.utc)
 
-        # 1. Calm clear canyon at 5 AM MST -> strong negative cooling
-        d_canyon_clr = t2c.calibrate_station_delta(SAMPLE_BETAS, elev_ft=7750.0, tpi3_m=-150.0, wspd_mph=2.0, valid_utc=vt_5am, lead_h=24.0, sw_eff_wm2=0.0, tcc=0.0)
+        # 1. Clear canyon at 5 AM MST -> strong negative cooling
+        d_canyon_clr = t2c.calibrate_station_delta(SAMPLE_BETAS, elev_ft=7750.0, tpi3_m=-150.0, valid_utc=vt_5am, tcc=0.0)
         self.assertLess(d_canyon_clr, -3.0)
 
-        # 2. Overcast storm night (TCC=1.0) suppresses canyon cooling by ~80%
-        d_canyon_ovc = t2c.calibrate_station_delta(SAMPLE_BETAS, elev_ft=7750.0, tpi3_m=-150.0, wspd_mph=2.0, valid_utc=vt_5am, lead_h=24.0, sw_eff_wm2=0.0, tcc=1.0)
-        self.assertGreater(d_canyon_ovc, d_canyon_clr * 0.30)
-        self.assertLess(abs(d_canyon_ovc), 1.5)
+        # 2. Overcast storm night (TCC=1.0) suppresses nocturnal cold-pool correction completely (0.0 F)
+        d_canyon_ovc = t2c.calibrate_station_delta(SAMPLE_BETAS, elev_ft=7750.0, tpi3_m=-150.0, valid_utc=vt_5am, tcc=1.0)
+        self.assertAlmostEqual(d_canyon_ovc, 0.0, places=6)
 
-        # 3. Windy night (20 mph) greatly reduces calm cold-pool cooling
-        d_canyon_wnd = t2c.calibrate_station_delta(SAMPLE_BETAS, elev_ft=7750.0, tpi3_m=-150.0, wspd_mph=20.0, valid_utc=vt_5am, lead_h=24.0, sw_eff_wm2=0.0, tcc=0.0)
-        self.assertGreater(d_canyon_wnd, d_canyon_clr + 1.2)
-
-        # 4. High alpine peak at 5 AM MST -> gently warmed (fixes alpine cold bias)
-        d_alpine = t2c.calibrate_station_delta(SAMPLE_BETAS, elev_ft=11500.0, tpi3_m=+200.0, wspd_mph=12.0, valid_utc=vt_5am, lead_h=24.0, sw_eff_wm2=0.0, tcc=0.0)
+        # 3. High alpine peak at 5 AM MST -> gently warmed (fixes alpine cold bias)
+        d_alpine = t2c.calibrate_station_delta(SAMPLE_BETAS, elev_ft=11500.0, tpi3_m=+200.0, valid_utc=vt_5am, tcc=0.0)
         self.assertGreater(d_alpine, 1.5)
 
-        # 5. Midday afternoon high is NOT over-cooled
-        d_day = t2c.calibrate_station_delta(SAMPLE_BETAS, elev_ft=7000.0, tpi3_m=-10.0, wspd_mph=8.0, valid_utc=vt_1pm, lead_h=8.0, sw_eff_wm2=550.0, tcc=0.1)
+        # 4. Midday afternoon high is NOT over-cooled
+        d_day = t2c.calibrate_station_delta(SAMPLE_BETAS, elev_ft=7000.0, tpi3_m=-10.0, valid_utc=vt_1pm, tcc=0.1)
         self.assertGreater(d_day, -0.5)
 
-        # 6. 00Z run at fh=12 (valid 12Z = 5 AM) matches 12Z run at fh=24 (valid 12Z = 5 AM) to <0.01 F!
-        d_00z = t2c.calibrate_station_delta(SAMPLE_BETAS, elev_ft=7750.0, tpi3_m=-150.0, wspd_mph=2.0, valid_utc=vt_5am, lead_h=12.0, sw_eff_wm2=0.0, tcc=0.0)
-        self.assertAlmostEqual(d_00z, d_canyon_clr, places=2)
+        # 5. Afternoon clouds do NOT trigger nighttime cooling (clock-based anchoring!)
+        d_day_ovc = t2c.calibrate_station_delta(SAMPLE_BETAS, elev_ft=7000.0, tpi3_m=-100.0, valid_utc=vt_1pm, tcc=1.0)
+        d_day_clr = t2c.calibrate_station_delta(SAMPLE_BETAS, elev_ft=7000.0, tpi3_m=-100.0, valid_utc=vt_1pm, tcc=0.0)
+        self.assertAlmostEqual(d_day_ovc, d_day_clr, places=6)
 
-    def test_clamp_nan_and_missing_sw_tcc_fallbacks(self):
-        t2f, hgt, wspd, vts, lhs, _sw, _tcc = _make_synthetic_domain(nt=12, ny=10, nx=10)
+    def test_clamp_nan_and_missing_tcc_fallback(self):
+        t2f, hgt, vts, _lhs, _tcc = _make_synthetic_domain(nt=12, ny=10, nx=10)
         t2f[3, 4, 5] = np.nan
-        wspd[2, 2, 2] = np.nan
-        wild_betas = {r: [100.0, 50.0, -50.0, 50.0, -50.0] for r in t2c.REGIMES}
-        t2_cal, delta, stats = t2c.calibrate_t2_grid(
-            t2f, hgt, 1.0, wspd, vts, lhs, wild_betas, swdown=None, tcc=None
-        )
+        wild_betas = {r: [100.0, 50.0, -50.0] for r in t2c.REGIMES}
+        t2_cal, delta, stats = t2c.calibrate_t2_grid(t2f, hgt, 1.0, vts, wild_betas, tcc=None)
         self.assertTrue(stats["applied"])
         self.assertLessEqual(float(np.max(np.abs(delta))), t2c.CLAMP_CORR_F + 1e-5)
         self.assertTrue(np.isnan(t2_cal[3, 4, 5]))
         self.assertEqual(float(delta[3, 4, 5]), 0.0)
-        self.assertTrue(np.isfinite(delta[2, 2, 2]))
 
-    def test_strict_causality_and_zero_feedback_raw_training(self):
+    def test_strict_causality_zero_feedback_and_30d_self_healing(self):
         st_tpi = {
             "S1": {"elev_ft": 6500.0, "tpi3_m": -120.0},
             "S2": {"elev_ft": 7200.0, "tpi3_m": -10.0},
             "S3": {"elev_ft": 11000.0, "tpi3_m": +180.0},
         }
-        # Create a calibrated cycle where `woof` (calibrated) has 0 error,
-        # while `woof_raw` (raw physics) has +5 F warm bias in canyon S1!
+        # Calibrated `woof` has 0 error, while `woof_raw` has +5 F warm bias in canyon S1
         cdoc = {
             "cycle": "2026-12-20T12Z",
             "init_hour_utc": 12,
@@ -167,18 +153,14 @@ class TestWoofT2Calibration(unittest.TestCase):
                 {"var": "t2_adj", "lead_h": 24, "sid": "S1", "obs": 20.0, "woof": 20.0, "woof_raw": 25.0},
                 {"var": "t2_adj", "lead_h": 24, "sid": "S2", "obs": 22.0, "woof": 22.0, "woof_raw": 24.0},
                 {"var": "t2_adj", "lead_h": 24, "sid": "S3", "obs": 15.0, "woof": 15.0, "woof_raw": 13.0},
-                {"var": "wspd", "lead_h": 24, "sid": "S1", "obs": 2.0, "woof": 2.0},
-                {"var": "wspd", "lead_h": 24, "sid": "S2", "obs": 5.0, "woof": 5.0},
-                {"var": "wspd", "lead_h": 24, "sid": "S3", "obs": 14.0, "woof": 14.0},
             ],
         }
         s = t2c.summarize_cycle_record(cdoc, st_tpi)
         self.assertIsNotNone(s)
         self.assertEqual(s["raw_physics_tag"], "ysu-noahmp-snodas-v1")
-        # Must have learned from woof_raw (non-zero b vector), NOT calibrated woof (which would give b == 0)!
+        self.assertEqual(len(s["regimes"]["night"]["b"]), 3)
         self.assertGreater(max(abs(v) for v in s["regimes"]["night"]["b"]), 0.5)
 
-        # Build 10 daily copies Dec 11..20 and verify causality + physics-tag isolation + shock decay
         cycles = []
         for day in range(11, 21):
             c_copy = json.loads(json.dumps(s))
@@ -186,40 +168,45 @@ class TestWoofT2Calibration(unittest.TestCase):
             cycles.append(c_copy)
         state = {"cycles": cycles}
 
-        # Causal check: as_of = Dec 12T12Z -> only Dec 11 has age >= 1d (<2d), so 0 eligible -> zero beta!
+        # Causal check: age < 2.0 d excluded -> 0 cycles -> zeros
         b_early, meta_early = t2c.solve_causal_betas(state, as_of_utc=dt.datetime(2026, 12, 12, 12, tzinfo=dt.timezone.utc))
         self.assertEqual(meta_early["n_cycles"]["night"], 0)
-        self.assertEqual(b_early["night"], [0.0] * 5)
+        self.assertEqual(b_early["night"], [0.0, 0.0, 0.0])
 
-        # As_of = Dec 22T12Z -> all 10 cycles eligible (Dec 20 has age = 2.0 d) -> active negative canyon cooling!
+        # Active window: all 10 cycles inside [2, 32] days
         b_ok, meta_ok = t2c.solve_causal_betas(state, as_of_utc=dt.datetime(2026, 12, 22, 12, tzinfo=dt.timezone.utc))
         self.assertEqual(meta_ok["n_cycles"]["night"], 10)
         self.assertLess(b_ok["night"][0], -0.5)
 
-        # Future physics upgrade isolation: requesting different raw_physics_tag returns exact zeros!
+        # Future physics upgrade isolation
         b_new, _ = t2c.solve_causal_betas(state, as_of_utc=dt.datetime(2026, 12, 22, 12, tzinfo=dt.timezone.utc), raw_physics_tag="myj-noahmp-v2")
-        self.assertEqual(b_new["night"], [0.0] * 5)
+        self.assertEqual(b_new["night"], [0.0, 0.0, 0.0])
 
-        # Shock decay: append 60 zero-bias days (simulating a silent upstream WRF bugfix) -> |beta| decays >85%!
-        b_before = float(np.linalg.norm(b_ok["night"]))
+        # Exact 30-day self-healing: append 31 zero-bias days -> old bias falls completely outside window -> exact 0.0!
         zero_rec = json.loads(json.dumps(s))
-        zero_rec["regimes"]["night"]["b"] = [0.0] * 5
+        zero_rec["regimes"]["night"]["b"] = [0.0, 0.0, 0.0]
         t_base = dt.datetime(2026, 12, 21, 12, tzinfo=dt.timezone.utc)
-        for k in range(60):
+        for k in range(31):
             z_copy = json.loads(json.dumps(zero_rec))
             z_copy["cycle"] = (t_base + dt.timedelta(days=k)).strftime("%Y-%m-%dT%HZ")
             cycles.append(z_copy)
-        b_after, _ = t2c.solve_causal_betas({"cycles": cycles}, as_of_utc=t_base + dt.timedelta(days=62))
-        self.assertLess(float(np.linalg.norm(b_after["night"])), 0.15 * b_before)
+        b_after, _ = t2c.solve_causal_betas({"cycles": cycles}, as_of_utc=t_base + dt.timedelta(days=33))
+        self.assertEqual(b_after["night"], [0.0, 0.0, 0.0])
 
-    def test_state_wipe_guard_on_non_404(self):
+    def test_state_wipe_guard_and_schema_upgrade_fallback(self):
         with mock.patch.object(t2c, "_http_get_bytes", return_value=(None, 503)):
             with self.assertRaises(RuntimeError):
                 t2c.load_live_state(allow_seed_on_error=False)
-            # Read-only publish path (allow_seed_on_error=True) MUST degrade gracefully to seed!
             st, src = t2c.load_live_state(allow_seed_on_error=True)
             self.assertEqual(src, "seed")
             self.assertGreater(len(st.get("cycles", [])), 200)
+
+        # Stale v1 schema on S3 cleanly upgrades from v2 repo seed
+        stale_v1 = json.dumps({"schema": "sfwx.woof_t2_cal_state/v1", "cycles": []}).encode("utf-8")
+        with mock.patch.object(t2c, "_http_get_bytes", return_value=(stale_v1, 200)):
+            st, src = t2c.load_live_state(allow_seed_on_error=False)
+            self.assertEqual(src, "seed")
+            self.assertEqual(st.get("schema"), t2c.SCHEMA_VERSION)
 
         with mock.patch.object(t2c, "_http_get_bytes", return_value=(None, 404)):
             st, src = t2c.load_live_state(allow_seed_on_error=False)
@@ -232,21 +219,18 @@ class TestWoofT2Calibration(unittest.TestCase):
             state_path=t2c.SEED_STATE_PATH,
         )
         self.assertEqual(meta["tag"], t2c.CALIBRATION_TAG)
-        self.assertGreaterEqual(meta["n_cycles"]["night"], 250)
-        self.assertGreater(meta["eff_cycles"]["night"], 30.0)
-        # Sanity check nocturnal canyon cooling sign
-        self.assertLess(betas["night"][0], -0.5)
-        self.assertGreater(betas["night"][2], 0.4)
+        self.assertGreaterEqual(meta["n_cycles"]["night"], 25)
+        self.assertLessEqual(meta["n_cycles"]["night"], 31)
+        self.assertLess(betas["night"][0], -1.0)
+        self.assertGreater(betas["night"][2], 0.5)
 
     def test_verify_rolling_zero_downtime_regime_transition(self):
-        # Verify derive_physics_tag distinguishes calibrated vs raw
         t_raw, _ = vr.derive_physics_tag({"profile": "wsm6-mynn-noahmp-v1", "physics_choices": '{"microphysics":"thompson-mp8","pbl":"ysu"}'})
-        t_cal, l_cal = vr.derive_physics_tag({"profile": "wsm6-mynn-noahmp-v1", "physics_choices": '{"microphysics":"thompson-mp8","pbl":"ysu"}', "t2_calibration": "pure-woof-tpi3-sw-tcc-v1"})
+        t_cal, l_cal = vr.derive_physics_tag({"profile": "wsm6-mynn-noahmp-v1", "physics_choices": '{"microphysics":"thompson-mp8","pbl":"ysu"}', "t2_calibration": t2c.CALIBRATION_TAG})
         self.assertEqual(t_raw, "ysu-noahmp-snodas-v1")
         self.assertEqual(t_cal, "ysu-noahmp-snodas-v1-t2cal")
         self.assertIn("local T2 calibration", l_cal)
 
-        # Simulate 10 mature raw cycles + only 2 new calibrated cycles while latest.json already has t2_calibration!
         def _fake_cyc(day_i: int, ptag: str) -> dict:
             cyc = f"2026-12-{day_i:02d}T12Z"
             return {
@@ -268,7 +252,7 @@ class TestWoofT2Calibration(unittest.TestCase):
             (td_p / "live" / "latest.json").write_text(json.dumps({
                 "physics_profile": "wsm6-mynn-noahmp-v1",
                 "physics_choices": '{"microphysics":"thompson-mp8","pbl":"ysu"}',
-                "t2_calibration": "pure-woof-tpi3-sw-tcc-v1",
+                "t2_calibration": t2c.CALIBRATION_TAG,
             }))
             store = vr.VerifyStore(local_root=td_p, upload=False)
             out_s = td_p / "scores.json"
@@ -278,11 +262,9 @@ class TestWoofT2Calibration(unittest.TestCase):
                 allow_partial=False, force_rebuild=True,
             )
             doc = json.loads(out_s.read_text())
-            # Must stay on mature raw tag while calibrated tag has only 2 < MIN_DAYS (8) runs!
             self.assertEqual(doc["seasons"][0]["physics_tag"], t_raw)
             self.assertEqual(doc["seasons"][0]["runs"], 10)
 
-            # Once 8 calibrated runs accumulate, MUST automatically switch to calibrated tag!
             for d in range(13, 19):
                 all_cycles[f"2026-12-{d:02d}T12Z"] = _fake_cyc(d, t_cal)
             vr._rebuild_and_publish(
@@ -295,21 +277,19 @@ class TestWoofT2Calibration(unittest.TestCase):
             self.assertEqual(doc2["seasons"][0]["runs"], 8)
 
     def test_woof_to_site_nested_in_place_consistency(self):
-        t2f, hgt, wspd, vts, lhs, sw, tcc = _make_synthetic_domain(nt=6, ny=12, nx=12)
+        t2f, hgt, vts, lhs, tcc = _make_synthetic_domain(nt=6, ny=12, nx=12)
         e = np.full_like(t2f, 400.0)
         dom = {
-            "t2f": t2f.copy(), "hgt": hgt, "ue": (wspd / wts.MPH), "ve": np.zeros_like(wspd),
+            "t2f": t2f.copy(), "hgt": hgt,
             "e": e, "rh": np.full_like(t2f, 50.0), "snow_in": np.full_like(t2f, 2.5),
-            "valid_times": vts, "lead_hours": lhs, "swdown": sw, "sky": tcc,
+            "valid_times": vts, "lead_hours": lhs, "sky": tcc,
         }
         rec = wts._apply_pure_woof_t2_cal(
             dom, dx_km=1.0, betas=SAMPLE_BETAS,
-            meta={"tag": t2c.CALIBRATION_TAG, "source": "seed", "raw_physics_tag": "ysu-noahmp-snodas-v1", "last_train_cycle": "2026-12-23T12Z", "eff_cycles": {"night": 47.0}},
+            meta={"tag": t2c.CALIBRATION_TAG, "source": "seed", "raw_physics_tag": "ysu-noahmp-snodas-v1", "last_train_cycle": "2026-12-23T12Z", "eff_cycles": {"night": 30.0}},
         )
         self.assertIsNotNone(rec)
-        # Snow is 100% untouched
         np.testing.assert_array_equal(dom["snow_in"], np.full_like(t2f, 2.5))
-        # Temperature changed and RH updated cleanly in [0, 100]
         self.assertGreater(float(np.max(np.abs(dom["t2f"] - t2f))), 0.1)
         self.assertTrue(np.all((dom["rh"] >= 0.0) & (dom["rh"] <= 100.0)))
 

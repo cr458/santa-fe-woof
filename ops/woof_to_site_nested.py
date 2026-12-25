@@ -198,19 +198,15 @@ def _apply_pure_woof_t2_cal(
     betas: dict[str, list[float]],
     meta: dict,
 ) -> dict | None:
-    """Apply pure-WOOF 0% NBM cold-pool T2 calibration in-place on `dom` (t2f + rh)."""
+    """Apply pure-WOOF 0% NBM terrain T2 calibration in-place on `dom` (t2f + rh)."""
     import woof_t2_calibrate as t2c
 
-    wspd_mph = np.hypot(dom["ue"], dom["ve"]) * MPH
     t2f_cal, _delta, stats = t2c.calibrate_t2_grid(
         dom["t2f"],
         dom["hgt"],
         dx_km,
-        wspd_mph,
         dom["valid_times"],
-        dom["lead_hours"],
         betas,
-        swdown=dom.get("swdown"),
         tcc=dom.get("sky"),
     )
     if not stats.get("applied"):
