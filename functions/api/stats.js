@@ -77,26 +77,30 @@ export async function onRequest(context) {
   const days = Number.isFinite(daysRaw) ? Math.max(1, Math.min(90, daysRaw)) : 7;
   const win = `timestamp >= NOW() - INTERVAL '${days}' DAY`;
 
+  // Plain SUM, COUNT(DISTINCT column), WHERE and GROUP BY only: Analytics Engine's SQL refuses e.g. IF(x, blob7, NULL).
+  // The headline numbers are added up below. blob7, the page load's random id, is never empty.
   const queries = {
-    overview: `
+    views: `
       SELECT
-        SUM(IF(blob1 = 'pageview', _sample_interval, 0)) AS pageviews,
-        COUNT(DISTINCT IF(blob7 != '', blob7, NULL)) AS sessions,
-        SUM(IF(blob1 != 'pageview', _sample_interval, 0)) AS interactions,
-        SUM(IF(blob1 = 'pageview' AND blob2 LIKE 'shared%', _sample_interval, 0)) AS shared_arrivals,
-        SUM(IF(blob1 = 'pageview' AND blob4 = 'mobile', _sample_interval, 0)) AS mobile_views,
-        SUM(IF(blob1 = 'pageview' AND blob4 = 'desktop', _sample_interval, 0)) AS desktop_views
+        blob2 AS detail,
+        blob4 AS device,
+        SUM(_sample_interval) AS views
+      FROM ${dataset}
+      WHERE ${win} AND blob1 = 'pageview'
+      GROUP BY detail, device
+    `,
+    totals: `
+      SELECT COUNT(DISTINCT blob7) AS sessions, SUM(_sample_interval) AS events
       FROM ${dataset}
       WHERE ${win}
     `,
     daily: `
       SELECT
         toStartOfInterval(timestamp, INTERVAL '1' DAY) AS day,
-        SUM(IF(blob1 = 'pageview', _sample_interval, 0)) AS pageviews,
-        COUNT(DISTINCT IF(blob7 != '', blob7, NULL)) AS sessions,
-        SUM(IF(blob1 != 'pageview', _sample_interval, 0)) AS interactions
+        SUM(_sample_interval) AS pageviews,
+        COUNT(DISTINCT blob7) AS sessions
       FROM ${dataset}
-      WHERE ${win}
+      WHERE ${win} AND blob1 = 'pageview'
       GROUP BY day
       ORDER BY day ASC
     `,
@@ -105,7 +109,7 @@ export async function onRequest(context) {
         blob1 AS event,
         blob2 AS detail,
         SUM(_sample_interval) AS clicks,
-        COUNT(DISTINCT IF(blob7 != '', blob7, NULL)) AS sessions
+        COUNT(DISTINCT blob7) AS sessions
       FROM ${dataset}
       WHERE ${win} AND blob1 != 'pageview'
       GROUP BY event, detail
@@ -116,7 +120,7 @@ export async function onRequest(context) {
       SELECT
         blob2 AS layer,
         SUM(_sample_interval) AS clicks,
-        COUNT(DISTINCT IF(blob7 != '', blob7, NULL)) AS sessions
+        COUNT(DISTINCT blob7) AS sessions
       FROM ${dataset}
       WHERE ${win} AND blob1 = 'layer'
       GROUP BY layer
@@ -127,7 +131,7 @@ export async function onRequest(context) {
       SELECT
         blob2 AS method,
         SUM(_sample_interval) AS clicks,
-        COUNT(DISTINCT IF(blob7 != '', blob7, NULL)) AS sessions
+        COUNT(DISTINCT blob7) AS sessions
       FROM ${dataset}
       WHERE ${win} AND blob1 = 'spot_pick'
       GROUP BY method
@@ -138,7 +142,7 @@ export async function onRequest(context) {
       SELECT
         blob3 AS place,
         SUM(_sample_interval) AS clicks,
-        COUNT(DISTINCT IF(blob7 != '', blob7, NULL)) AS sessions
+        COUNT(DISTINCT blob7) AS sessions
       FROM ${dataset}
       WHERE ${win} AND blob1 IN ('spot_pick', 'pageview', 'share', 'spot_save') AND blob3 != ''
       GROUP BY place
@@ -149,7 +153,7 @@ export async function onRequest(context) {
       SELECT
         blob5 AS referrer,
         SUM(_sample_interval) AS views,
-        COUNT(DISTINCT IF(blob7 != '', blob7, NULL)) AS sessions
+        COUNT(DISTINCT blob7) AS sessions
       FROM ${dataset}
       WHERE ${win} AND blob1 = 'pageview'
       GROUP BY referrer
@@ -160,7 +164,7 @@ export async function onRequest(context) {
       SELECT
         blob6 AS region,
         SUM(_sample_interval) AS views,
-        COUNT(DISTINCT IF(blob7 != '', blob7, NULL)) AS sessions
+        COUNT(DISTINCT blob7) AS sessions
       FROM ${dataset}
       WHERE ${win} AND blob1 = 'pageview'
       GROUP BY region
@@ -170,20 +174,25 @@ export async function onRequest(context) {
   };
 
   try {
-    const entries = await Promise.all(
-      Object.entries(queries).map(async ([k, sql]) => [
-        k,
-        await runSql(env.CF_ACCOUNT_ID, env.CF_ANALYTICS_TOKEN, sql),
-      ])
-    );
-    const out = Object.fromEntries(entries);
-    const ov = (out.overview && out.overview[0]) || {
-      pageviews: 0,
-      sessions: 0,
-      interactions: 0,
-      shared_arrivals: 0,
-      mobile_views: 0,
-      desktop_views: 0,
+    // one table that fails leaves the others standing; its message goes out in `errors`
+    const names = Object.keys(queries), errors = {};
+    const res = await Promise.allSettled(names.map((k) => runSql(env.CF_ACCOUNT_ID, env.CF_ANALYTICS_TOKEN, queries[k])));
+    const out = Object.fromEntries(res.map((r, i) => {
+      if (r.status === "fulfilled") return [names[i], r.value];
+      errors[names[i]] = String(r.reason?.message || r.reason);
+      return [names[i], []];
+    }));
+    const failed = Object.values(errors);
+    if (failed.length === names.length) return reply({ ok: false, error: failed[0] }, 502);
+    const sum = (test) => out.views.reduce((a, r) => a + (test(r) ? Number(r.views) || 0 : 0), 0);
+    const pageviews = sum(() => true), tot = out.totals[0] || {};
+    const ov = {
+      pageviews,
+      sessions: Number(tot.sessions) || 0,
+      interactions: Math.max(0, (Number(tot.events) || 0) - pageviews),
+      shared_arrivals: sum((r) => String(r.detail).startsWith("shared")),
+      mobile_views: sum((r) => r.device === "mobile"),
+      desktop_views: sum((r) => r.device === "desktop"),
     };
     return reply({
       ok: true,
@@ -199,6 +208,7 @@ export async function onRequest(context) {
       top_places: out.top_places,
       referrers: out.referrers,
       regions: out.regions,
+      ...(failed.length ? { errors } : {}),
     });
   } catch (err) {
     return reply({ ok: false, error: String(err && err.message ? err.message : err) }, 502);

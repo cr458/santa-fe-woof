@@ -127,7 +127,7 @@
       const pv = Number(ov.pageviews) || 0, ss = Number(ov.sessions) || 0, inter = Number(ov.interactions) || 0;
       const sh = Number(ov.shared_arrivals) || 0, mob = Number(ov.mobile_views) || 0, dsk = Number(ov.desktop_views) || 0;
       const mobPct = (mob + dsk) > 0 ? Math.round(mob / (mob + dsk) * 100) + '%' : '–';
-      $('meta').textContent = `Dataset ${j.dataset} · last ${j.days}d · updated ${j.generated_utc.slice(0, 16).replace('T', ' ')}Z`;
+      $('meta').textContent = `Dataset ${j.dataset} · last ${j.days}d · updated ${new Date(j.generated_utc).toLocaleString('en-US', { timeZone: 'America/Denver', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })}`;
       $('kpis').innerHTML = [
         [num(pv), 'Pageviews'],
         [num(ss), 'Unique visits'],
@@ -155,6 +155,8 @@
       renderTable($('t-ref'), j.referrers, r => r.referrer || 'direct', 'views', 'sessions', ss);
       renderTable($('t-reg'), j.regions, r => r.region, 'views', 'sessions', ss);
       $('dash').hidden = false;
+      const bad = Object.entries(j.errors || {});
+      if (bad.length) { $('err').textContent = `Not loaded: ${bad.map(([k]) => k.replace(/_/g, ' ')).join(', ')}. ${bad[0][1]}`; $('err').hidden = false; }
     } catch (e) {
       $('err').textContent = String(e.message || e);
       $('err').hidden = false;
